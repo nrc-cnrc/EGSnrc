@@ -99,6 +99,10 @@ All of the special inputs for \c egs_gammaspec are in the scoring options. The s
 
         # Optional, MeV, default=1e-6, the minimum energy from a single shower that can be detected in the sensitive regions. If the total energy deposited by the shower is less than this value, it is not added to the recorded spectrum.
         minimum detectable energy = 1e-6
+
+        # Optional, seconds, default=1e-5, detector coincidence-resolving time. Emissions from a single disintegration
+        # separated by more than this (e.g. delayed isomeric transitions) are recorded as separate counts.
+        time resolution = 1e-5
     :stop output spectrum:
 
 :stop scoring options:
