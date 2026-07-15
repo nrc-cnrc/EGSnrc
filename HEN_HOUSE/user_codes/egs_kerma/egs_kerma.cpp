@@ -2271,6 +2271,7 @@ int EGS_KermaApplication::initScoring() {
                 imp_active = true;
 
     if (imp_active)
+    if (imp_active)
         setAusgabCall(AfterTransport, true);
 
     return 0;
