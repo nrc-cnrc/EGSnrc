@@ -349,6 +349,9 @@ public:
                 EGS_Float I_old = region_importance[ig][prev_ir_imp];
                 EGS_Float I_new = region_importance[ig][ir];
                 EGS_Float ratio = I_new / I_old;
+                EGS_Float I_old = region_importance[ig][prev_ir_imp];
+                EGS_Float I_new = region_importance[ig][ir];
+                EGS_Float ratio = I_new / I_old;
 
                 if (ratio > 1.0 + 1e-10) {
                     /* Forward crossing (deeper): split.
