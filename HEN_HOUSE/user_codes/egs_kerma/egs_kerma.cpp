@@ -414,6 +414,7 @@ public:
                             the_stack->E[nn]=E_;  the_stack->wt[nn]=new_wt;
                             the_stack->iq[nn]=0;  the_stack->ir[nn]=ir_;
                             the_stack->latch[nn]=latch|IS_COPY_FLAG; the_stack->dnear[nn]=dn;
+                            the_stack->latch[nn]=latch|IS_COPY_FLAG; the_stack->dnear[nn]=dn;
                             the_stack->np++;
                         }
                         /* BUG FIX (2026-08-11): the LAST copy pushed is now the
