@@ -341,6 +341,12 @@ public:
                     if (nsplit > 1) {
                         EGS_Float new_wt = the_stack->wt[np] / nsplit;
                         the_stack->wt[np] = new_wt;
+                        /* Mark the original particle too: EGSnrc's LIFO stack
+                         * will re-enter :PNEWENERGY: for this particle after all
+                         * copies are processed, which would call scoreInCV() again
+                         * from the split boundary — double-counting the FD
+                         * contribution already scored from the MFP start. */
+                        the_stack->latch[np] |= IS_COPY_FLAG;
                         EGS_Float x_=the_stack->x[np], y_=the_stack->y[np],
                                   z_=the_stack->z[np], u_=the_stack->u[np],
                                   v_=the_stack->v[np], w_=the_stack->w[np],
@@ -353,7 +359,7 @@ public:
                             the_stack->v[nn]=v_;  the_stack->w[nn]=w_;
                             the_stack->E[nn]=E_;  the_stack->wt[nn]=new_wt;
                             the_stack->iq[nn]=0;  the_stack->ir[nn]=ir_;
-                            the_stack->latch[nn]=latch; the_stack->dnear[nn]=dn;
+                            the_stack->latch[nn]=latch|IS_COPY_FLAG; the_stack->dnear[nn]=dn;
                             the_stack->np++;
                         }
                     }
@@ -1199,6 +1205,16 @@ public:
         EGS_Vector u(the_stack->u[np],the_stack->v[np],the_stack->w[np]);
         int ireg   = the_stack->ir[np]-2, newmed = geometry->medium(ireg);
         prev_ir_imp = ireg;  // snapshot for crossing detection in AfterTransport
+
+        /* IS_COPY_FLAG is set on both IS copies and the original particle when a
+         * split fires.  EGSnrc's LIFO stack re-enters :PNEWENERGY: for the
+         * original after processing the copies; the original already had
+         * scoreInCV() called from its MFP start, so this re-entry must be
+         * suppressed.  Copies likewise must not re-score from the split point.
+         * The flag is cleared here so post-interaction MFPs score normally. */
+        bool is_copy = the_stack->latch[np] & IS_COPY_FLAG;
+        if (is_copy) the_stack->latch[np] &= ~IS_COPY_FLAG;
+
         EGS_Float tstep = TSTEP_MAX;
         //******************************************************************
         // FD Track-length kerma estimation for photons entering or aimed
@@ -1207,7 +1223,7 @@ public:
         // killed, and hence not included. Photons inside this geometry or
         // any scoring region are also ray-traced.
         //******************************************************************
-        if (fd_geom &&  // TAKES ALL PHOTONS !!!
+        if (!is_copy && fd_geom &&  // TAKES ALL PHOTONS !!!
                 (is_sensitive[ig][ireg] ||
                  fd_geom->howfar(-1,x,u,tstep,&newmed)>= 0 ||
                  fd_geom->isInside(x))) {
@@ -1354,6 +1370,16 @@ private:
     /* Geometry importance splitting / Russian roulette */
     vector<vector<EGS_Float>> region_importance; // [ig][ir], default 1.0
     int                       prev_ir_imp;        // region at start of current step
+
+    /* Flag set on both the original and all IS copies when a split occurs.
+     * EGSnrc's LIFO stack re-enters :PNEWENERGY: for the original particle
+     * after processing its copies, which would call scoreInCV() again from
+     * the split boundary — double-counting the FD contribution already scored
+     * from the MFP start.  Setting the flag on the original as well suppresses
+     * that re-entry call.  selectPhotonMFP() clears the flag so that
+     * post-interaction MFPs (genuinely new physics) score normally.
+     * Bit 30 is used to stay clear of physics latch bits. */
+    static const int IS_COPY_FLAG = 1 << 30;
 
     static string revision;
 };
