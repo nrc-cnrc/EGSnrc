@@ -957,9 +957,23 @@ public:
                 egsInformation("   %-22s %8.4f MeV   %.4e particles\n",
                                "Primaries :", Eph_sc_p, Nsc_p);
             egsInformation("\n");
+        if (has_sc || has_sc_p) {
+            egsInformation(" Scoring photons\n");
+            if (has_sc)
+                egsInformation("   %-22s %8.4f MeV   %.4e particles\n",
+                               "All :",       Eph_sc,   Nsc);
+            if (has_sc_p)
+                egsInformation("   %-22s %8.4f MeV   %.4e particles\n",
+                               "Primaries :", Eph_sc_p, Nsc_p);
+            egsInformation("\n");
         }
 
         if (n_split_events > 0) {
+            egsInformation(" Importance sampling (IS)\n");
+            egsInformation("   %-22s %lld\n",
+                           "Splitting events :", n_split_events);
+            egsInformation("   %-22s %lld   (%.3g%%)\n",
+                           "Capped events :", n_cap_events,
             egsInformation(" Importance sampling (IS)\n");
             egsInformation("   %-22s %lld\n",
                            "Splitting events :", n_split_events);
@@ -969,7 +983,13 @@ public:
             if (n_cap_events > 0)
                 egsInformation("   %-22s %d slots  =>  recommend MXSTACK >= %d  (current: %d)\n",
                                "Max stack deficit :",
+            if (n_cap_events > 0)
+                egsInformation("   %-22s %d slots  =>  recommend MXSTACK >= %d  (current: %d)\n",
+                               "Max stack deficit :",
                                max_stack_needed - MXSTACK, max_stack_needed, MXSTACK);
+            else
+                egsInformation("   %-22s none\n",
+                               "Max stack deficit :");
             else
                 egsInformation("   %-22s none\n",
                                "Max stack deficit :");
