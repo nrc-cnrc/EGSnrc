@@ -364,6 +364,15 @@ public:
                      * when the stack is genuinely full, rather than the large
                      * upward variance spikes that arise from over-weighted
                      * particles when the weight divisor is capped instead. */
+                     * nsplit is the intended split factor (from the importance
+                     * ratio); it sets the weight of every particle.  n_actual
+                     * is capped to the available stack space so the simulation
+                     * never aborts.  Crucially, the weight is always divided
+                     * by nsplit (not n_actual): particles that don't fit are
+                     * simply dropped, introducing a small downward bias only
+                     * when the stack is genuinely full, rather than the large
+                     * upward variance spikes that arise from over-weighted
+                     * particles when the weight divisor is capped instead. */
                     int nsplit = (int)ratio;
                     if (rndm->getUniform() < (ratio - nsplit)) ++nsplit;
                     int avail    = MXSTACK - the_stack->np;
@@ -1018,9 +1027,23 @@ public:
                 egsInformation("   %-22s %8.4f MeV   %.4e particles\n",
                                "Primaries :", Eph_sc_p, Nsc_p);
             egsInformation("\n");
+        if (has_sc || has_sc_p) {
+            egsInformation(" Scoring photons\n");
+            if (has_sc)
+                egsInformation("   %-22s %8.4f MeV   %.4e particles\n",
+                               "All :",       Eph_sc,   Nsc);
+            if (has_sc_p)
+                egsInformation("   %-22s %8.4f MeV   %.4e particles\n",
+                               "Primaries :", Eph_sc_p, Nsc_p);
+            egsInformation("\n");
         }
 
         if (n_split_events > 0) {
+            egsInformation(" Importance sampling (IS)\n");
+            egsInformation("   %-22s %lld\n",
+                           "Splitting events :", n_split_events);
+            egsInformation("   %-22s %lld   (%.3g%%)\n",
+                           "Capped events :", n_cap_events,
             egsInformation(" Importance sampling (IS)\n");
             egsInformation("   %-22s %lld\n",
                            "Splitting events :", n_split_events);
@@ -1032,6 +1055,9 @@ public:
                 egsInformation("   %-22s %d slots  =>  recommend MXSTACK >= %d  (current: %d)\n",
                                "Max stack deficit :",
                                max_stack_needed - MXSTACK, max_stack_needed, MXSTACK);
+            else
+                egsInformation("   %-22s none\n",
+                               "Max stack deficit :");
             else
                 egsInformation("   %-22s none\n",
                                "Max stack deficit :");
