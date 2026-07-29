@@ -194,6 +194,7 @@ public:
             delete [] geoms;
             delete [] fd_geoms;
             delete [] volume;
+            delete [] volume;
             delete [] active_med;
             int j;
             for (j=0; j<ngeom; j++) if (transforms[j]) {
@@ -1144,7 +1145,6 @@ public:
             /****************************************************/
             if (kerma_r[j] || kerma_p[j]) {
                 nreg = geoms[j]->regions();
-                rho  = rho_cv[j];// Matches muen medium and scoring regions mass
                 for (int ir = 0; ir < nreg; ir++) {
                     if (is_sensitive[j][ir]) {
                         EGS_Float v = volume[j][ir];
