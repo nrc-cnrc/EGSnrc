@@ -1757,8 +1757,11 @@ int EGS_KermaApplication::initScoring() {
             /* Process inputs */
 
             string gname, cgname, apertString;
+            string gname, cgname, apertString;
             int err  = aux->getInput("geometry name",gname);
             int errc = aux->getInput("FD geometry",cgname);
+            vector<int> apert; // Excluded regions
+            int err4 = aux->getInput("excluded regions",apertString);
             vector<int> apert; // Excluded regions
             int err4 = aux->getInput("excluded regions",apertString);
             vector<EGS_Float> cmass;
@@ -1795,23 +1798,14 @@ int EGS_KermaApplication::initScoring() {
 
             bool mass_per_group = false;
 
-            // Load the geometry
             EGS_BaseGeometry::setActiveGeometryList(app_index);
             EGS_BaseGeometry *g = EGS_BaseGeometry::getGeometry(gname);
             if (!g) {
                 egsWarning("initScoring: no geometry named %s -->"
-                                    " input ignored\n",gname.c_str());
-            } else {
-                g->getNumberRegions(apertString, apert);
-                g->getLabelRegions(apertString, apert);
-
-            // Load the geometry
-            EGS_BaseGeometry::setActiveGeometryList(app_index);
-            EGS_BaseGeometry *g = EGS_BaseGeometry::getGeometry(gname);
-            if (!g) {
-                egsWarning("initScoring: no geometry named %s -->"
-                                    " input ignored\n",gname.c_str());
-            } else {
+                           " input ignored\n",gname.c_str());
+                err1 = 1;
+            }
+            else {
                 g->getNumberRegions(apertString, apert);
                 g->getLabelRegions(apertString, apert);
 
@@ -2002,11 +1996,10 @@ int EGS_KermaApplication::initScoring() {
                 egsWarning("  --> input ignored\n");
             }
             else {
-                EGS_BaseGeometry::setActiveGeometryList(app_index);
-                EGS_BaseGeometry *g = EGS_BaseGeometry::getGeometry(gname);
-                if (!g) egsWarning("initScoring: no geometry named %s -->"
-                                       " input ignored\n",gname.c_str());
-                else {
+                // g was already resolved above (region-list parsing needs it
+                // for label lookups); err1 would be set and we wouldn't be
+                // here if it were null, so no need to re-look it up.
+                {
                     int nreg = g->regions();
                     int *regs = new int [cav.size()];
                     EGS_Float *m_g  = new EGS_Float [cmass.size()];
