@@ -1,3 +1,4 @@
+
 /*
 ###############################################################################
 #
@@ -23,7 +24,7 @@
 #
 #  Author:        Ernesto Mainegra-Hing, 2016
 #
-#  Contributors:
+#  Contributors:  Reid Townson
 #
 ###############################################################################
 #
@@ -86,6 +87,8 @@
 #include "egs_transformations.h"
 // Interpolators
 #include "egs_interpolator.h"
+// Get examples for autocomplete
+#include <egs_input_struct.h>
 
 #include <fstream>
 #include <iostream>
@@ -187,10 +190,12 @@ public:
                 if (flug) {
                     delete [] flug;
                 }
-                if (flugT) {
-                    delete [] flugT;
-                }
             }
+
+            if (flugT) {
+                delete [] flugT;
+            }
+
             delete [] geoms;
             delete [] fd_geoms;
             delete [] volume;
@@ -772,13 +777,16 @@ public:
                     return 108+4*(ngeom+j);
                     return 108+4*(ngeom+j);
                 }
+            }
+        }
+        if (flugT) {
+            for (int j=0; j<ngeom; j++) {
                 if (!flugT[j]->storeState(*data_out)) {
                     return 108+8*(ngeom+j);
                     return 108+8*(ngeom+j);
                 }
             }
         }
-
         (*data_out) << Eph_ave << " " << Nph << " "
                     << Eel_ave << " " << Nel << " "
                     << Eph_sc  << " " << Nsc << " "
@@ -837,6 +845,10 @@ public:
                     return 108+4*(ngeom+j);
                     return 108+4*(ngeom+j);
                 }
+            }
+        }
+        if (flugT) {
+            for (int j=0; j<ngeom; j++) {
                 if (!flugT[j]->setState(*data_in)) {
                     return 108+8*(ngeom+j);
                     return 108+8*(ngeom+j);
@@ -883,6 +895,10 @@ public:
         if (flug) {
             for (int j=0; j<ngeom; j++) {
                 flug[j]->reset();
+            }
+        }
+        if (flugT) {
+            for (int j=0; j<ngeom; j++) {
                 flugT[j]->reset();
             }
         }
@@ -967,6 +983,11 @@ public:
                     return 108+4*(ngeom+j);
                 }
                 (*flug[j]) += tg;
+            }
+        }
+        if (flugT) {
+            EGS_ScoringArray tgT(ngeom);
+            for (int j=0; j<ngeom; j++) {
                 if (!tgT.setState(data)) {
                     return 108+8*(ngeom+j);
                     return 108+8*(ngeom+j);
@@ -1352,10 +1373,8 @@ public:
             spe_output << "@    subtitle font 4\n";
             spe_output << "@    subtitle size 1.000000\n";
         }
-
-        egsInformation("\n\n                         ==========================\n"
-                           "                           Photon fluence summary\n"
-                           "                         ==========================\n\n");
+        egsInformation("\n\nDifferential Photon fluence\n"
+                       "===========================\n");
         double fe,dfe,fp,dfp;
         for (int j=0; j<ngeom; j++) {
             egsInformation("\n   Geometry: %s \n",geoms[j]->getName().c_str());
@@ -1547,6 +1566,10 @@ protected:
             if (flug) {
                 for (int j=0; j<ngeom; j++) {
                     flug[j]->setHistory(current_case);
+                }
+            }
+            if (flugT) {
+                for (int j=0; j<ngeom; j++) {
                     flugT[j]->setHistory(current_case);
                 }
             }
@@ -1591,20 +1614,21 @@ private:
 
     /****************************************************************/
 
-    EGS_ScoringArray **flug;    // Differential fluence in ALL scoring regions
-    EGS_ScoringArray **flugT;   // Integral fluence in EACH scoring region
+    EGS_ScoringArray **flug;    // Differential fluence for ALL scoring regions
+    EGS_ScoringArray **flugT;   // Integral     fluence in EACH scoring region
     EGS_Float       flu_a,
                     flu_b,
                     flu_xmin,
                     flu_xmax;
     int             flu_s,
                     flu_nbin;
-    EGS_Float      *volume_cv;    // total volume of scoring volume [cm3]
-    EGS_Float       **volume;     // volumes of the CV regions [cm3]
+    EGS_Float      *volume_cv;   // total volume of scoring volume [cm3]
+    EGS_Float     **volume;      // volumes of the CV regions [cm3]
     int            *n_scoring_r; // Number of scoring regions in geometry.
     int             max_sc_reg;  // Largest scoring region in all geometries
     int             active_reg;  // Scoring region in first geometry shown in progress
     int            *active_med;  // Scoring medium in each geometry
+    bool         score_int_flu;  // Integral fluence scoring switch.
 
     /*! Force-Detection geometry.
       If no FD geometry defined, kerma scoring only done when photons
@@ -1732,11 +1756,11 @@ int EGS_KermaApplication::initScoring() {
 
             /* Process inputs */
 
-            string gname, cgname;
+            string gname, cgname, apertString;
             int err  = aux->getInput("geometry name",gname);
             int errc = aux->getInput("FD geometry",cgname);
-            vector<int> apert;
-            int err4 = aux->getInput("excluded regions",apert);
+            vector<int> apert; // Excluded regions
+            int err4 = aux->getInput("excluded regions",apertString);
             vector<EGS_Float> cmass;
             int err2 = aux->getInput("scoring region volumes",cmass);
 
@@ -1759,8 +1783,9 @@ int EGS_KermaApplication::initScoring() {
                                           "incremental scoring regions"
                                          };
 
+            string cavString;
             for (int ir_choice = 0; ir_choice < 4; ir_choice++) {
-                if (!aux->getInput(reg_inp_key[ir_choice], dummy_regs)) {
+                if (!aux->getInput(reg_inp_key[ir_choice], cavString)) {
                     k = Kind(ir_choice);
                     break;
                 }
@@ -1769,6 +1794,26 @@ int EGS_KermaApplication::initScoring() {
             vector<int> cav;
 
             bool mass_per_group = false;
+
+            // Load the geometry
+            EGS_BaseGeometry::setActiveGeometryList(app_index);
+            EGS_BaseGeometry *g = EGS_BaseGeometry::getGeometry(gname);
+            if (!g) {
+                egsWarning("initScoring: no geometry named %s -->"
+                                    " input ignored\n",gname.c_str());
+            } else {
+                g->getNumberRegions(apertString, apert);
+                g->getLabelRegions(apertString, apert);
+
+            // Load the geometry
+            EGS_BaseGeometry::setActiveGeometryList(app_index);
+            EGS_BaseGeometry *g = EGS_BaseGeometry::getGeometry(gname);
+            if (!g) {
+                egsWarning("initScoring: no geometry named %s -->"
+                                    " input ignored\n",gname.c_str());
+            } else {
+                g->getNumberRegions(apertString, apert);
+                g->getLabelRegions(apertString, apert);
 
                 switch (k) {
                 case individual: {
@@ -2293,14 +2338,17 @@ int EGS_KermaApplication::initScoring() {
                 flu_b = -flu_xmin*flu_a;
             }
             else {
-                egsInformation("\n\n******* Missing differential fluence inputs"
-                               " errors: %d %d %d\n",er1,er2,er3);
-                egsInformation("            => Integral fluence scoring ONLY\n\n");
-            }
-            // Integral fluence array
-            flugT = new EGS_ScoringArray* [ngeom];
-            for (int j=0; j<ngeom; j++) {
-                flugT[j] = new EGS_ScoringArray(geoms[j]->regions());
+                egsWarning("\n\n******* Errors in differential fluence input block\n");
+                if (er1) {
+                    egsWarning("        minimum energy entry (err=%d)\n",er1);
+                }
+                if (er2) {
+                    egsWarning("        maximum energy entry (err=%d)\n",er2);
+                }
+                if (er3) {
+                    egsWarning("        number of bins entry (err=%d)\n",er3);
+                }
+                egsFatal("Fix errors or remove differential fluence scoring block!!!\n\n");
             }
 
             delete aux;
@@ -2537,6 +2585,7 @@ void EGS_KermaApplication::describeSimulation() {
         if (!nexcl) {
             egsInformation(" NONE");
         }
+
         egsInformation("\n\n");
     }
 
@@ -2730,119 +2779,9 @@ extern "C" {
     }
 }
 
-extern "C" {
-    APP_EXPORT shared_ptr<EGS_InputStruct> getAppSpecificInputs() {
-        shared_ptr<EGS_InputStruct> appInput = make_shared<EGS_InputStruct>();
-
-        shared_ptr<EGS_BlockInput> scoreBlock = appInput->addBlockInput("scoring options");
-        scoreBlock->setAppName("egs_kerma");
-        shared_ptr<EGS_BlockInput> calcBlock = scoreBlock->addBlockInput("calculation geometry");
-        calcBlock->addSingleInput("geometry name", true, "The name of the geometry to use as the simulation geometry.");
-
-        auto regPtr = calcBlock->addSingleInput("scoring regions", false, "A list of the regions to score in.");
-        auto regRangePtr = calcBlock->addSingleInput("scoring region ranges", false, "A list of pairs of regions, defining inclusive ranges to score in.");
-        auto regStartPtr = calcBlock->addSingleInput("scoring start region", false, "A list of regions to start scoring in, paired with corresponding 'scoring stop region' inputs to create ranges.");
-        auto regStopPtr = calcBlock->addSingleInput("scoring stop region", false, "A list of regions to stop scoring in, paired with corresponding 'scoring start region' inputs to create ranges.");
-        auto regIncrPtr = calcBlock->addSingleInput("incremental scoring regions", false, "A list of triplets: the start region, the stop region, and the region step size (i.e. ir_min ir_max ir_delta). This creates ranges of regions with steps between each included region.");
-        regPtr->addDependency(regRangePtr, "", true);
-        regPtr->addDependency(regStartPtr, "", true);
-        regPtr->addDependency(regStopPtr, "", true);
-        regPtr->addDependency(regIncrPtr, "", true);
-        regRangePtr->addDependency(regPtr, "", true);
-        regRangePtr->addDependency(regStartPtr, "", true);
-        regRangePtr->addDependency(regStopPtr, "", true);
-        regRangePtr->addDependency(regIncrPtr, "", true);
-        regStartPtr->addDependency(regPtr, "", true);
-        regStartPtr->addDependency(regRangePtr, "", true);
-        regStartPtr->addDependency(regStopPtr, "", false);
-        regStartPtr->addDependency(regIncrPtr, "", true);
-        regStopPtr->addDependency(regPtr, "", true);
-        regStopPtr->addDependency(regRangePtr, "", true);
-        regStopPtr->addDependency(regStartPtr, "", false);
-        regStopPtr->addDependency(regIncrPtr, "", true);
-        regIncrPtr->addDependency(regPtr, "", true);
-        regIncrPtr->addDependency(regRangePtr, "", true);
-        regIncrPtr->addDependency(regStartPtr, "", true);
-        regIncrPtr->addDependency(regStopPtr, "", true);
-
-        auto regMassPtr = calcBlock->addSingleInput("scoring region volumes", false, "A list of the volumes in cm3 for each scoring region.");
-        auto volMassPtr = calcBlock->addSingleInput("scoring volume", false, "The total volume in cm3 of the scoring volume.");
-        regMassPtr->addDependency(volMassPtr, "", true);
-        volMassPtr->addDependency(regMassPtr, "", true);
-        calcBlock->addSingleInput("excluded regions", false, "Exclude histories that have interacted in these regions.");
-        calcBlock->addSingleInput("FD geometry", false, "The name of a geometry to be used for forced detection.");
-
-        scoreBlock->addSingleInput("correlated geometries", false, "Two geometry names where the ratios between the output values should be calculated (provides better uncertainty estimate). May repeat this input multiple times.");
-
-        shared_ptr<EGS_BlockInput> fluBlock = scoreBlock->addBlockInput("fluence scoring");
-        fluBlock->addSingleInput("minimum energy", false, "");
-        fluBlock->addSingleInput("maximum energy", false, "");
-        fluBlock->addSingleInput("number of bins", false, "");
-        fluBlock->addSingleInput("scale", false, "linear or logarithmic", {"linear", "logarithmic"});
-
-        scoreBlock->addSingleInput("muen file", false, "");
-        scoreBlock->addSingleInput("Default FD geometry", false, "");
-        return appInput;
-    }
-
-    APP_EXPORT string getAppSpecificExample() {
-        string example;
-        example = {
-        R"(
-:start scoring options:
-
-    ### use the same geometry under two different names, for easier bookeeping
-    :start calculation geometry:
-        geometry name         = sphere_in_room_no_wall
-        scoring regions       = 2
-        excluded regions      = 0     # exclude contribution from these regions
-        scoring region volumes = 523.7427 # volume in cm3 for each scoring region
-        #scoring volume        = 523.7427 # alternatively: volume of whole scoring volume
-    :stop calculation geometry:
-
-    :start calculation geometry:
-        geometry name         = sphere_in_room_all
-        scoring regions       = 2
-        scoring region volumes = 523.7427 # volume in cm3 for each region
-        #scoring volume        = 523.7427 # volume in cm3 of whole scoring volume
-    :stop calculation geometry:
-
-    ### ratio estimates wall contribution to air sphere
-    correlated geometries = sphere_in_room_all  sphere_in_room_no_wall
-
-    ### fluence scoring requested (common to all calculation geometries)
-    :start fluence scoring:
-        minimum energy = 0.001
-        maximum energy = 0.040
-        number of bins = 40
-        scale          = linear
-    :stop fluence scoring:
-
-    ### E*muen file (could also be E*mutr): absolute or relative file path
-    ### Use absolute path when submitting parallel jobs!!!
-    emuen file = $EGS_HOME/egs_kerma/emuen_icru90_1.5MeV.data
-
-    ### geometry for forced-detection (if omitted, score ONLY when reaching scoring region)
-    Default FD geometry = sphere
-
-:stop scoring options:
-)"};
-        return example;
-    }
-}
-
 #ifdef BUILD_APP_LIB
-APP_LIB(EGS_KermaApplication);
+    APP_LIB(EGS_KermaApplication);
 #else
-APP_MAIN(EGS_KermaApplication);
+    APP_MAIN(EGS_KermaApplication);
 #endif
-// int main(int argc, char **argv) {
-//
-//     EGS_KermaApplication app(argc,argv);
-//     int err = app.initSimulation();
-//     if( err ) return err;
-//     err = app.runSimulation();
-//     if( err < 0 ) return err;
-//     return app.finishSimulation();
-//
-// }
+
