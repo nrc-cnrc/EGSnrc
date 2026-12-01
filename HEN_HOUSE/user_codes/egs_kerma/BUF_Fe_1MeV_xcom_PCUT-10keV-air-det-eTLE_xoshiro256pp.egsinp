@@ -127,11 +127,11 @@
     up = 2.0                                    
 
     :start iron:
-        density correction file = iron   # Ensure fe.pegs4dat exists in PEGS4 dir <- NOT REALLY! (EMH)
+        density correction file = iron
     :stop iron:
 
     :start ironX:
-        density correction file = iron   # Ensure fe.pegs4dat exists in PEGS4 dir <- NOT REALLY! (EMH)
+        density correction file = iron
     :stop ironX:
 
     ### air
