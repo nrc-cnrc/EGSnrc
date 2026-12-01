@@ -37,9 +37,6 @@
 #include <string>
 #include <cstring>
 #include <cstdlib>
-#ifdef WIN32
-  #include <windows.h>
-#endif
 
 #include "egs_fluence_scoring.h"
 #include "egs_input.h"
@@ -50,40 +47,6 @@ static bool EGS_FLUENCE_SCORING_LOCAL inputSet = false;
 #define REGIONS_ENTRIES 100
 #define REGIONS_PER_LINE 25
 
-/*! \brief Detects whether the terminal supports UTF-8 encoded output.
- *
- * On Linux/macOS, checks the environment variables LC_ALL, LC_CTYPE, and LANG
- * in order of decreasing precedence, returning true if any contains "UTF-8"
- * or "utf-8". On Windows, queries the console output code page, returning
- * true only if it is set to 65001 (UTF-8).
- *
- * Used to select between Unicode symbols (e.g. φ, Δ, cm²) and plain ASCII
- * fallbacks (e.g. phi, D, cm2) in fluence scoring output headers.
- *
- * \return true if UTF-8 output is supported, false otherwise.
- */
-static bool supportsUTF8() {
-#ifdef _WIN32
-    return GetConsoleOutputCP() == 65001;
-#else
-    const char *lcall   = std::getenv("LC_ALL");
-    const char *lcctype = std::getenv("LC_CTYPE");
-    const char *lang    = std::getenv("LANG");
-    for (const char *s : {lcall, lcctype, lang}) {
-        if (s && (std::strstr(s, "UTF-8") || std::strstr(s, "utf-8")))
-            return true;
-    }
-    return false;
-#endif
-}
-
-
-
-// stripPath("/home/ernesto/data/results.txt") → "results.txt"
-std::string stripPath(const std::string& fullpath) {
-    size_t pos = fullpath.find_last_of("/\\");
-    return (pos == std::string::npos) ? fullpath : fullpath.substr(pos + 1);
-}
 
 EGS_FluenceScoring::EGS_FluenceScoring(const string &Name, EGS_ObjectFactory *f) :
     EGS_AusgabObject(Name,f), particle_name("photon"),
@@ -926,7 +889,7 @@ void EGS_PlanarFluence::outputResults() {
                        "            ====================\n\n");
 
         if (!verbose) {
-                egsInformation(" See Grace plot file %s\n", stripPath(spe_name.c_str()).c_str());
+                egsInformation(" See Grace plot file %s\n", egsStripPath(spe_name.c_str()).c_str());
         }
 
 
@@ -1661,7 +1624,7 @@ void EGS_VolumetricFluence::outputResults() {
         const char *units_diff = utf8 ? "MeV\u207B\u00B9cm\u207B\u00B2" : "MeV-1 cm-2";
 
         if (!verbose) {
-            egsInformation(" See Grace plot file %s\n", stripPath(spe_name.c_str()).c_str());
+            egsInformation(" See Grace plot file %s\n", egsStripPath(spe_name.c_str()).c_str());
         }
 
         int i_graph = 0;

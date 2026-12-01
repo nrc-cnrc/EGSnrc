@@ -270,4 +270,18 @@ bool EGS_EXPORT egsIsAbsolutePath(const string &path);
 
 bool EGS_EXPORT egsEquivStr(const string &a, const string &b);
 
+/*! \brief Detects whether the terminal supports UTF-8 encoded output.
+ *
+ * On Linux/macOS, checks the environment variables LC_ALL, LC_CTYPE, and LANG
+ * in order of decreasing precedence, returning true if any contains "UTF-8"
+ * or "utf-8". On Windows, queries the console output code page, returning
+ * true only if it is set to 65001 (UTF-8).
+ *
+ * Used to select between Unicode symbols (e.g. φ, Δ, cm²) and plain ASCII
+ * fallbacks (e.g. phi, D, cm2) in fluence scoring output headers.
+ *
+ * \return true if UTF-8 output is supported, false otherwise.
+ */
+bool EGS_EXPORT supportsUTF8();
+
 #endif
