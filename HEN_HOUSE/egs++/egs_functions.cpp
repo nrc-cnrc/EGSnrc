@@ -44,6 +44,7 @@
 #include <cctype>
 
 #ifdef WIN32
+    #include <windows.h>
     const char __egs_fs = 92;
 #else
     const char __egs_fs = '/';
@@ -280,23 +281,9 @@ string egsExpandPath(const string &aname) {
 }
 
 string egsStripPath(const string &aname) {
-    int j;
-    for (j=aname.size()-1; j>=0; j--) {
-        if (aname[j] == '/' || aname[j] == __egs_fs) {
-            j++;
-            break;
-        }
-    }
-    if (j < 0) {
-        return aname;
-    }
-    string result;
-    if (j >= 0) {
-        while (j < aname.size()) {
-            result += aname[j++];
-        }
-    }
-    return result;
+    static const char seps[] = {'/', __egs_fs, '\0'};
+    size_t pos = aname.find_last_of(seps);
+    return (pos == string::npos) ? aname : aname.substr(pos + 1);
 }
 
 #ifdef WIN32
@@ -415,4 +402,19 @@ bool egsEquivStr(const string &a, const string &b) {
             return false;
         }
     return true;
+}
+
+bool supportsUTF8() {
+#ifdef _WIN32
+    return GetConsoleOutputCP() == 65001;
+#else
+    const char *lcall   = std::getenv("LC_ALL");
+    const char *lcctype = std::getenv("LC_CTYPE");
+    const char *lang    = std::getenv("LANG");
+    for (const char *s : {lcall, lcctype, lang}) {
+        if (s && (std::strstr(s, "UTF-8") || std::strstr(s, "utf-8")))
+            return true;
+    }
+    return false;
+#endif
 }
