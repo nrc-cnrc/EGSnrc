@@ -876,9 +876,32 @@ int estarCalculation(int isCompound, int NEP, float mediaDensity, string *elemen
 
     double rmass = 0.510999906; // this is the rest mass of an electron
 
+    // The density effect is zero for energies with y = tau*(tau+2) below yq[0]
+    // (see the loop over the energy grid below). For a gas at very low density
+    // the plasma energy is so small that no energy of the grid reaches yq[0]:
+    // the correction is zero everywhere and the spline is not needed. It also
+    // cannot be built then, since eps[] is so large compared to q[] that
+    // neighbouring knots yql[] are identical in double precision.
+    double ymax = 0.0;
+    for (int i = 0; i < lkmax; i++) {
+        double taui = energy_grid[i]/rmass;
+        double yi = taui*(taui+2.0);
+        if (yi > ymax) {
+            ymax = yi;
+        }
+    }
+    bool belowThreshold = ymax < yq[0];
+
     // we call scof to get a,b,c,d which will be used to find density effect parameters with bspol
     // please see 2.1 of the report for more details.
-    scof sf2 = fscof(lmax, yql, d);
+    scof sf2(lmax);
+    if (!belowThreshold) {
+        sf2 = fscof(lmax, yql, d);
+    }
+    else {
+        egsInformation("estar::estarCalculation: Medium %d is below the density effect "
+                       "threshold at all energies; density corrections are zero.\n", mediaNum);
+    }
 
     //---------------------------------------------//
     // The following code is used to obtain
