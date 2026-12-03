@@ -609,10 +609,10 @@ private:
     # If scoring spectrum, define energy grid
     # Default: 128 linear energy bins between 1 keV and 1 MeV
     :start energy grid:
-      number of bins = nbins
-      minimum kinetic energy = Emin
-      maximum kinetic energy = Emax
-      scale = linear or logarithmic # Defaults to `linear`.
+        number of bins = nbins
+        minimum kinetic energy = Emin
+        maximum kinetic energy = Emax
+        scale = linear or logarithmic # Defaults to `linear`.
     :stop energy grid:
     :start volumetric scoring:
         scoring regions = ir1 ir2 ... irn
@@ -647,6 +647,9 @@ private:
                   # stpwrO5 => Uses an O(5) series expansion. Slightly slower.
                   #
                   # Defaults to `stpwr`.
+        FD geometry = The name of the geometry to use for forced detection for photons.
+                  # Otherwise, will ray-trace only from inside scoring regions.
+                  # Ignored if 'scoring method=crossing'."
     :stop volumetric scoring:
 :stop ausgab object:
   \endverbatim
