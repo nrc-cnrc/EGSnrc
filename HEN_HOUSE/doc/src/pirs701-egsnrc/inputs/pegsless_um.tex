@@ -149,7 +149,7 @@ is omitted if the medium is an element.
 \index{pegsless mode!local density}
 \item {\tt local density} specifies the local density of the medium in g/cm$^3$. The local density is the density used for density effect corrections. If a local density is not specified, it defaults to the bulk density. Note that if a density correction file is provided, the density in the file will override.
 \index{pegsless mode!ivalue}
-\item {\tt ivalue} is the I-value of the material, in MeV. This is optional, and used only for density effect corrections. If the I-value is not provided, then it will be calculated.
+\item {\tt ivalue} is the I-value of the material, in MeV. This is optional, and used only for density effect corrections. If the I-value is not provided, then it will be calculated. It can be given in the {\tt .egsinp} file or in the material data file; a value in the {\tt .egsinp} file takes precedence.
 \index{pegsless mode!output density file}
 \item {\tt output density file} specifies the full filename and path for an density correction file that will be output when the simulation initialization occurs. It contains the density effect corrections as calculated. Note that this parameter is ignored if the users provides a density correction file as input, and is intended to provide an easy way to test the integrated density effect corrections against older density correction files.
 \index{pegsless mode!stopping power type}
