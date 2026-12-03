@@ -48,6 +48,7 @@
 #include "egs_ausgab_object.h"
 #include "egs_transformations.h"
 #include "egs_interpolator.h"
+#include "egs_base_geometry.h"
 #include <egs_scoring.h>
 
 #include <fstream>
@@ -78,11 +79,17 @@ using namespace std;
 /*! Field type */
 enum FieldType { circle=0, rectangle=1 };
 
+/*! Spherical scoring direction filter */
+enum SphereDir { sph_inward = -1, sph_both = 0, sph_outward = 1 };
+
 /*! Particle type */
 enum ParticleType { electron = -1, photon = 0, positron = 1, unknown = -99 };
 
 /*! Charged particle fluence calculation type */
 enum eFluType { flurz=0, stpwr=1, stpwrO5=2 };
+
+/*! Estimator choice: boundary-crossing, Forced Detection, or both */
+enum ScoringMethod { score_crossing = 0, score_FD = 1, score_both = 2 };
 
 /*! \brief Base class for fluence scoring.
 
@@ -215,6 +222,16 @@ protected:
     bool score_in_all_regions;
     bool source_in_all_regions;
 
+    ScoringMethod     m_scoring_method;  // crossing, FD, or both
+    EGS_Interpolator *m_i_gmfp;         // photon MFP interpolator (one per medium)
+    EGS_Interpolator *m_i_cohe;         // Rayleigh correction interpolator
+    bool              m_rayleigh_on;    // whether Rayleigh scattering is enabled
+    EGS_Float         m_cos_min;        // |u·n̂| floor for grazing cap (0 = no cap)
+    EGS_I64           m_n_clipped;      // events where |u·n̂| was capped
+
+    EGS_Float m_tot_FD;      // FD estimator hit counter (score_both mode only)
+    EGS_Float m_primary_FD;  // FD primary hit counter  (score_both mode only)
+
     EGS_Float norm_u;              // User normalization
 
     /* Energy grid inputs */
@@ -341,6 +358,16 @@ public:
                   iarg == EGS_Application::AfterAnnihRest)) {
             return true;
         }
+        else if (!scoring_charge && m_scoring_method != score_crossing &&
+                 (iarg == EGS_Application::UserDiscard      ||
+                  iarg == EGS_Application::AfterCompton     ||
+                  iarg == EGS_Application::AfterPhoto       ||
+                  iarg == EGS_Application::AfterRayleigh    ||
+                  iarg == EGS_Application::AfterBrems       ||
+                  iarg == EGS_Application::AfterAnnihFlight ||
+                  iarg == EGS_Application::AfterAnnihRest)) {
+            return true;
+        }
         else {
             return false;
         }
@@ -367,13 +394,22 @@ public:
                 if (ixy >= 0) {
                     x0 = app->top_p.x;
                     hits_field = true;
+                    /* FD: fire only on first step of this photon's free path */
+                    if (!scoring_charge && m_scoring_method != score_crossing) {
+                        int np = app->getNp();
+                        if (np < (int)m_fd_slot_gen.size() && m_fd_slot_gen[np] == m_fd_gen) {
+                            m_fd_slot_gen[np] = 0; // consume
+                            scoreFD(app->top_p, ixy, distance);
+                        }
+                    }
                 }
                 else {
                     hits_field = false;
                 }
             }
 
-            if (iarg == EGS_Application::AfterTransport && hits_field) {
+            if (iarg == EGS_Application::AfterTransport && hits_field
+                    && m_scoring_method != score_FD) {
                 EGS_Vector xstep = app->top_p.x - x0;
                 if (xstep.length() >= distance) { // crossed scoring field
                     //if (!app->top_p.latch ) m_primary += app->top_p.wt;
@@ -382,6 +418,14 @@ public:
                 }
                 hits_field = false;
             }
+        }
+
+        /* Clean up pending slot for photons discarded before their first step */
+        if (!scoring_charge && m_scoring_method != score_crossing
+                && iarg == EGS_Application::UserDiscard) {
+            int np = app->getNp();
+            if (np < (int)m_fd_slot_gen.size() && m_fd_slot_gen[np] == m_fd_gen)
+                m_fd_slot_gen[np] = 0;
         }
 
         /********************************************************************
@@ -397,6 +441,22 @@ public:
             flagSecondaries(iarg, q);
         }
 
+        /* Mark interaction products for first-step FD (after flagSecondaries so latch is set) */
+        if (!scoring_charge && m_scoring_method != score_crossing &&
+                (iarg == EGS_Application::AfterCompton     ||
+                 iarg == EGS_Application::AfterPhoto       ||
+                 iarg == EGS_Application::AfterRayleigh    ||
+                 iarg == EGS_Application::AfterBrems       ||
+                 iarg == EGS_Application::AfterAnnihFlight ||
+                 iarg == EGS_Application::AfterAnnihRest)) {
+            int npold_i = app->getNpOld();
+            int np_i    = app->getNp();
+            if (np_i >= (int)m_fd_slot_gen.size())
+                m_fd_slot_gen.resize(2*np_i + 1, 0);
+            for (int ip = npold_i; ip <= np_i; ip++)
+                m_fd_slot_gen[ip] = m_fd_gen;
+        }
+
         return 0;
 
     };
@@ -404,20 +464,35 @@ public:
     void setCurrentCase(EGS_I64 ncase) {
         if (ncase != current_ncase) {
             current_ncase = ncase;
-
+            if (m_scoring_method != score_crossing)
+                m_fd_slot_gen[0] = ++m_fd_gen; // primary always at C++ slot 0
             fluT->setHistory(ncase);
-
             if (score_spe) {
                 for (int j = 0; j < Nx*Ny; j++) {
                     flu[j]->setHistory(ncase);
                 }
             }
-
             if (score_primaries) {
                 fluT_p->setHistory(ncase);
                 if (score_spe) {
                     for (int j = 0; j < Nx*Ny; j++) {
                         flu_p[j]->setHistory(ncase);
+                    }
+                }
+            }
+            if (m_scoring_method == score_both && fluT_FD) {
+                fluT_FD->setHistory(ncase);
+                if (score_spe) {
+                    for (int j = 0; j < Nx*Ny; j++) {
+                        flu_FD[j]->setHistory(ncase);
+                    }
+                }
+                if (score_primaries) {
+                    fluT_FD_p->setHistory(ncase);
+                    if (score_spe) {
+                        for (int j = 0; j < Nx*Ny; j++) {
+                            flu_FD_p[j]->setHistory(ncase);
+                        }
                     }
                 }
             }
@@ -437,6 +512,22 @@ public:
             if (score_spe) {
                 for (int j = 0; j < Nx*Ny; j++) {
                     flu_p[j]->reset();
+                }
+            }
+        }
+        if (m_scoring_method == score_both && fluT_FD) {
+            fluT_FD->reset();
+            if (flu_FD) {
+                for (int j = 0; j < Nx*Ny; j++) {
+                    flu_FD[j]->reset();
+                }
+            }
+            if (score_primaries) {
+                fluT_FD_p->reset();
+                if (score_spe) {
+                    for (int j = 0; j < Nx*Ny; j++) {
+                        flu_FD_p[j]->reset();
+                    }
                 }
             }
         }
@@ -465,6 +556,17 @@ private:
     EGS_Float distance; // distance to scoring field along particle's direction
     bool      hits_field;
 
+    void scoreFD(const EGS_Particle &p, int ixy, EGS_Float dist);
+    void outputSpectrum(EGS_ScoringArray **fl_set, EGS_ScoringArray **flp_set,
+                        double norm, const string &suffix) const;
+
+    EGS_I64         m_fd_gen;      // incremented each history; slot_gen[np]==m_fd_gen ↔ pending
+    vector<EGS_I64> m_fd_slot_gen; // indexed by stack slot; value = m_fd_gen when pending
+
+    EGS_ScoringArray  *fluT_FD;    // FD total fluence (score_both only)
+    EGS_ScoringArray  *fluT_FD_p;  // FD primary total fluence (score_both only)
+    EGS_ScoringArray **flu_FD;     // FD differential fluence (score_both only)
+    EGS_ScoringArray **flu_FD_p;   // FD primary differential fluence (score_both only)
 };
 
 /*! \brief Ausgab object for scoring fluence in arbitrary geometry regions
@@ -507,10 +609,10 @@ private:
     # If scoring spectrum, define energy grid
     # Default: 128 linear energy bins between 1 keV and 1 MeV
     :start energy grid:
-      number of bins = nbins
-      minimum kinetic energy = Emin
-      maximum kinetic energy = Emax
-      scale = linear or logarithmic # Defaults to `linear`.
+        number of bins = nbins
+        minimum kinetic energy = Emin
+        maximum kinetic energy = Emax
+        scale = linear or logarithmic # Defaults to `linear`.
     :stop energy grid:
     :start volumetric scoring:
         scoring regions = ir1 ir2 ... irn
@@ -545,6 +647,9 @@ private:
                   # stpwrO5 => Uses an O(5) series expansion. Slightly slower.
                   #
                   # Defaults to `stpwr`.
+        FD geometry = The name of the geometry to use for forced detection for photons.
+                  # Otherwise, will ray-trace only from inside scoring regions.
+                  # Ignored if 'scoring method=crossing'."
     :stop volumetric scoring:
 :stop ausgab object:
   \endverbatim
@@ -580,6 +685,15 @@ public:
                   iarg == EGS_Application::AfterAnnihRest)) {
             return true;
         }
+        else if (!scoring_charge && m_scoring_method != score_crossing &&
+                 (iarg == EGS_Application::AfterCompton     ||
+                  iarg == EGS_Application::AfterPhoto       ||
+                  iarg == EGS_Application::AfterRayleigh    ||
+                  iarg == EGS_Application::AfterBrems       ||
+                  iarg == EGS_Application::AfterAnnihFlight ||
+                  iarg == EGS_Application::AfterAnnihRest)) {
+            return true;
+        }
         else {
             return false;
         }
@@ -603,17 +717,42 @@ public:
                ir = app->top_p.ir,
                latch = app->top_p.latch;
 
+        /* FD photon scoring: fires once per photon's first free path.
+         * Primary photon: marked at slot 0 in setCurrentCase (primary is always
+         * at Fortran NP=1 = C++ slot 0 when shower() starts).
+         * Scatter-produced photons: their slots are marked in m_fd_slot_gen at the
+         * interaction event so each photon fires FD exactly once, regardless of how
+         * many geometry boundaries it crosses in one free path. O(1) lookup. */
+        if (!scoring_charge && m_scoring_method != score_crossing &&
+                (iarg == EGS_Application::BeforeTransport ||
+                 iarg == EGS_Application::UserDiscard)) {
+            int np = app->getNp();
+            bool in_pending = (np < (int)m_fd_slot_gen.size() && m_fd_slot_gen[np] == m_fd_gen);
+            if (in_pending) m_fd_slot_gen[np] = 0; // consume
+            if (!q && iarg == EGS_Application::BeforeTransport && in_pending) {
+                scoreInCV();
+            }
+        }
+
         if (q == scoring_charge && ir >= 0 && is_sensitive[ir]) {
 
             if (!q) { // It's a photon
                 /* Score photon fluence */
-                if (iarg == EGS_Application::BeforeTransport) {
+                if (iarg == EGS_Application::BeforeTransport
+                        && m_scoring_method != score_FD) {
                     /* Linear track-Length scoring */
                     EGS_Float wtstep  = app->top_p.wt*app->getTVSTEP();
                     /* Score total fluence */
                     fluT->score(ir,wtstep);
+                    m_tot += app->top_p.wt;
                     if (score_primaries && !latch) {
                         fluT_p->score(ir,wtstep);
+                        m_primary += app->top_p.wt;
+                    }
+                    if (fluT_x_p) {
+                        m_hist_T[ir] += wtstep;
+                        if (!latch) m_hist_P[ir] += wtstep;
+                        m_hist_dirty = true;
                     }
                     /* Score differential fluence */
                     if (score_spe) {
@@ -947,6 +1086,27 @@ public:
             flagSecondaries(iarg, q);
         }
 
+        /* Register all particles produced at this interaction for first-step FD scoring.
+         * Loop covers [npold, np] so fluorescence photons pushed by atomic relaxation
+         * (Compton, photoelectric, EII, etc.) at arbitrary positions in that range
+         * are all captured. Charged particles land in the set too but are filtered
+         * by the !q guard at BeforeTransport and cleaned up there or at UserDiscard.
+         * Placed after flagSecondaries() so latch is correct when BeforeTransport fires. */
+        if (!scoring_charge && m_scoring_method != score_crossing &&
+                (iarg == EGS_Application::AfterCompton     ||
+                 iarg == EGS_Application::AfterPhoto       ||
+                 iarg == EGS_Application::AfterRayleigh    ||
+                 iarg == EGS_Application::AfterBrems       ||
+                 iarg == EGS_Application::AfterAnnihFlight ||
+                 iarg == EGS_Application::AfterAnnihRest)) {
+            int npold_i = app->getNpOld();
+            int np_i    = app->getNp();
+            if (np_i >= (int)m_fd_slot_gen.size())
+                m_fd_slot_gen.resize(2*np_i + 1, 0);
+            for (int ip = npold_i; ip <= np_i; ip++)
+                m_fd_slot_gen[ip] = m_fd_gen;
+        }
+
         return 0;
 
     };
@@ -1021,10 +1181,14 @@ public:
 
     void setCurrentCase(EGS_I64 ncase) {
         if (ncase != current_ncase) {
+            flushHistoryCrossTerms();
             current_ncase = ncase;
+            if (m_scoring_method != score_crossing)
+                m_fd_slot_gen[0] = ++m_fd_gen; // primary always at C++ slot 0
             fluT->setHistory(ncase);
             if (score_primaries) {
                 fluT_p->setHistory(ncase);
+                if (fluT_x_p) fluT_x_p->setHistory(ncase);
             }
             if (score_spe) {
                 for (int j = 0; j < nreg; j++) {
@@ -1036,6 +1200,27 @@ public:
                     for (int j = 0; j < nreg; j++) {
                         if (is_sensitive[j]) {
                             flu_p[j]->setHistory(ncase);
+                        }
+                    }
+                }
+            }
+            if (m_scoring_method != score_crossing && fluT_FD) {
+                fluT_FD->setHistory(ncase);
+                if (score_primaries && fluT_FD_p) {
+                    fluT_FD_p->setHistory(ncase);
+                    if (fluT_FD_x_p) fluT_FD_x_p->setHistory(ncase);
+                }
+                if (score_spe && flu_FD) {
+                    for (int j = 0; j < nreg; j++) {
+                        if (is_sensitive[j]) {
+                            flu_FD[j]->setHistory(ncase);
+                        }
+                    }
+                    if (score_primaries && flu_FD_p) {
+                        for (int j = 0; j < nreg; j++) {
+                            if (is_sensitive[j]) {
+                                flu_FD_p[j]->setHistory(ncase);
+                            }
                         }
                     }
                 }
@@ -1071,6 +1256,37 @@ public:
                 }
             }
         }
+        if (m_scoring_method != score_crossing && fluT_FD) {
+            fluT_FD->reset();
+            if (score_primaries && fluT_FD_p) {
+                fluT_FD_p->reset();
+            }
+            if (score_spe && flu_FD) {
+                for (int j = 0; j < nreg; j++) {
+                    if (is_sensitive[j]) {
+                        flu_FD[j]->reset();
+                    }
+                }
+                if (score_primaries && flu_FD_p) {
+                    for (int j = 0; j < nreg; j++) {
+                        if (is_sensitive[j]) {
+                            flu_FD_p[j]->reset();
+                        }
+                    }
+                }
+            }
+        }
+        if (fluT_x_p) {
+            fluT_x_p->reset();
+            fill(m_hist_T.begin(),  m_hist_T.end(),  0.0);
+            fill(m_hist_P.begin(),  m_hist_P.end(),  0.0);
+        }
+        if (fluT_FD_x_p) {
+            fluT_FD_x_p->reset();
+            fill(m_hist_FDT.begin(), m_hist_FDT.end(), 0.0);
+            fill(m_hist_FDP.begin(), m_hist_FDP.end(), 0.0);
+        }
+        m_hist_dirty = false;
 #ifdef DEBUG
         binDist->reset();
         if (scoring_charge) {
@@ -1108,6 +1324,27 @@ private:
 
     EGS_I64 eCases;
 
+    /* Forced-detection members (photons only, scoring_charge == 0) */
+    EGS_BaseGeometry *fd_geom;   // optional gate geometry (like egs_kerma fd_geom)
+    EGS_ScoringArray  *fluT_FD;  // FD total fluence
+    EGS_ScoringArray **flu_FD;   // FD differential fluence per sensitive region
+    EGS_ScoringArray  *fluT_FD_p;// FD primary total fluence
+    EGS_ScoringArray **flu_FD_p; // FD primary differential fluence per sensitive region
+
+    void scoreInCV(); // FD ray-tracing scorer (defined in cpp)
+
+    /* Correlated tot/pri ratio: cross-term arrays and per-history accumulators */
+    EGS_ScoringArray  *fluT_x_p;    // TL cross-term Σ T_i·P_i per region
+    EGS_ScoringArray  *fluT_FD_x_p; // FD cross-term
+    mutable vector<double> m_hist_T;   // per-history TL total per region
+    mutable vector<double> m_hist_P;   // per-history TL primary per region
+    mutable vector<double> m_hist_FDT; // per-history FD total per region
+    mutable vector<double> m_hist_FDP; // per-history FD primary per region
+    mutable bool           m_hist_dirty;
+    EGS_I64         m_fd_gen;      // incremented each history; slot_gen[np]==m_fd_gen ↔ pending
+    vector<EGS_I64> m_fd_slot_gen; // indexed by stack slot; value = m_fd_gen when pending
+    void flushHistoryCrossTerms() const;
+
     vector<EGS_Float> volume;    // volume of each scoring region
     /* Energy grid inputs */
     //EGS_Float flu_a_i;
@@ -1125,6 +1362,250 @@ private:
     EGS_I32 n_step_bins;
 #endif
 
+};
+
+/*! \brief Ausgab object for scoring fluence at one or more concentric spherical surfaces
+
+  \ingroup AusgabObjects
+
+  A crossing estimator in the zero-thickness limit scores fluence at one or more
+  concentric spherical surfaces. For each crossing the contribution w/|cosθ| is
+  accumulated, where θ is the angle between the particle direction and the outward
+  normal at the crossing point. Both the entry and exit crossing of a sphere are
+  scored by default; either can be selected via the \c scoring direction input.
+
+  Multiple concentric spheres sharing the same center are handled by a single AO.
+  An optional angular distribution bins the sphere surface into (N_theta × N_phi)
+  cells. The polar axis and binning mode — equal-area in cosθ (default) or equal θ
+  — are user-configurable.
+
+  To define an EGS_SphericalFluence AO use the syntax below:
+  \verbatim
+:start ausgab object:
+    name    = id-string
+    library = egs_fluence_scoring
+    type    = spherical
+    scoring particle = photon           # or electron / positron
+    source particle  = photon           # optional, only for primary scoring
+    score primaries  = no               # yes or no; default no
+    score spectrum   = no               # yes or no; default no
+    verbose          = no               # yes or no; default no
+    normalization    = 1.0              # user normalization; default 1
+    :start energy grid:                 # required only when score spectrum = yes
+        number of bins         = 128
+        minimum kinetic energy = 0.001
+        maximum kinetic energy = 1.0
+        scale                  = linear # linear or logarithmic
+    :stop energy grid:
+    :start spherical scoring:
+        scoring sphere center  = 0 0 0       # cm; default origin
+        scoring sphere radii   = 5 10 20     # cm; one or more concentric radii
+        scoring direction      = both        # both | inward | outward; default both
+        N theta bins           = 1           # polar bins; default 1 (total only)
+        N phi bins             = 1           # azimuthal bins; default 1
+        polar axis             = 0 0 1       # default z-axis
+        theta binning          = cos_theta   # cos_theta (equal area) | theta
+        contributing regions   = 0 1 2       # optional; default all regions
+    :stop spherical scoring:
+:stop ausgab object:
+  \endverbatim
+*/
+class EGS_FLUENCE_SCORING_EXPORT EGS_SphericalFluence : public EGS_FluenceScoring {
+
+public:
+    EGS_SphericalFluence(const string &Name="", EGS_ObjectFactory *f = 0);
+    ~EGS_SphericalFluence();
+
+    bool needsCall(EGS_Application::AusgabCall iarg) const {
+        if (iarg == EGS_Application::BeforeTransport ||
+                iarg == EGS_Application::AfterTransport) {
+            return true;
+        }
+        else if (score_primaries &&
+                 (iarg == EGS_Application::AfterPair        ||
+                  iarg == EGS_Application::AfterCompton     ||
+                  iarg == EGS_Application::AfterPhoto       ||
+                  iarg == EGS_Application::AfterRayleigh    ||
+                  iarg == EGS_Application::AfterBrems       ||
+                  iarg == EGS_Application::AfterMoller      ||
+                  iarg == EGS_Application::AfterBhabha      ||
+                  iarg == EGS_Application::AfterAnnihFlight ||
+                  iarg == EGS_Application::AfterAnnihRest)) {
+            return true;
+        }
+        else if (!scoring_charge && m_scoring_method != score_crossing &&
+                 (iarg == EGS_Application::UserDiscard      ||
+                  iarg == EGS_Application::AfterCompton     ||
+                  iarg == EGS_Application::AfterPhoto       ||
+                  iarg == EGS_Application::AfterRayleigh    ||
+                  iarg == EGS_Application::AfterBrems       ||
+                  iarg == EGS_Application::AfterAnnihFlight ||
+                  iarg == EGS_Application::AfterAnnihRest)) {
+            return true;
+        }
+        return false;
+    };
+
+    void describeMe();
+    void initScoring(EGS_Input *inp);
+    void setApplication(EGS_Application *App);
+    void outputSphericalFluence(EGS_ScoringArray *fT, const double &norma, int isph);
+    void outputResults();
+    void reportResults();
+
+    int processEvent(EGS_Application::AusgabCall iarg);
+
+    void setCurrentCase(EGS_I64 ncase) {
+        if (ncase != current_ncase) {
+            flushHistoryCrossTerms();
+            current_ncase = ncase;
+            if (m_scoring_method != score_crossing)
+                m_fd_slot_gen[0] = ++m_fd_gen; // primary always at C++ slot 0
+            int n_total = n_sph * N_ang;
+            fluT->setHistory(ncase);
+            if (score_spe) {
+                for (int k = 0; k < n_total; k++) {
+                    flu[k]->setHistory(ncase);
+                }
+            }
+            if (score_primaries) {
+                fluT_p->setHistory(ncase);
+                if (score_spe) {
+                    for (int k = 0; k < n_total; k++) {
+                        flu_p[k]->setHistory(ncase);
+                    }
+                }
+                if (fluT_x_p) {
+                    fluT_x_p->setHistory(ncase);
+                }
+            }
+            if (m_scoring_method == score_both && fluT_FD) {
+                fluT_FD->setHistory(ncase);
+                if (score_spe) {
+                    for (int k = 0; k < n_total; k++) {
+                        flu_FD[k]->setHistory(ncase);
+                    }
+                }
+                if (score_primaries) {
+                    fluT_FD_p->setHistory(ncase);
+                    if (score_spe) {
+                        for (int k = 0; k < n_total; k++) {
+                            flu_FD_p[k]->setHistory(ncase);
+                        }
+                    }
+                    if (fluT_FD_x_p) {
+                        fluT_FD_x_p->setHistory(ncase);
+                    }
+                }
+            }
+        }
+    };
+
+    void resetCounter() {
+        current_ncase = 0;
+        int n_total = n_sph * N_ang;
+        fluT->reset();
+        if (score_spe) {
+            for (int k = 0; k < n_total; k++) {
+                flu[k]->reset();
+            }
+        }
+        if (score_primaries) {
+            fluT_p->reset();
+            if (score_spe) {
+                for (int k = 0; k < n_total; k++) {
+                    flu_p[k]->reset();
+                }
+            }
+            if (fluT_x_p) {
+                fluT_x_p->reset();
+            }
+        }
+        if (m_scoring_method == score_both && fluT_FD) {
+            fluT_FD->reset();
+            if (flu_FD) {
+                for (int k = 0; k < n_total; k++) {
+                    flu_FD[k]->reset();
+                }
+            }
+            if (score_primaries) {
+                fluT_FD_p->reset();
+                if (score_spe) {
+                    for (int k = 0; k < n_total; k++) {
+                        flu_FD_p[k]->reset();
+                    }
+                }
+                if (fluT_FD_x_p) {
+                    fluT_FD_x_p->reset();
+                }
+            }
+        }
+        fill(m_hist_T.begin(),   m_hist_T.end(),   0.0);
+        fill(m_hist_P.begin(),   m_hist_P.end(),   0.0);
+        fill(m_hist_FDT.begin(), m_hist_FDT.end(), 0.0);
+        fill(m_hist_FDP.begin(), m_hist_FDP.end(), 0.0);
+        m_hist_dirty = false;
+    };
+
+    bool storeState(ostream &data) const;
+    bool setState(istream &data);
+    bool addState(istream &data);
+
+private:
+
+    struct CrossInfo {
+        int        isph;        // sphere index
+        EGS_Float  t;           // distance along step to crossing point
+        int        iang;        // angular bin index (itheta * N_phi + iphi)
+        bool       is_outward;  // true if u·n̂ > 0
+        EGS_Vector n_hat;       // outward unit normal at the crossing point
+    };
+
+    EGS_Vector        m_center;        // common center for all spheres
+    int               n_sph;           // number of spheres
+    vector<EGS_Float> m_R;             // radii, sorted ascending
+    vector<EGS_Float> m_R2;            // squared radii (precomputed)
+
+    EGS_Vector        m_axis;          // polar axis for angular binning
+    EGS_Vector        m_perp1;         // first orthogonal basis vector
+    EGS_Vector        m_perp2;         // second orthogonal basis vector (axis × perp1)
+    int               N_theta;         // number of polar bins
+    int               N_phi;           // number of azimuthal bins
+    int               N_ang;           // N_theta * N_phi
+    bool              cos_theta_bins;  // true = equal-area cosθ bins
+
+    SphereDir         dir_filter;      // which crossings to score
+
+    vector<EGS_Float> m_ang_area;      // solid-angle area per bin divided by R²
+                                       // (multiply by R_k² for sphere k)
+
+    vector<CrossInfo> m_crossings;     // crossings found at BeforeTransport
+    bool              m_has_crossings;
+    EGS_Vector        m_x0;            // particle position at BeforeTransport
+
+    void findCrossings(const EGS_Particle &p);
+    int  getAngularBin(const EGS_Vector &n_hat) const;
+    void scoreAtCrossing(const CrossInfo &ci, const EGS_Particle &p);
+    void scoreFD(const EGS_Particle &p);
+    void outputSphericalSpectrum(EGS_ScoringArray **fl_set, EGS_ScoringArray **flp_set,
+                                 double norm_spe, const string &infix) const;
+    void flushHistoryCrossTerms() const;
+
+    EGS_ScoringArray  *fluT_FD;      // FD total fluence (score_both only)
+    EGS_ScoringArray  *fluT_FD_p;    // FD primary total fluence (score_both only)
+    EGS_ScoringArray **flu_FD;       // FD differential fluence (score_both only)
+    EGS_ScoringArray **flu_FD_p;     // FD primary differential fluence (score_both only)
+
+    EGS_ScoringArray  *fluT_x_p;    // crossing cross-term Σ_i T_i·P_i per bin
+    EGS_ScoringArray  *fluT_FD_x_p; // FD cross-term (score_both + score_primaries only)
+
+    mutable vector<double>  m_hist_T;    // per-history crossing total per bin
+    mutable vector<double>  m_hist_P;    // per-history crossing primary per bin
+    mutable vector<double>  m_hist_FDT;  // per-history FD total per bin
+    mutable vector<double>  m_hist_FDP;  // per-history FD primary per bin
+    mutable bool            m_hist_dirty;
+    EGS_I64         m_fd_gen;      // incremented each history; slot_gen[np]==m_fd_gen ↔ pending
+    vector<EGS_I64> m_fd_slot_gen; // indexed by stack slot; value = m_fd_gen when pending
 };
 
 #endif
