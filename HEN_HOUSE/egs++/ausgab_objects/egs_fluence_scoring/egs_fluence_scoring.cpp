@@ -3962,6 +3962,7 @@ extern "C" {
         auto stopPtr = blockPtr->addSingleInput("stop region", false, "For a series of region ranges, list the 'ending region' for each range here (inclusive)");
         blockPtr->addSingleInput("volumes", false, "Either a single volume, which will be the same for all regions or a list of individual volumes for each region or region group. Default is 1 cm^3");
         blockPtr->addSingleInput("method", false, "The algorithm to use for charged particle scoring (ignored for photon scoring). See documentation for full explanation. Defaults to 'stpwr'.", {"flurz", "stpwr", "stpwrO5"});
+        blockPtr->addSingleInput("FD geometry", false, "The name of the geometry to use for forced detection for photons. Otherwise, will ray-trace only from inside scoring regions. Ignored if 'scoring method=crossing'.");
 
         regionPtr->addDependency(startPtr, "", true);
         regionPtr->addDependency(stopPtr, "", true);
@@ -4125,6 +4126,9 @@ extern "C" {
                     # stpwrO5 => Uses an O(5) series expansion. Slightly slower.
                     #
                     # Defaults to `stpwr`.
+            FD geometry = The name of the geometry to use for forced detection for photons.
+                    # Otherwise, will ray-trace only from inside scoring regions.
+                    # Ignored if 'scoring method=crossing'."
         :stop volumetric scoring:
     :stop ausgab object:
 )"};
