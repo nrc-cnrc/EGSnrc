@@ -788,7 +788,7 @@ IF( ibcmpl = 1 | ibcmpl = 3 ) [
     ELSE [
         edep = Uj;
         edep_local = edep;
-        $AUSCALL($SPHOTONA);
+        $AUSCALL($SELECTRONA); "P(Auger) > 98.5% when Uj < 1 keV"
     ]
     IF( edep > 0 ) [ $AUSCALL($PHOTXAUS); "generates IARG = 4 call" ]
 
@@ -964,7 +964,11 @@ IF( ibcmp(irl) = 1 ) [
           "stack, the remaining energy will be scored in edep and deposited  "
           "localy (via the call to ausgab below)                             "
     ]
-    ELSE [ edep = Uj; ]
+    ELSE [
+        edep = Uj;
+        edep_local = edep;
+        $AUSCALL($SELECTRONA); "P(Auger) > 98.5% when Uj < 1 keV"
+    ]
     IF( edep > 0 ) [ $AUSCALL($PHOTXAUS); "generates IARG = 4 call" ]
 
 ]
