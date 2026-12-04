@@ -87,10 +87,25 @@ vector<shared_ptr<EGS_BlockInput>> EGS_InputStruct::getBlockInputs() {
 
 shared_ptr<EGS_BlockInput> EGS_InputStruct::getBlockInput(string title, string parentTitle) {
     // Search for top-level matches first
+    // An application can add its own inputs to a block that egs++ already
+    // defines (e.g. run control) by providing a block with the same title
+    // and its application name set: combine it with the first match
+    shared_ptr<EGS_BlockInput> found, merged;
     for (auto &block: blockInputs) {
         if (egsEquivStr(block->getTitle(), title)) {
-            return block;
+            if (!found) {
+                found = block;
+            }
+            else if (!block->getAppName().empty()) {
+                if (!merged) {
+                    merged = make_shared<EGS_BlockInput>(*found);
+                }
+                merged->mergeBlockInput(block);
+            }
         }
+    }
+    if (found) {
+        return merged ? merged : found;
     }
 
     // If not found as a top-level block, do a recursive search
@@ -217,6 +232,27 @@ shared_ptr<EGS_BlockInput> EGS_BlockInput::addBlockInput(shared_ptr<EGS_BlockInp
     blockInputs.push_back(block);
 
     return blockInputs.back();
+}
+
+void EGS_BlockInput::mergeBlockInput(shared_ptr<EGS_BlockInput> other) {
+    if (!other) {
+        return;
+    }
+    for (auto &inp : other->singleInputs) {
+        if (!inp) {
+            continue;
+        }
+        // We don't allow duplicate tags, new ones overwrite old ones
+        singleInputs.erase(
+            std::remove_if(singleInputs.begin(), singleInputs.end(),
+        [&](const std::shared_ptr<EGS_SingleInput> &old) {
+            return old && egsEquivStr(old->getTag(), inp->getTag());
+        }),
+        singleInputs.end()
+        );
+        singleInputs.push_back(inp);
+    }
+    blockInputs.insert(blockInputs.end(), other->blockInputs.begin(), other->blockInputs.end());
 }
 
 vector<shared_ptr<EGS_SingleInput>> EGS_BlockInput::getSingleInputs() {

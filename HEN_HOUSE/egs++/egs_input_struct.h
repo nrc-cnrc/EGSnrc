@@ -161,6 +161,12 @@ public:
     /*! \brief Add an already defined input block to be nested inside this one. */
     shared_ptr<EGS_BlockInput> addBlockInput(shared_ptr<EGS_BlockInput> block);
 
+    /*! \brief Add the inputs and nested blocks of \a other to this block.
+
+    The inputs are shared with \a other, not copied. An input of \a other replaces an input of this block that has the same tag.
+    */
+    void mergeBlockInput(shared_ptr<EGS_BlockInput> other);
+
     /*! \brief Get a list of the inputs for this input block. */
     vector<shared_ptr<EGS_SingleInput>> getSingleInputs();
 
@@ -290,7 +296,10 @@ public:
     /*! \brief Get the list of input blocks. */
     vector<shared_ptr<EGS_BlockInput>> getBlockInputs();
 
-    /*! \brief Get the input block named \a title. */
+    /*! \brief Get the input block named \a title.
+
+    The first top-level block with this title is returned. If later ones have an application name set (an application adding its own inputs to a block that egs++ already defines, such as run control), a block that also holds their inputs is returned instead.
+    */
     shared_ptr<EGS_BlockInput> getBlockInput(string title, string parentTitle = "");
 
     /*! \brief Get the input block \a blockTitle that contains the library \a libraryName. */
