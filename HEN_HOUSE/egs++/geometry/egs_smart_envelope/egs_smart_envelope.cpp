@@ -267,7 +267,7 @@ extern "C" {
 
         // Format: name, isRequired, description, vector string of allowed values
         geomBlockInput->addSingleInput("base geometry", true, "The name of a previously defined geometry, that other geometries will be placed strictly inside.");
-        geomBlockInput->addSingleInput("inscribed geometries", true, "A list of previously defined geometries to place inside the base geometry. They must not intersect each other or extend beyond the base geometry.");
+        geomBlockInput->addSingleInput("inscribe geometry", true, "The name of a previously defined geometry to place inside the base geometry, followed by the region of the base geometry that it is inscribed in and, optionally, the type of inscription: 0 (default) if the inscribed geometry fits completely within that region, 1 if it does not, so that boundaries of that region must also be checked. Repeat this input for each inscribed geometry. Inscribed geometries must not intersect each other or extend beyond the base geometry.");
     }
 
     EGS_SMART_ENVELOPE_EXPORT shared_ptr<EGS_BlockInput> getInputs() {

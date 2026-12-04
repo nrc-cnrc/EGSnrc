@@ -53,12 +53,18 @@ class EGS_Input;
 inline void addRunControlBlock(shared_ptr<EGS_InputStruct> blockPtr) {
     shared_ptr<EGS_BlockInput> runBlock = blockPtr->addBlockInput("run control");
     runBlock->addSingleInput("ncase", true, "The number of histories to simulate.");
+    runBlock->addSingleInput("number of histories", false, "The number of histories to simulate. This is an alternative to the ncase input.");
     runBlock->addSingleInput("nbatch", false, "The number of batches to divide the simulation into. After each batch, a checkpoint is created to allow resuming the simulation. For simulations with very large intermediate data (like a high resolution dose grid), reducing nbatch to 1 can speed up the simulation. Defaults to 10.");
     runBlock->addSingleInput("nchunk", false, "For parallel runs, each job splits its portion of the simulation into nchunk serial chunks, and each of those chunks is divided into nbatch batches. After each chunk, the parallel job grabs a new portion of the simulation to work on. Defaults to 10.");
     runBlock->addSingleInput("max cpu hours allowed", false, "The number hours after which the simulation will be haulted. Defaults to -1, which is no limit.");
     runBlock->addSingleInput("statistical accuracy sought", false, "The statistical uncertainty for a particular quantity of interest, below which the simulation will be haulted. Note that the quantity must be defined by the application (e.g. the cavity dose in egs_chamber), and in general is undefined (e.g. this input does nothing for egs_app).");
     runBlock->addSingleInput("geometry error limit", false, "The number of geometry errors that will be allowed to occur, before haulting the simulation. Defaults to 0.");
     runBlock->addSingleInput("calculation", false, "The calculation type: first (default, runs a new simulation), resume (continue a crashed simulation), analyze (prints results), combine (combines results from a parallel run). Defaults to 'first'.", {"first", "resume", "analyze", "combine"});
+    runBlock->addSingleInput("rco type", false, "The type of run control object to use for parallel runs: simple (each job runs ncase divided by the number of jobs, with no communication between jobs), uniform (as simple, but the last job can combine the results when all jobs are done) or balanced (jobs share the histories through a job control file in the user code directory). Defaults to balanced.", {"simple", "uniform", "balanced"});
+    runBlock->addSingleInput("interval wait time", false, "For the uniform run control object, the time in ms to wait between checks that all parallel jobs have completed. Defaults to 1000.");
+    runBlock->addSingleInput("number of intervals", false, "For the uniform run control object, the maximum number of checks that all parallel jobs have completed. Defaults to 5.");
+    runBlock->addSingleInput("watcher jobs", false, "For the uniform run control object, a list of the parallel job numbers that wait for the other jobs to complete and then combine the results. Defaults to the last job.");
+    runBlock->addSingleInput("check jobs completed", false, "For the uniform run control object, whether or not the watcher jobs check that all jobs have completed before combining the results. Defaults to yes.", {"yes", "no"});
 }
 
 inline string addRunControlExample() {

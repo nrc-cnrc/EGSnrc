@@ -316,6 +316,13 @@ shared_ptr<EGS_SingleInput> EGS_BlockInput::getSingleInput(string inputTag, stri
         }
     }
 
+    // "include file" is processed by EGS_Input itself, so it is valid in
+    // any input block
+    if (egsEquivStr(inputTag, "include file")) {
+        static shared_ptr<EGS_SingleInput> includeInput = make_shared<EGS_SingleInput>("include file", false, "The path to a file. The contents of the file are inserted in place of this input.", vector<string>());
+        return includeInput;
+    }
+
     return nullptr;
 }
 
