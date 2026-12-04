@@ -106,6 +106,12 @@ typedef string(*getExampleFunction)();
     string lib_prefix = "lib";
     string lib_suffix = ".so";
 #endif
+#ifdef __APPLE__
+    // On macOS the application libraries are built as .dylib
+    string app_lib_suffix = ".dylib";
+#else
+    string app_lib_suffix = lib_suffix;
+#endif
 
 static unsigned char standard_red[] = {
     255,   0,   0,   0, 255, 255, 128,   0,   0,   0, 128, 128, 191, 80,
@@ -564,7 +570,7 @@ GeometryViewControl::GeometryViewControl(QWidget *parent, const char *name)
 
     // Get a list of all the libraries in the bin directory for applications
     QDir binDirectory(lib_dir.c_str());
-    QStringList binLibraries = binDirectory.entryList(QStringList() << (lib_prefix + "*" + lib_suffix).c_str(), QDir::Files);
+    QStringList binLibraries = binDirectory.entryList(QStringList() << (lib_prefix + "*" + app_lib_suffix).c_str(), QDir::Files);
 
     // Get a list of all the libraries in the dso directory
     string dso_dir;
