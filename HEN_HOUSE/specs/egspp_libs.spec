@@ -32,6 +32,11 @@
 
 ifeq ($(MACOSX),yes)
 
+# Without -install_name the library is recorded under the relative path it
+# is built at (e.g. ../../dso/config/libname.dylib), and libraries that
+# link against it are then only found if DYLD_LIBRARY_PATH is set
+install_name = -install_name $(ABS_DSO)$(libpre)$(library)$(libext)
+
 all: $(DSO2)$(libpre)$(library)$(libext) $(DSO2)$(libpre)$(library)$(libext_bundle)
 
 $(DSO2)$(libpre)$(library)$(libext_bundle): $(lib_objects)
@@ -40,7 +45,7 @@ $(DSO2)$(libpre)$(library)$(libext_bundle): $(lib_objects)
 endif
 
 $(DSO2)$(libpre)$(library)$(libext): $(lib_objects)
-	$(CXX) $(INC2) $(DEFS) $(opt) $(shared) $(lib_link1) $(lib_objects) $(extra) $(lib_link2)
+	$(CXX) $(INC2) $(DEFS) $(opt) $(shared) $(install_name) $(lib_link1) $(lib_objects) $(extra) $(lib_link2)
 
 $(lib_objects): $(common_h2) $(extra_dep)
 
