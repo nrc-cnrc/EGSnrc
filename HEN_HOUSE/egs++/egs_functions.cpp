@@ -39,6 +39,7 @@
 #include "egs_application.h"
 
 #include <cstdio>
+#include <cstring>
 #include <cstdarg>
 #include <cstdlib>
 #include <cctype>
