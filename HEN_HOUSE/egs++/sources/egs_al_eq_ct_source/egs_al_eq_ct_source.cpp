@@ -131,7 +131,7 @@ extern "C" {
     static void setInputs() {
         inputSet = true;
 
-        setBaseSourceInputs(false, false);
+        setBaseSourceInputs();
 
         srcBlockInput->getSingleInput("library")->setValues({"egs_al_eq_ct_source"});
 
