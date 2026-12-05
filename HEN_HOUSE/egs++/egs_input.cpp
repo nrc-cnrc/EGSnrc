@@ -176,6 +176,8 @@ public:
     };
 
 };
+
+static void checkUnresolvedIncludeFiles(const EGS_InputPrivate *p);
 #endif
 
 EGS_Input::EGS_Input() {
@@ -203,27 +205,35 @@ EGS_Input::~EGS_Input() {
 int EGS_Input::setContentFromFile(const char *fname) {
     EGS_InputPrivate::deleteItem(p);
     p = new EGS_InputPrivate;
-    return p->setContentFromFile(fname);
+    int res = p->setContentFromFile(fname);
+    checkUnresolvedIncludeFiles(p);
+    return res;
 }
 
 int EGS_Input::setContentFromString(string &input) {
     EGS_InputPrivate::deleteItem(p);
     p = new EGS_InputPrivate;
-    return p->setContentFromString(input);
+    int res = p->setContentFromString(input);
+    checkUnresolvedIncludeFiles(p);
+    return res;
 }
 
 int EGS_Input::addContentFromFile(const char *fname) {
     if (!p) {
         p = new EGS_InputPrivate;
     }
-    return p->addContentFromFile(fname);
+    int res = p->addContentFromFile(fname);
+    checkUnresolvedIncludeFiles(p);
+    return res;
 }
 
 int EGS_Input::addContentFromString(string &input) {
     if (!p) {
         p = new EGS_InputPrivate;
     }
-    return p->addContentFromString(input);
+    int res = p->addContentFromString(input);
+    checkUnresolvedIncludeFiles(p);
+    return res;
 }
 
 EGS_Input *EGS_Input::takeInputItem(const string &key, bool self) {
@@ -564,6 +574,35 @@ bool EGS_InputPrivate::compareKeys(const string &s1, const string &s2) {
 
 }
 
+static bool hasLoopVariable(const string &s) {
+    return s.find("$(") != string::npos;
+}
+
+static string trimInputValue(const string &value) {
+    const char *s = value.c_str();
+    while (isspace(*s) && (*s)) {
+        ++s;
+    }
+    return string(s);
+}
+
+// An include file whose path still contains a loop variable once the whole
+// input has been parsed was not inside an input loop defining that variable.
+static void checkUnresolvedIncludeFiles(const EGS_InputPrivate *p) {
+    if (!p) {
+        return;
+    }
+    if (EGS_InputPrivate::compareKeys(p->key, "include file") &&
+            hasLoopVariable(p->value)) {
+        egsFatal("EGS_Input: include file path '%s' uses a loop variable "
+                 "that is not defined\n  by an enclosing input loop\n",
+                 trimInputValue(p->value).c_str());
+    }
+    for (unsigned int j = 0; j < p->children.size(); j++) {
+        checkUnresolvedIncludeFiles(p->children[j]);
+    }
+}
+
 #ifdef INPUT_DEBUG
     #include <iostream>
 #endif
@@ -807,6 +846,98 @@ EGS_InputLoopVariable *EGS_InputLoopVariable::getInputLoopVariable(
 }
 
 #ifndef SKIP_DOXYGEN
+static bool isIncludeFile(const EGS_InputPrivate *item) {
+    return EGS_InputPrivate::compareKeys(item->key, "include file");
+}
+
+// Attach the current values of the loop variables to the 'include file'
+// items found in item (at any depth). Such items are include files that
+// could not be inlined by addContent() because their path uses loop
+// variables. The values are stored as children of the include item
+// (key = $(name), value = replacement), so that they can be applied to the
+// content of the file when it is eventually included, possibly by an
+// enclosing loop.
+static void attachLoopVariables(EGS_InputPrivate *item,
+                                const vector<EGS_InputLoopVariable *> &ivars) {
+    if (isIncludeFile(item)) {
+        for (unsigned int ivar = 0; ivar < ivars.size(); ivar++) {
+            item->children.push_back(new EGS_InputPrivate(
+                                         ivars[ivar]->getVarNameReplacement(),
+                                         ivars[ivar]->getVarReplacement()));
+        }
+        return;
+    }
+    for (unsigned int j = 0; j < item->children.size(); j++) {
+        attachLoopVariables(item->children[j], ivars);
+    }
+}
+
+// Copy the loop variable values attached to the include item 'from' to the
+// 'include file' items found in item (at any depth).
+static void inheritLoopVariables(EGS_InputPrivate *item,
+                                 const EGS_InputPrivate *from) {
+    if (isIncludeFile(item)) {
+        for (unsigned int i = 0; i < from->children.size(); i++) {
+            item->children.push_back(new EGS_InputPrivate(
+                                         from->children[i]->key,
+                                         from->children[i]->value));
+        }
+        return;
+    }
+    for (unsigned int j = 0; j < item->children.size(); j++) {
+        inheritLoopVariables(item->children[j], from);
+    }
+}
+
+// Replace the 'include file' items found in items (at any depth) with the
+// content of the corresponding files, once the loop variables in their path
+// have been replaced. The loop variables attached to the include item are
+// also replaced in the included content, as is the case for include files
+// inlined before the loop is processed. Paths that still depend on the
+// variable of an enclosing loop are left for that loop to expand.
+static void expandIncludeFiles(vector<EGS_InputPrivate *> &items, int depth) {
+    unsigned int j = 0;
+    while (j < items.size()) {
+        EGS_InputPrivate *item = items[j];
+        if (!isIncludeFile(item)) {
+            expandIncludeFiles(item->children, depth);
+            ++j;
+            continue;
+        }
+        if (hasLoopVariable(item->value)) {
+            ++j;
+            continue;
+        }
+        string path = egsExpandPath(trimInputValue(item->value));
+        if (depth >= 100) {
+            egsFatal("EGS_Input: include files nested more than %d levels "
+                     "deep at %s (circular include?)\n", depth, path.c_str());
+        }
+        ifstream in(path.c_str());
+        if (!in) {
+            egsFatal("EGS_Input: failed to add content from "
+                     "include file %s\n", path.c_str());
+        }
+        EGS_InputPrivate holder;
+        holder.addContent(in);
+        vector<EGS_InputPrivate *> content;
+        content.swap(holder.children);
+        for (unsigned int k = 0; k < content.size(); k++) {
+            for (unsigned int i = 0; i < item->children.size(); i++) {
+                content[k]->replace(item->children[i]->key,
+                                    item->children[i]->value);
+            }
+            // include files in the included content inherit the variables
+            inheritLoopVariables(content[k], item);
+        }
+        expandIncludeFiles(content, depth+1);
+        items.erase(items.begin() + j);
+        delete item;
+        items.insert(items.begin() + j, content.begin(), content.end());
+        j += content.size();
+    }
+}
+
 void EGS_InputPrivate::processInputLoop(EGS_InputPrivate *p) {
     egsWarning("Processing input loop\n");
     EGS_InputPrivate *ic = p->takeInputItem("loop count");
@@ -868,7 +999,10 @@ void EGS_InputPrivate::processInputLoop(EGS_InputPrivate *p) {
                 pnew->replace(ivars[ivar]->getVarNameReplacement(),
                               ivars[ivar]->getVarReplacement());
             }
-            children.push_back(pnew);
+            attachLoopVariables(pnew, ivars);
+            vector<EGS_InputPrivate *> items(1, pnew);
+            expandIncludeFiles(items, 0);
+            children.insert(children.end(), items.begin(), items.end());
         }
     }
 
@@ -894,12 +1028,12 @@ int EGS_InputPrivate::addContent(istream &in) {
                 string value;
                 value.assign(input,p2+1,p1-p2-1);
 
-
-                const char *s = value.c_str();
-                while (isspace(*s) && (*s)) {
-                    ++s;
+                if (hasLoopVariable(value)) {
+                    p = p1+1;
+                    continue;
                 }
-                string path = egsExpandPath(string(s));
+
+                string path = egsExpandPath(trimInputValue(value));
                 ifstream in2(path.c_str());
                 if (!in2) {
                     egsFatal("EGS_Input: failed to add content from "
