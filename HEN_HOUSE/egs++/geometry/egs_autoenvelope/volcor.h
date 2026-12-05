@@ -369,7 +369,10 @@ protected:
             density = (EGS_Float)DEFAULT_RAND_POINT_DENSITY;
         }
 
-        npoints = max(1., density*bounds_volume);
+        // a whole number: the sampling loops throw one point more than the
+        // integer part of a fractional npoints, and the volumes are divided
+        // by npoints
+        npoints = max(1., ceil(density*bounds_volume));
     }
 
     /*! set user requested RNG or default to EGS_RandomGenerator::defaultRNG */
