@@ -581,7 +581,13 @@ GeometryViewControl::GeometryViewControl(QWidget *parent, const char *name)
     QStringList libraries = directory.entryList(QStringList() << (lib_prefix+"*"+lib_suffix).c_str(), QDir::Files);
 
     // Create an examples drop down menu on the editor tab
+    // This menu bar is shown inside the tab. Create it as a non-native one
+    // from the start: on macOS a menu bar that is created native takes the
+    // place of the menu bar of the window, which is then not restored
+    bool noNativeMenuBar = QCoreApplication::testAttribute(Qt::AA_DontUseNativeMenuBar);
+    QCoreApplication::setAttribute(Qt::AA_DontUseNativeMenuBar, true);
     QMenuBar *menuBar = new QMenuBar(tab);
+    QCoreApplication::setAttribute(Qt::AA_DontUseNativeMenuBar, noNativeMenuBar);
     menuBar->setNativeMenuBar(false);
 
     QMenu *exampleMenu = new QMenu("Insert example ▸", menuBar);
