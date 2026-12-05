@@ -1592,19 +1592,49 @@ fi
 
 # XDG user configuration (https://github.com/nrc-cnrc/EGSnrc/issues/1211)
 . "$HEN_HOUSE/scripts/egsnrc_config_paths"
+# A profile names one install (this HEN_HOUSE). The suggested name is free or
+# already belongs to this HEN_HOUSE; a name taken by another install is refused.
 if test "x$EGSNRC_PROFILE" = x; then
-    _default_profile=$(egsnrc_default_profile_name "$HEN_HOUSE")
-    printf $format "Choose an EGSnrc profile name: " >&2
-    printf "[%s] " "$_default_profile" >&2
-    read _profile_response
-    if test "x$_profile_response" = x; then
-        EGSNRC_PROFILE=$_default_profile
-    else
-        EGSNRC_PROFILE=$_profile_response
+    _default_profile=$(egsnrc_unique_profile_name "$(egsnrc_default_profile_name "$HEN_HOUSE")" "$HEN_HOUSE")
+    while true; do
+        printf $format "Choose an EGSnrc profile name: " >&2
+        printf "[%s] " "$_default_profile" >&2
+        read _profile_response
+        if test "x$_profile_response" = x; then
+            EGSNRC_PROFILE=$_default_profile
+        else
+            EGSNRC_PROFILE=$(egsnrc_sanitize_name "$_profile_response")
+        fi
+        if test "x$EGSNRC_PROFILE" = x; then
+            echo "Profile names may contain letters, digits, '-' and '_'." >&2
+        elif egsnrc_profile_owned_by_other "$EGSNRC_PROFILE" "$HEN_HOUSE"; then
+            echo "Profile '$EGSNRC_PROFILE' is used by $(egsnrc_profile_hen_house_read "$EGSNRC_PROFILE")" >&2
+        else
+            break
+        fi
+    done
+else
+    _profile_response=$EGSNRC_PROFILE
+    EGSNRC_PROFILE=$(egsnrc_sanitize_name "$EGSNRC_PROFILE")
+    if test "x$EGSNRC_PROFILE" = x || egsnrc_profile_owned_by_other "$EGSNRC_PROFILE" "$HEN_HOUSE"; then
+        echo "EGSNRC_PROFILE='$_profile_response' is not a valid profile name or is used by another install." >&2
+        exit 1
     fi
 fi
-egsnrc_ensure_profile_layout "$EGSNRC_PROFILE" "$HEN_HOUSE"
 EGS_USER_SPECS=$(egsnrc_user_specs_dir "$EGSNRC_PROFILE")
+case "$EGS_USER_SPECS" in
+    *[[:space:]]*)
+        cat >&2 <<_ACEOF
+
+The EGSnrc configuration directory contains white space, which make cannot
+handle: $EGS_USER_SPECS
+Set EGSNRC_CONFIG_HOME to a directory without white space and run this
+script again.
+_ACEOF
+        exit 1
+        ;;
+esac
+egsnrc_ensure_profile_layout "$EGSNRC_PROFILE" "$HEN_HOUSE"
 export EGSNRC_PROFILE EGS_USER_SPECS
 
 # set OMEGA_HOME
@@ -2721,7 +2751,11 @@ egs_config="$EGS_USER_SPECS/$egs_config"
 
 egsnrc_set_active_conf "$EGSNRC_PROFILE" "$conf_name"
 egsnrc_set_active_profile "$EGSNRC_PROFILE"
-_default_egs_home=$(dirname "${HEN_HOUSE%/}")/egs_home
+# keep the EGS_HOME of an existing profile (e.g. when adding a machine config)
+_default_egs_home=$(egsnrc_read_env_value "$EGSNRC_PROFILE" EGS_HOME)
+if test "x$_default_egs_home" = x; then
+    _default_egs_home=$(dirname "${HEN_HOUSE%/}")/egs_home
+fi
 egsnrc_write_profile_env "$EGSNRC_PROFILE" "$conf_name" "$_default_egs_home"
 egsnrc_install_xdg_shell_files "$HEN_HOUSE"
 echo >&2
@@ -2786,13 +2820,15 @@ _ACEOF
     elif test "x$response" = xno; then
         cat >&2 <<_ACEOF
 
-Profile '$EGSNRC_PROFILE' was saved under ~/.config/EGSnrc/ (EGS_HOME defaults to
-$_default_egs_home until you run finalize_egs_foruser).
+Profile '$EGSNRC_PROFILE' was saved under $(egsnrc_config_home)/
+(EGS_HOME is set to $_default_egs_home
+until you run finalize_egs_foruser).
 
 _ACEOF
-        _oneliner=$(egsnrc_shell_oneliner)
-        echo "Add this line to your shell startup file when ready:" >&2
-        echo "$_oneliner" >&2
+        _shell=$(basename "${SHELL:-sh}")
+        echo "Add this line to $(egsnrc_shell_rcfile "$_shell") when ready:" >&2
+        echo >&2
+        egsnrc_shell_oneliner "$_shell" >&2
         break
     elif test "x$response" = xyes; then
         echo >&2

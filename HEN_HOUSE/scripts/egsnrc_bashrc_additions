@@ -59,10 +59,41 @@ my_machine=`cat $EGS_CONFIG | grep "my_machine =" | sed "s/my_machine = //"`
 HEN_HOUSE=`cat $EGS_CONFIG | grep "HEN_HOUSE =" | sed "s/HEN_HOUSE = //"`
 export OMEGA_HOME=${HEN_HOUSE}omega
 
+# Remove the directories added by a previous pass through this file, so that
+# switching profiles (egsnrc use <profile> --apply) or sourcing this file again
+# does not leave stale or duplicate entries behind.
+#
+_egsnrc_path_remove() {   # <variable name> <directory>
+    test -n "$2" || return 0
+    eval "_egsnrc_p=\":\${$1}:\""
+    while :; do
+        case "$_egsnrc_p" in
+            *":$2:"*) _egsnrc_p="${_egsnrc_p%%":$2:"*}:${_egsnrc_p#*":$2:"}" ;;
+            *) break ;;
+        esac
+    done
+    _egsnrc_p="${_egsnrc_p#:}"
+    _egsnrc_p="${_egsnrc_p%:}"
+    eval "$1=\"\$_egsnrc_p\""
+}
+_egsnrc_rest="$EGSNRC_PATH_ADDED"
+while test -n "$_egsnrc_rest"; do
+    _egsnrc_path_remove PATH "${_egsnrc_rest%%:*}"
+    case "$_egsnrc_rest" in
+        *:*) _egsnrc_rest="${_egsnrc_rest#*:}" ;;
+        *)   _egsnrc_rest="" ;;
+    esac
+done
+if test -n "$EGSNRC_DYLD_ADDED"; then
+    _egsnrc_path_remove DYLD_LIBRARY_PATH "$EGSNRC_DYLD_ADDED"
+fi
+
 # Add HEN_HOUSE bin and scripts/bin to the path
 #
 PATH="${HEN_HOUSE}scripts/bin:$PATH"
 PATH="${HEN_HOUSE}bin/$my_machine:$PATH"
+EGSNRC_PATH_ADDED="${HEN_HOUSE}scripts/bin:${HEN_HOUSE}bin/$my_machine"
+EGSNRC_DYLD_ADDED=
 
 # Now check for EGS_HOME.
 # If EGS_HOME is not empty and exists, check for $EGS_HOME/bin and
@@ -73,6 +104,7 @@ if test ! "x$EGS_HOME" = x && test -d $EGS_HOME; then
     test -d ${EGS_HOME}bin || mkdir ${EGS_HOME}bin
     test -d ${EGS_HOME}bin/$my_machine || mkdir ${EGS_HOME}bin/$my_machine
     PATH="${EGS_HOME}bin/$my_machine:$PATH"
+    EGSNRC_PATH_ADDED="$EGSNRC_PATH_ADDED:${EGS_HOME}bin/$my_machine"
 fi
 #if test -d $EGS_HOME/bin/$my_machine; then
 #    PATH="$EGS_HOME/bin/$my_machine:$PATH"
@@ -112,6 +144,7 @@ canonical_system=$( cat $EGS_CONFIG | grep "canonical_system =" | sed 's/canonic
 is_darwin=$(echo $canonical_system | grep -i darwin)
 if test ! "x$is_darwin" = x; then
     export DYLD_LIBRARY_PATH="${HEN_HOUSE}egs++/dso/$my_machine:${DYLD_LIBRARY_PATH}"
+    EGSNRC_DYLD_ADDED="${HEN_HOUSE}egs++/dso/$my_machine"
     launchctl setenv EGS_HOME $EGS_HOME
     launchctl setenv EGS_CONFIG $EGS_CONFIG
     alias egsgui='open -a egs_gui'
@@ -123,17 +156,24 @@ alias test_distribution='$HEN_HOUSE/scripts/test_egsnrcmp_distribution'
 
 export dcpath=$HEN_HOUSE/pegs4/density_corrections
 
-export HEN_HOUSE PATH
+export HEN_HOUSE PATH EGSNRC_PATH_ADDED EGSNRC_DYLD_ADDED
+unset _egsnrc_rest _egsnrc_p
+unset -f _egsnrc_path_remove
 
-if test -x "$HEN_HOUSE/scripts/egsnrc"; then
+# The egsnrc profile command. A program cannot change the environment of the
+# shell that runs it, so this function wraps the script: with --apply it
+# sources the XDG entry file again once the script has switched the profile
+# or machine config, which reloads the environment of this shell.
+#
+if test -x "${HEN_HOUSE}scripts/egsnrc"; then
     unalias egsnrc 2>/dev/null || true
     egsnrc() {
-        if test "$1" = use; then
-            shift
-            "$HEN_HOUSE/scripts/egsnrc" use "$@" --apply
-        else
-            "$HEN_HOUSE/scripts/egsnrc" "$@"
-        fi
+        EGSNRC_SHELL_WRAPPER=1 "${HEN_HOUSE}scripts/egsnrc" "$@" || return $?
+        case " $* " in
+            *" --apply "*)
+                . "${EGSNRC_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}/EGSnrc}/EGSnrc.bash"
+                ;;
+        esac
     }
 fi
 

@@ -396,42 +396,48 @@ EOF
 canonical_system=$( cat $EGS_CONFIG | grep "canonical_system =" | sed 's/canonical_system = //' )
 is_darwin=$(echo $canonical_system | grep -i darwin)
 
-# Write XDG profile and print shell one-liner
+# Write the XDG profile and print the line to add to the shell startup file
 . "${HEN_HOUSE}scripts/egsnrc_config_paths"
+_profiles_dir="$(egsnrc_config_home)/profiles/"
 if test "x$EGSNRC_PROFILE" = x; then
     case "$EGS_CONFIG" in
-        */profiles/*/specs/*)
-            EGSNRC_PROFILE=$(echo "$EGS_CONFIG" | sed 's|.*/profiles/\([^/]*\)/specs/.*|\1|')
+        "$_profiles_dir"*/specs/*)
+            # the config file is in a profile already
+            EGSNRC_PROFILE=${EGS_CONFIG#"$_profiles_dir"}
+            EGSNRC_PROFILE=${EGSNRC_PROFILE%%/*}
             ;;
         *)
-            EGSNRC_PROFILE=$(egsnrc_default_profile_name "$HEN_HOUSE")
+            EGSNRC_PROFILE=$(egsnrc_unique_profile_name "$(egsnrc_default_profile_name "$HEN_HOUSE")" "$HEN_HOUSE")
             ;;
     esac
+else
+    EGSNRC_PROFILE=$(egsnrc_sanitize_name "$EGSNRC_PROFILE")
+fi
+if test "x$EGSNRC_PROFILE" = x || egsnrc_profile_owned_by_other "$EGSNRC_PROFILE" "$HEN_HOUSE"; then
+    echo "The EGSnrc profile '$EGSNRC_PROFILE' is not valid or is used by another install." >&2
+    exit 1
 fi
 _conf_base=$(basename "$EGS_CONFIG" .conf)
 egsnrc_ensure_profile_layout "$EGSNRC_PROFILE" "$HEN_HOUSE"
+# a config file kept elsewhere (HEN_HOUSE/specs of an older installation, or
+# another user's profile) is copied into the profile
+egsnrc_adopt_config "$EGSNRC_PROFILE" "$EGS_CONFIG"
 egsnrc_write_profile_env "$EGSNRC_PROFILE" "$_conf_base" "$EGS_HOME"
 egsnrc_set_active_profile "$EGSNRC_PROFILE"
 egsnrc_install_xdg_shell_files "$HEN_HOUSE"
 
 echo "Your default shell is $SHELL" >&2
 test_shell=$( echo $SHELL | sed 's,.*[\\/],,' )
-_oneliner=$(egsnrc_shell_oneliner)
-if test "x$test_shell" = xfish; then
-  _cfg=$(egsnrc_config_home)
-  echo "Add the following line to your .config/fish/config file:" >&2
-  echo >&2
-  echo "source $_cfg/EGSnrc.fish" >&2
-else
-  echo "Add the following single line to your shell startup file" >&2
-  echo "(.bashrc, .zshrc, .profile, or .cshrc as appropriate):" >&2
-  echo >&2
-  echo "$_oneliner" >&2
-fi
+echo "Add the following single line to $(egsnrc_shell_rcfile "$test_shell"):" >&2
 echo >&2
-echo "Switch profiles anytime with:  egsnrc use <profile>" >&2
-echo "List profiles:                 egsnrc list" >&2
-echo "Active profile:                  $EGSNRC_PROFILE" >&2
+egsnrc_shell_oneliner "$test_shell" >&2
+echo >&2
+echo "and remove any EGS_HOME, EGS_CONFIG or egsnrc_*rc_additions lines left" >&2
+echo "there by a previous installation. Then open a new terminal." >&2
+echo >&2
+echo "Active profile:   $EGSNRC_PROFILE" >&2
+echo "List profiles:    egsnrc list" >&2
+echo "Switch profiles:  egsnrc use <profile>" >&2
 
 cat >&2 <<EOF
 

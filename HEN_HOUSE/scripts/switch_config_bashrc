@@ -4,43 +4,58 @@
 #  EGSnrc Bourne shell script to switch to a new configuration
 #  Copyright (C) 2015 National Research Council Canada
 #
-#  Legacy wrapper — prefer:  egsnrc use <profile>  or  egsnrc config use <name>
+#  This file is part of EGSnrc.
+#
+#  EGSnrc is free software: you can redistribute it and/or modify it under
+#  the terms of the GNU Affero General Public License as published by the
+#  Free Software Foundation, either version 3 of the License, or (at your
+#  option) any later version.
+#
+#  EGSnrc is distributed in the hope that it will be useful, but WITHOUT ANY
+#  WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+#  FOR A PARTICULAR PURPOSE.  See the GNU Affero General Public License for
+#  more details.
+#
+#  You should have received a copy of the GNU Affero General Public License
+#  along with EGSnrc. If not, see <http://www.gnu.org/licenses/>.
+#
+###############################################################################
+#
+#  Author:          Iwan Kawrakow, 2003
+#
+#  Contributors:    Marc Chamberland
+#
+###############################################################################
+#
+#  Source this file to switch your configuration, passing as an argument
+#  either the absolute path to the new configuration file, or the name of an
+#  EGSnrc profile (same as: egsnrc use <profile> --apply). For use with Bourne
+#  type shells.
 #
 ###############################################################################
 
-_arg="$1"
-if test -z "$_arg"; then
-    echo "Usage: switch_config <profile-name> | <path/to/config.conf>" >&2
-    echo "Prefer: egsnrc use <profile>  or  egsnrc config use <name>" >&2
-    return 1 2>/dev/null || exit 1
-fi
 
-# Profile name (no slash) -> egsnrc use
-case "$_arg" in
+case "$1" in
+    "")
+        echo "Usage: switch_config <profile> | </absolute/path/to/config.conf>" >&2
+        echo "See also: egsnrc use <profile>, egsnrc config use <name>" >&2
+        ;;
     */*)
-        EGS_CONFIG="$_arg"
-        if test ! -f "$EGS_CONFIG"; then
-            echo "Configuration file not found: $EGS_CONFIG" >&2
-            return 1 2>/dev/null || exit 1
-        fi
-        hh=$(grep "HEN_HOUSE =" "$EGS_CONFIG" | sed 's/HEN_HOUSE = //')
-        if test -f "$hh/scripts/egsnrc_bashrc_additions"; then
-            export EGS_CONFIG
-            . "$hh/scripts/egsnrc_bashrc_additions"
+        if test -f "$1"; then
+            hh=`cat "$1" | grep "HEN_HOUSE = " | sed 's/HEN_HOUSE = //'`
+            if test -f "$hh/scripts/egsnrc_bashrc_additions"; then
+                EGS_CONFIG="$1"
+                export EGS_CONFIG
+                \. "$hh/scripts/egsnrc_bashrc_additions"
+            else
+                echo "No EGSnrc installation found for $1" >&2
+            fi
+        else
+            echo "Configuration file not found: $1" >&2
         fi
         ;;
     *)
-        if test -n "$HEN_HOUSE" && test -x "$HEN_HOUSE/scripts/egsnrc"; then
-            "$HEN_HOUSE/scripts/egsnrc" use "$_arg" --apply
-        else
-            _cfg="${XDG_CONFIG_HOME:-$HOME/.config}/EGSnrc"
-            if test -d "$_cfg/profiles/$_arg"; then
-                . "$_cfg/EGSnrc.bash" 2>/dev/null || true
-                egsnrc use "$_arg" --apply
-            else
-                echo "Unknown profile '$_arg'. Try: egsnrc list" >&2
-                return 1 2>/dev/null || exit 1
-            fi
-        fi
+        # a profile name: the egsnrc shell function reloads this shell
+        egsnrc use "$1" --apply
         ;;
 esac
