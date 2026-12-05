@@ -20,8 +20,17 @@ all: coincident_test$(EXE)
 coincident_test$(EXE): coincident_test.cpp $(ABS_DSO)$(libpre)egspp$(libext)
 	$(CXX) $(INCL) $(DEF1) $(opt) $(lib_link1) coincident_test.cpp $(EOUT)$@ $(link2_prefix)egspp$(link2_suffix)
 
-check: coincident_test$(EXE)
-	@status=0; for c in $(CASES); do ./coincident_test$(EXE) $$c || status=1; done; exit $$status
+# One target per case, so that the recipe needs no shell loop. make stops at
+# the first failing case; use "make -k check" to run them all.
+CHECKS = $(CASES:.egsinp=.check)
+
+check: $(CHECKS)
+ifeq ($(strip $(CASES)),)
+	$(error no cases found: run make from the directory of this Makefile)
+endif
+
+%.check: %.egsinp coincident_test$(EXE)
+	.$(DSEP)coincident_test$(EXE) $<
 
 clean:
 	$(REMOVE) coincident_test$(EXE)

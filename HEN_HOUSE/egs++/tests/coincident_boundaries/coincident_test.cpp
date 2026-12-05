@@ -44,10 +44,16 @@
  *       inside fraction = 0.5  # fraction of rays started inside the box
  *       max distance = 3.0
  *       tolerance    = 1e-7    # path-length mismatch that counts as wrong
+ *       max zero run = 3       # longest run of zero-length steps allowed
  *       first layer shift = dx dy dz   # optional: trace the first layer from x - shift
  *       dump         = 5       # print this many failing rays
  *       ray          = x y z u v w     # optional: trace one ray verbosely
  *   :stop test:
+ *
+ * When a layer is itself a composite (for example a CD geometry listed as a
+ * layer), the reference shares its navigation with the geometry under test.
+ * Such a case checks error flags, loops, normals, newmed and the surfaces
+ * between that layer and the others, not the navigation inside the layer.
  */
 
 #include "egs_base_geometry.h"
@@ -66,6 +72,8 @@
 #include <vector>
 
 using namespace std;
+
+static const double pi = 3.14159265358979323846;
 
 struct Segment {
     EGS_Float t0, t1;
@@ -281,8 +289,19 @@ int main(int argc, char **argv) {
     ti->getInput("max distance", tmax);
     ti->getInput("tolerance", tol);
     ti->getInput("inside fraction", f_inside);
+    int zero_run_limit = 3;
+    ti->getInput("max zero run", zero_run_limit);
+    if (centre.size() != 3 || box.size() != 3) {
+        egsFatal("'centre' and 'target box' need three values each.\n");
+    }
+    if (nrays < 1) {
+        egsFatal("'n rays' must be at least 1.\n");
+    }
     vector<EGS_Float> shift;
-    if (!ti->getInput("first layer shift", shift) && shift.size() == 3) {
+    if (!ti->getInput("first layer shift", shift)) {
+        if (shift.size() != 3) {
+            egsFatal("'first layer shift' needs three values.\n");
+        }
         first_layer_shift = EGS_Vector(shift[0], shift[1], shift[2]);
     }
     int ndump = 5;
@@ -300,7 +319,7 @@ int main(int argc, char **argv) {
         TraceResult r = trace(g, x, u, tmax, true);
         for (size_t l = 0; l < layers.size(); ++l) {
             printf("layer '%s' alone:\n", layer_names[l].c_str());
-            trace(layers[l], x, u, tmax, true);
+            trace(layers[l], l == 0 ? x - first_layer_shift : x, u, tmax, true);
         }
         vector<EGS_Float> lc(nmed, 0.), lr(nmed, 0.);
         accumulate(r.segs, lc);
@@ -314,8 +333,15 @@ int main(int argc, char **argv) {
 
     egsSetInfoFunction(Warning, countWarning);
 
+    // Uniform numbers in [0,1) built from the generator output directly: the
+    // standard distributions are implementation-defined, and the same rays
+    // must be traced on every platform.
     mt19937_64 rng(seed);
-    uniform_real_distribution<EGS_Float> uni(0., 1.);
+    struct Uniform {
+        EGS_Float operator()(mt19937_64 &r) const {
+            return (EGS_Float)((r() >> 11) * (1.0/9007199254740992.0));
+        }
+    } uni;
 
     long long n_flag_rays = 0, n_flag_calls = 0, n_wrong = 0, n_wrong_silent = 0;
     long long n_zero_rays = 0, n_stuck = 0;
@@ -332,7 +358,7 @@ int main(int argc, char **argv) {
                      centre[2] + box[2]*(2*uni(rng) - 1));
         // an isotropic direction
         EGS_Float cost = 2*uni(rng) - 1, sint = sqrt(1 - cost*cost);
-        EGS_Float phi = 2*M_PI*uni(rng);
+        EGS_Float phi = 2*pi*uni(rng);
         EGS_Vector u(sint*cos(phi), sint*sin(phi), cost);
         EGS_Vector x;
         if (uni(rng) < f_inside) {
@@ -386,7 +412,7 @@ int main(int argc, char **argv) {
         if (r.stuck) {
             n_stuck++;
         }
-        if ((wrong || r.stuck || r.n_flagged) && dumped < ndump) {
+        if ((wrong || r.stuck || r.n_flagged || r.max_zero_run > zero_run_limit) && dumped < ndump) {
             ++dumped;
             printf("FAIL ray = %.17g %.17g %.17g %.17g %.17g %.17g  flagged=%d worst=%.3g%s\n",
                    x.x, x.y, x.z, u.x, u.y, u.z, r.n_flagged, worst, r.stuck ? " STUCK" : "");
@@ -422,5 +448,8 @@ int main(int argc, char **argv) {
     }
 
     // a non-zero exit status makes this usable as a regression test
-    return (n_flag_rays || n_wrong || n_stuck || n_nunset || n_nwrong || n_medwrong) ? 1 : 0;
+    bool fail = n_flag_rays || n_wrong || n_stuck || n_nunset || n_nwrong || n_medwrong ||
+                max_zero_run > zero_run_limit;
+    printf("%s %s\n", fail ? "FAIL" : "PASS", argv[1]);
+    return fail ? 1 : 0;
 }
