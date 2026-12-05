@@ -149,10 +149,6 @@ void QInstallPage::SaveAppSetting()
      replaceUserEnvironmentVariable( "OMEGA_HOME", omegahome, &smsg);
      updateProgress();
 
-     printProgress("\nWriting EGSnrc profile to " + egsnrcConfigHome() + " ...");
-     if ( ! writeXdgProfile() )
-         printProgress("\n Warning: could not write EGSnrc profile files.\n");
-
 #else
   /* Setup EGSnrc environment in shell resource file */
      update_unix_env();
@@ -623,15 +619,8 @@ void QInstallPage::set_guis_dso(){
  **************************************************************/
 QString QInstallPage::egsnrcConfigHome(){
 #ifdef Q_OS_WIN
-    QString base = qgetenv("LOCALAPPDATA");
-    if ( base.isEmpty() ) {
-        QString prof = qgetenv("USERPROFILE");
-        if ( ! prof.isEmpty() )
-            base = prof + QDir::separator() + "AppData" + QDir::separator() + "Local";
-    }
-    if ( base.isEmpty() )
-        return QString();
-    return QDir::cleanPath( base + QDir::separator() + "EGSnrc" );
+    // Windows keeps the config files in HEN_HOUSE\specs and the registry
+    return QString();
 #else
     QString override = qgetenv("EGSNRC_CONFIG_HOME");
     if ( ! override.isEmpty() )
@@ -639,8 +628,6 @@ QString QInstallPage::egsnrcConfigHome(){
     QString base = qgetenv("XDG_CONFIG_HOME");
     if ( base.isEmpty() ) {
         QString home = qgetenv("HOME");
-        if ( home.isEmpty() )
-            home = getenv( "HOME" );
         if ( home.isEmpty() )
             return QString();
         base = home + QString("/.config");
@@ -665,6 +652,12 @@ QString QInstallPage::egsnrcProfileDir(){
 }
 
 QString QInstallPage::egsnrcUserSpecsDir(){
+#ifdef Q_OS_WIN
+    return henHouse() + QString("specs") + QDir::separator();
+#else
+    if ( egsnrcConfigHome().isEmpty() )   // no HOME: fall back to the install tree
+        return henHouse() + QString("specs") + QDir::separator();
+#endif
     return egsnrcProfileDir() + QDir::separator() + "specs" + QDir::separator();
 }
 
@@ -704,16 +697,20 @@ bool QInstallPage::writeXdgProfile(){
     QString hh = henHouse();
     if ( ! hh.endsWith( QDir::separator() ) )
         hh += QDir::separator();
-    if ( ! writeQString2File( hh, profDir + QDir::separator() + "hen_house" ) )
+    if ( ! writeQString2File( hh + QString("\n"), profDir + QDir::separator() + "hen_house" ) )
         return false;
 
-    if ( ! writeQString2File( my_machine(),
+    if ( ! writeQString2File( my_machine() + QString("\n"),
                               profDir + QDir::separator() + "active_conf" ) )
         return false;
 
-    QString env = QString("# EGSnrc profile environment — profile: %1\n").arg( profile );
-    env += QString("export EGS_HOME=\"%1\"\n").arg( egsHome() );
-    env += QString("export EGS_CONFIG=\"%1\"\n").arg( specFile );
+    // plain KEY=value data, same as egsnrc_write_profile_env in egsnrc_config_paths
+    QString eh = egsHome();
+    if ( ! eh.endsWith( QDir::separator() ) )
+        eh += QDir::separator();
+    QString env = QString("# EGSnrc profile environment (profile: %1)\n").arg( profile );
+    env += QString("# Plain KEY=value lines, read by EGSnrc.bash, EGSnrc.csh and EGSnrc.fish.\n");
+    env += QString("EGS_HOME=%1\n").arg( eh );
     if ( ! writeQString2File( env, profDir + QDir::separator() + "env" ) )
         return false;
 
@@ -744,7 +741,7 @@ bool QInstallPage::ensureUnixShellOneliner(){
         rcfile += QString(".cshrc");
     }
     else if ( shell == QString("fish") ) {
-        oneliner = QString("if test -f \"%1/EGSnrc.fish\"; source \"%1/EGSnrc.fish\"; end\n")
+        oneliner = QString("test -f \"%1/EGSnrc.fish\"; and source \"%1/EGSnrc.fish\"\n")
                        .arg( cfgHome );
         rcfile = QDir::homePath() + QDir::separator() + QString(".config") +
                  QDir::separator() + QString("fish") + QDir::separator() +
@@ -753,15 +750,19 @@ bool QInstallPage::ensureUnixShellOneliner(){
     else {
         oneliner = QString("[ -f \"%1/EGSnrc.bash\" ] && . \"%1/EGSnrc.bash\"\n")
                        .arg( cfgHome );
-        if ( shell == QString("bash") || shell == QString("zsh") ||
-             shell == QString("ksh") || shell == QString("sh") )
+        // same choice as egsnrc_shell_rcfile in egsnrc_config_paths
+        if ( shell == QString("zsh") )
+            rcfile += QString(".zshrc");
+        else if ( shell == QString("bash") )
             rcfile += QString(".bashrc");
         else
-            rcfile = home + QDir::separator() + QString(".profile");
+            rcfile += QString(".profile");
     }
 
-    if ( ! QFile::exists( rcfile ) )
+    if ( ! QFile::exists( rcfile ) ) {
+        QDir().mkpath( QFileInfo( rcfile ).absolutePath() );
         return writeQString2File( oneliner, rcfile );
+    }
 
     const QString content = readFile2QString( rcfile, QString() );
     if ( content.contains( cfgHome + QString("/EGSnrc.bash") ) ||
@@ -770,7 +771,7 @@ bool QInstallPage::ensureUnixShellOneliner(){
         return true;
 
     printProgress( tr("\n->Appending EGSnrc shell entry to ") + rcfile );
-    return appendQString2File( oneliner, rcfile );
+    return appendQString2File( QString("\n# EGSnrc environment\n") + oneliner, rcfile );
 }
 
 /**************************************************************

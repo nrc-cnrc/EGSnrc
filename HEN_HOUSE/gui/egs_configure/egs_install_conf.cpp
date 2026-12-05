@@ -30,6 +30,7 @@
 
 
 #include "egs_install.h"
+#include <QFileInfo>
 #include <QCoreApplication>
 #include<QAbstractButton>
 #define MY_VERSION "1.0"
@@ -1142,6 +1143,34 @@ void QInstallPage::create_egspp_config(){
   egsppspecfile.replace(QString("$f_libs"), cpp->flibs());
   egsppspecfile.replace(QString("$link2_prefix"), cpp->LinkPrefix());
   egsppspecfile.replace(QString("$link2_suffix"), cpp->LinkSuffix());
+
+#ifndef Q_OS_WIN
+  // Makefiles include $(SPEC_DIR)egspp_$(my_machine).conf: when the C++ config
+  // is kept in the user's profile, leave a stub under that name in
+  // HEN_HOUSE/specs which forwards to it (same as scripts/configure_c++).
+  const QString stubFile = henHouse() + tr("specs") + QDir::separator() +
+                           QString("egspp_") + confFile();
+  if ( QFileInfo(stubFile).absoluteFilePath() != QFileInfo(specFileCPP).absoluteFilePath() ) {
+    const QString stub = QString(
+      "###############################################################################\n"
+      "#\n"
+      "#  EGSnrc C++ config stub\n"
+      "#\n"
+      "#  Created by %1 on %2\n"
+      "#\n"
+      "#  The C++ config for this machine config is stored next to the machine\n"
+      "#  config file, in the directory USER_SPEC_DIR of the active EGS_CONFIG.\n"
+      "#  This stub lets Makefiles keep including $(SPEC_DIR)egspp_$(my_machine).conf.\n"
+      "#\n"
+      "###############################################################################\n"
+      "\n"
+      "ifneq ($(USER_SPEC_DIR),$(SPEC_DIR))\n"
+      "include $(USER_SPEC_DIR)egspp_$(my_machine).conf\n"
+      "endif\n").arg( the_name ).arg( today );
+    if ( ! writeQString2File( stub, stubFile ) )
+      printProgress( QString("\n Could not create ") + stubFile );
+  }
+#endif
 
   if ( ! writeQString2File( egsppspecfile, specFileCPP ) ) {
     QString direrror = QString("\n Could not create configuration file ") +

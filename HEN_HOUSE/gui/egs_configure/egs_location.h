@@ -153,6 +153,9 @@ public:
               "Leave as suggested or choose another name (e.g. nrc, work, home)."));
        gbl->addWidget(profileLineEdit);
        topl->addWidget(gb);
+#ifdef Q_OS_WIN
+       gb->hide(); // profiles are not used on Windows
+#endif
 
        connect(profileLineEdit, SIGNAL(textEdited(const QString &)),
                this, SLOT(onProfileTextEdited()));

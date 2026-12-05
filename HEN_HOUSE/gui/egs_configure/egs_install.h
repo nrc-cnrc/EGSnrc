@@ -346,17 +346,18 @@ void createDir( QString dir){ createDir( dir, false, QString() );}
 "  4. By using one of the GUI's egs_gui or egs_inprz (RZ codes only)\n\n"
 
 #define WIN_EGS_INSTALLED "\n\nCongratulations! You successfully configured the EGSnrc build system\n"\
-"for Windows. Your machine configuration was written to:\n"\
+"for Windows. You can use this configuration for compiling EGSnrc user codes\n"\
+"by the following 3 methods:\n"\
 "\n"\
-"     $conf_file\n"\
+"  1. Set the environment variable EGS_CONFIG to point to the file\n"\
+"     $HEN_HOUSEspecs/$conf_file by typing on your command prompt\n"\
+"           set EGS_CONFIG=$HEN_HOUSEspecs/$conf_file\n"\
+"     for a temporary setting or by adding/updating EGS_CONFIG permanently\n"\
+"     on your system properties:\n"\
 "\n"\
-"  1. Open a new command prompt (registry variables were updated by the installer),\n"\
-"     or set EGS_CONFIG temporarily:\n"\
-"           set EGS_CONFIG=$conf_file\n"\
+"     Start->[Settings]->Control panel->System->Advanced->Environment Variables\n"\
 "\n"\
-"     A copy of this profile is also stored under %%LOCALAPPDATA%%\\EGSnrc\\.\n"\
-"\n"\
-"     Then go to a user code directory and type 'make'.\n"\
+"     and then just go to a user code directory and type 'make'.\n"\
 "\n"\
 "\n  Note: EGS_CONFIG might have been already set by the installation program\n"\
 "\n"\

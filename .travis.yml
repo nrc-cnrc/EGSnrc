@@ -20,6 +20,8 @@ script:
   - pwd
   - for f in HEN_HOUSE/log/*.log configure.log; do echo $f; cat $f; done
   - (! grep -i fail configure.log)
-  - '[ -f "$HOME/.config/EGSnrc/EGSnrc.bash" ] && . "$HOME/.config/EGSnrc/EGSnrc.bash"'
-  - test -f "$EGS_CONFIG"
+  - sh HEN_HOUSE/scripts/tests/test_xdg_config.sh
+  - . "$HOME/.config/EGSnrc/EGSnrc.bash"
+  - test -f "$EGS_CONFIG" && test -d "$EGS_HOME" && test -d "$HEN_HOUSE"
+  - egsnrc list
   - date

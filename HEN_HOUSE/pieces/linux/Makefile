@@ -46,7 +46,13 @@
 
 #machine=$(shell echo linux-static`getconf LONG_BIT`)
 machine=linux-static
+# The config file is in HEN_HOUSE/specs for older installations, otherwise
+# next to the active EGS_CONFIG (in the user's EGSnrc profile).
+ifneq ($(wildcard $(HEN_HOUSE)/specs/$(machine).conf),)
 egs_config=$(HEN_HOUSE)/specs/$(machine).conf
+else
+egs_config=$(dir $(EGS_CONFIG))$(machine).conf
+endif
 
 ######################################################################
 # qt4 environment needed for egs_gui, egs_inprz and egs_beam_install #
