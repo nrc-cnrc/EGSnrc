@@ -1,6 +1,8 @@
 # The 6702 seed of the egs_brachy test suite (CD geometry, boundary tolerance = 1e-6) on its own.
 # A ray leaving an end-cap cylinder through its side 3e-7 cm from the CD dividing plane used to
 # loop forever between the end cap, the seed centre and the outside.
+# Note: the reference is the geometry under test and the path tolerance is disabled: this case
+# only checks error flags, loops, normals and newmed.
 
 :start geometry definition:
 

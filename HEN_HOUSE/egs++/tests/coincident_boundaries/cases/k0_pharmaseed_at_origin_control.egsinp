@@ -1,3 +1,7 @@
+# Note: the first layer of the reference is the untranslated seed, itself a CD geometry. This case
+# checks that navigation does not depend on the translation (and error flags, loops, normals and
+# newmed), not the navigation inside the untranslated seed.
+
 :start geometry definition:
 
     :start geometry:

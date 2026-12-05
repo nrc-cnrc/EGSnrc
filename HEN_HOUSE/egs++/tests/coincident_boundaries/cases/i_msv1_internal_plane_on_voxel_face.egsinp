@@ -1,3 +1,7 @@
+# Note: the first layer of the reference is the CD geometry under test, so this case checks error
+# flags, loops, normals, newmed and the surfaces between the CD geometry and the phantom, not the
+# navigation inside the CD geometry.
+
 :start geometry definition:
 
     :start geometry:

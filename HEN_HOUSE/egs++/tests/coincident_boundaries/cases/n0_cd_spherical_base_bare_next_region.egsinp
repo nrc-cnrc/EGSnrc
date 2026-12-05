@@ -1,0 +1,61 @@
+# Companion of case n: the second base region of the CD geometry has no inscribed geometry, so a
+# particle leaving the core within the tolerance of the base boundary is handed to the bare base
+# region. The CD geometry is traced on its own: inscribed in an envelope, a CD geometry with an
+# empty base region crashes in EGS_CDGeometry::hasRhoScaling(), which is unrelated to this test.
+# The 5e-7 cm gap between the core and the base boundary is outside the CD geometry but water in
+# the reference; the path tolerance covers it.
+
+:start geometry definition:
+    :start geometry:
+        name = base
+        library = egs_spheres
+        type = EGS_cSpheres
+        midpoint = 0 0 0
+        radii = 0.04 0.06
+        :start media input:
+            media = WATER SHELL
+            set medium = 1 1
+        :stop media input:
+    :stop geometry:
+    :start geometry:
+        name = core
+        library = egs_spheres
+        type = EGS_cSpheres
+        midpoint = 0 0 0
+        radii = 0.0399995
+        :start media input:
+            media = CORE
+        :stop media input:
+    :stop geometry:
+    :start geometry:
+        name = shells
+        library = egs_spheres
+        type = EGS_cSpheres
+        midpoint = 0 0 0
+        radii = 0.05 0.06
+        :start media input:
+            media = INNER SHELL
+            set medium = 1 1
+        :stop media input:
+    :stop geometry:
+    :start geometry:
+        name = seed
+        library = egs_cdgeometry
+        base geometry = base
+        set geometry = 0 core
+        boundary tolerance = 1e-6
+    :stop geometry:
+    simulation geometry = seed
+:stop geometry definition:
+:start test:
+    layers = core base
+    n rays = 1000000
+    seed = 1
+    centre = 0 0 0
+    target box = 0.06 0.06 0.06
+    start radius = 0.3
+    max distance = 0.6
+    inside fraction = 0.5
+    tolerance = 1e-3
+    dump = 3
+:stop test:
