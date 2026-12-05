@@ -314,7 +314,7 @@ void EGS_Editor::validateLine(QTextCursor cursor) {
                 fmtCursor.movePosition(QTextCursor::NextCharacter, QTextCursor::KeepAnchor, originalEqualsPos - numWhitespace);
 
                 format.setUnderlineColor(QColor("red"));
-                format.setUnderlineStyle(QTextCharFormat::SpellCheckUnderline);
+                format.setUnderlineStyle(QTextCharFormat::WaveUnderline);
             }
             else {
                 // Get the description for this input
@@ -358,7 +358,7 @@ void EGS_Editor::validateLine(QTextCursor cursor) {
                         fmtCursor.movePosition(QTextCursor::NextCharacter, QTextCursor::KeepAnchor, originalEqualsPos - numWhitespace);
 
                         format.setUnderlineColor(QColor("red"));
-                        format.setUnderlineStyle(QTextCharFormat::SpellCheckUnderline);
+                        format.setUnderlineStyle(QTextCharFormat::WaveUnderline);
                     }
                 }
 
@@ -660,7 +660,7 @@ void EGS_Editor::autoComplete() {
 
                 // Set the format to have a red underline
                 format.setUnderlineColor(QColor("red"));
-                format.setUnderlineStyle(QTextCharFormat::SpellCheckUnderline);
+                format.setUnderlineStyle(QTextCharFormat::WaveUnderline);
             }
 
             selection.cursor.setCharFormat(format);
