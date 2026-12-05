@@ -87,25 +87,10 @@ vector<shared_ptr<EGS_BlockInput>> EGS_InputStruct::getBlockInputs() {
 
 shared_ptr<EGS_BlockInput> EGS_InputStruct::getBlockInput(string title, string parentTitle) {
     // Search for top-level matches first
-    // An application can add its own inputs to a block that egs++ already
-    // defines (e.g. run control) by providing a block with the same title
-    // and its application name set: combine it with the first match
-    shared_ptr<EGS_BlockInput> found, merged;
     for (auto &block: blockInputs) {
         if (egsEquivStr(block->getTitle(), title)) {
-            if (!found) {
-                found = block;
-            }
-            else if (!block->getAppName().empty()) {
-                if (!merged) {
-                    merged = make_shared<EGS_BlockInput>(*found);
-                }
-                merged->mergeBlockInput(block);
-            }
+            return addAppInputs(block);
         }
-    }
-    if (found) {
-        return merged ? merged : found;
     }
 
     // If not found as a top-level block, do a recursive search
@@ -131,10 +116,31 @@ shared_ptr<EGS_BlockInput> EGS_InputStruct::getLibraryBlock(string blockTitle, s
     for (auto &block : blockInputs) {
         libraryBlock = block->getLibraryBlock(blockTitle, libraryName);
         if (libraryBlock) {
+            // The block of a library can be a top-level block itself (shapes)
+            if (libraryBlock == block) {
+                libraryBlock = addAppInputs(block);
+            }
             break;
         }
     }
     return libraryBlock;
+}
+
+shared_ptr<EGS_BlockInput> EGS_InputStruct::addAppInputs(shared_ptr<EGS_BlockInput> block) {
+    // An application can add its own inputs to a block that egs++ already
+    // defines (e.g. run control) by providing a block with the same title
+    // and its application name set: combine them. The stored blocks are
+    // left as they are, so that the application can be removed again
+    shared_ptr<EGS_BlockInput> merged;
+    for (auto &other: blockInputs) {
+        if (other != block && !other->getAppName().empty() && egsEquivStr(other->getTitle(), block->getTitle())) {
+            if (!merged) {
+                merged = make_shared<EGS_BlockInput>(*block);
+            }
+            merged->mergeBlockInput(other);
+        }
+    }
+    return merged ? merged : block;
 }
 
 vector<string> EGS_InputStruct::getLibraryOptions(string blockTitle) {
