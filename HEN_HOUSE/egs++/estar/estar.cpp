@@ -153,14 +153,15 @@ public:
                         iscomp = 1 means the material is a compound
                         iscomp = 0 means the material is not a compound
 
-        9. meanIval     : is the ivalue of the material. If the user defines ivalue = a in egsinp file,
+        9. meanIval     : is the ivalue of the material. If the user defines ivalue = a (in the
+                        egsinp file or in the material data file),
                         then, meanIval = a. However, if the user does not define ivalue, then meanIval is the
                         ivalue that is computed by ESTAR.
 
         10. ipotval     : is used to determine if ivalue has been defined by the user. If the user
                         does not define a custom ivalue, then ipotval = -1 and so ESTAR computes
                         the ivalue. However if the user
-                        defines ivalue = a in egsinp file, then ipotval = meanIval = a.
+                        defines ivalue = a, then ipotval = meanIval = a.
 
         11. mediaID     : This is the id of the medium. This depends on the order in which
                         the media have been listed in the media input block of an egsinp file.
@@ -523,11 +524,11 @@ int estarCalculation(int isCompound, int NEP, float mediaDensity, string *elemen
         fc.pot = *ipotval;
 
         egsInformation("\nestar::estarCalculation: For medium %d I-value (eV) given "
-                       "in egsinp file is %g.\n", mediaNum, fc.pot);
+                       "by the user is %g.\n", mediaNum, fc.pot);
     }
     else {
         egsInformation("\nestar::estarCalculation: For medium %d I-value (eV) not "
-                       "provided in egsinp file. I-value calculated by ESTAR is %g.\n",
+                       "given by the user. I-value calculated by ESTAR is %g.\n",
                        mediaNum, fc.pot);
     }
     *meanIval = fc.pot;
