@@ -163,7 +163,7 @@ public:
 
     /*! \brief Add the inputs and nested blocks of \a other to this block.
 
-    The inputs are shared with \a other, not copied. An input of \a other replaces an input of this block that has the same tag.
+    The inputs are shared with \a other, not copied. An input of \a other replaces an input of this block that has the same tag. The nested blocks of \a other are appended as they are: if both blocks have a nested block with the same title they are not combined, and a search by title finds the one of this block.
     */
     void mergeBlockInput(shared_ptr<EGS_BlockInput> other);
 
@@ -298,7 +298,7 @@ public:
 
     /*! \brief Get the input block named \a title.
 
-    The first top-level block with this title is returned. If later ones have an application name set (an application adding its own inputs to a block that egs++ already defines, such as run control), a block that also holds their inputs is returned instead.
+    The first top-level block with this title is returned. If later ones have an application name set (an application adding its own inputs to a block that egs++ already defines, such as run control), a block that also holds their inputs is returned instead, see EGS_BlockInput::mergeBlockInput(). That block is a temporary copy, not the one stored in the input structure, so the block returned by this function is for looking up inputs: inputs added to it may be lost.
     */
     shared_ptr<EGS_BlockInput> getBlockInput(string title, string parentTitle = "");
 
