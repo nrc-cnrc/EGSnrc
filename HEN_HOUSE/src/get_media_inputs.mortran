@@ -1485,6 +1485,17 @@ DO i=1,NMED[
 
    ]
 
+   "an ivalue that is negative (replaced by the default of -2 when read)"
+   "or zero is an input error, wherever it was specified: without this"
+   "check ESTAR would quietly calculate the I-value instead"
+   IF(ipot_specified & ipot_tmp <= 0.)[
+     $WRITE_MEDERR(' Error: ivalue must be greater than zero (in MeV).',
+        '  Adjust value and try again.');
+     $egs_fatal('(a,a,a)',' Error: ivalue for medium ',
+        $cstring(medium_name),
+        ' must be greater than zero (in MeV).  Adjust value and try again.');
+   ]
+
    "now, try to open the density correction file, if specified"
    IF(densityfile_specified)[
      call replace_env(density_file);
