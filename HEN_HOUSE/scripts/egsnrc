@@ -1,0 +1,462 @@
+#!/bin/sh
+###############################################################################
+#
+#  EGSnrc profile management command
+#  Copyright (C) 2026 National Research Council Canada
+#
+#  This file is part of EGSnrc.
+#
+#  EGSnrc is free software: you can redistribute it and/or modify it under
+#  the terms of the GNU Affero General Public License as published by the
+#  Free Software Foundation, either version 3 of the License, or (at your
+#  option) any later version.
+#
+#  EGSnrc is distributed in the hope that it will be useful, but WITHOUT ANY
+#  WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+#  FOR A PARTICULAR PURPOSE.  See the GNU Affero General Public License for
+#  more details.
+#
+#  You should have received a copy of the GNU Affero General Public License
+#  along with EGSnrc. If not, see <http://www.gnu.org/licenses/>.
+#
+###############################################################################
+#
+#  Author:          Marc Chamberland, 2026
+#
+#  Contributors:
+#
+###############################################################################
+#
+#  Manages the EGSnrc profiles stored in $XDG_CONFIG_HOME/EGSnrc/ (default
+#  ~/.config/EGSnrc/): one profile per install (HEN_HOUSE and EGS_HOME), with one
+#  or more machine configs each. Run "egsnrc help" for the list of commands.
+#
+#  See https://github.com/nrc-cnrc/EGSnrc/issues/1211
+#
+###############################################################################
+
+_my_dir=$(cd "$(dirname "$0")" && pwd)
+. "$_my_dir/egsnrc_config_paths"
+
+_egsnrc_die() {
+    echo "egsnrc: $*" >&2
+    exit 1
+}
+
+# Print the settings of a profile.
+_egsnrc_show() {
+    _sp="$1"
+    egsnrc_load_profile_env "$_sp"
+    _hh=$(egsnrc_profile_hen_house_read "$_sp")
+    _machine=""
+    if test -f "$EGS_CONFIG"; then
+        _machine=$(egsnrc_conf_value "$EGS_CONFIG" my_machine)
+    fi
+    echo "Active profile: $_sp"
+    echo "  HEN_HOUSE  = ${_hh:-(not set)}"
+    echo "  EGS_HOME   = ${EGS_HOME:-(not set)}"
+    echo "  EGS_CONFIG = ${EGS_CONFIG:-(not set)}"
+    echo "  my_machine = ${_machine:-(not set)}"
+}
+
+# --apply reloads the calling shell. Only the egsnrc shell function defined in
+# egsnrc_bashrc_additions can do that (it sets EGSNRC_SHELL_WRAPPER and sources
+# EGSnrc.bash once this script returns); otherwise say how to do it by hand.
+_egsnrc_apply_note() {
+    if test "x$EGSNRC_SHELL_WRAPPER" = x1; then
+        return 0
+    fi
+    echo ""
+    echo "This shell was not changed. Open a new terminal, or run:"
+    case "$(basename "${SHELL:-sh}")" in
+        csh|tcsh) echo "  source \"$(egsnrc_config_home)/EGSnrc.csh\"" ;;
+        fish)     echo "  (fish: open a new terminal)" ;;
+        *)        echo "  . \"$(egsnrc_config_home)/EGSnrc.bash\"" ;;
+    esac
+}
+
+_egsnrc_cmd_use() {
+    _apply=no
+    _profile=""
+    while test $# -gt 0; do
+        case "$1" in
+            --apply) _apply=yes ;;
+            -*) _egsnrc_die "unknown option: $1" ;;
+            *)
+                test -z "$_profile" || _egsnrc_die "unexpected argument: $1"
+                _profile="$1"
+                ;;
+        esac
+        shift
+    done
+
+    if test -z "$_profile"; then
+        _profile=$(egsnrc_read_active_profile)
+        _dir="$(egsnrc_profile_dir "$_profile")"
+        test -d "$_dir" || _egsnrc_die "no active profile (missing $_dir)"
+        _egsnrc_show "$_profile"
+        return 0
+    fi
+
+    case "$_profile" in
+        */*|.*) _egsnrc_die "invalid profile name '$_profile'" ;;
+    esac
+    _dir="$(egsnrc_profile_dir "$_profile")"
+    test -d "$_dir" || _egsnrc_die "profile '$_profile' not found (expected $_dir)"
+
+    egsnrc_set_active_profile "$_profile"
+
+    if test "$_apply" = yes; then
+        _egsnrc_show "$_profile"
+        _egsnrc_apply_note
+        return 0
+    fi
+    echo "Switched active profile to '$_profile'."
+    echo "Open a new terminal, or run:  egsnrc use $_profile --apply"
+}
+
+_egsnrc_cmd_list() {
+    _cfg="$(egsnrc_config_home)"
+    _active=$(egsnrc_read_active_profile)
+    echo "EGSnrc profiles in $_cfg"
+    echo ""
+    _found=no
+    for _dir in "$_cfg/profiles"/*; do
+        test -d "$_dir" || continue
+        _found=yes
+        _name=$(basename "$_dir")
+        _mark=" "
+        if test "$_name" = "$_active"; then
+            _mark="*"
+        fi
+        _hh=""
+        if test -f "$_dir/hen_house"; then
+            _hh=$(egsnrc_first_line "$_dir/hen_house")
+        fi
+        _eh=$(egsnrc_read_env_value "$_name" EGS_HOME)
+        _conf=$(egsnrc_read_active_conf "$_name")
+        printf "  %s %-20s conf=%-15s EGS_HOME=%s\n" "$_mark" "$_name" "${_conf:-?}" "${_eh:-?}"
+        if test -n "$_hh"; then
+            printf "      HEN_HOUSE=%s\n" "$_hh"
+        fi
+    done
+    if test "$_found" = no; then
+        echo "  (none)"
+    fi
+}
+
+_egsnrc_cmd_config() {
+    if test $# -lt 1; then
+        _egsnrc_die "usage: egsnrc config list|use <name> [--apply]"
+    fi
+    _sub="$1"
+    shift
+    _profile=$(egsnrc_read_active_profile)
+    _specs="$(egsnrc_user_specs_dir "$_profile")"
+    test -d "$(egsnrc_profile_dir "$_profile")" || \
+        _egsnrc_die "no active profile (missing $(egsnrc_profile_dir "$_profile"))"
+
+    case "$_sub" in
+        list)
+            echo "Machine configs in profile '$_profile' ($_specs):"
+            _active=$(egsnrc_read_active_conf "$_profile")
+            _confs=$(egsnrc_list_confs "$_profile")
+            if test -z "$_confs"; then
+                echo "  (none)"
+                return 0
+            fi
+            echo "$_confs" | while read -r _base; do
+                _mark=" "
+                if test "$_base" = "$_active"; then
+                    _mark="*"
+                fi
+                printf "  %s %s\n" "$_mark" "$_base"
+            done
+            ;;
+        use)
+            _apply=no
+            _name=""
+            while test $# -gt 0; do
+                case "$1" in
+                    --apply) _apply=yes ;;
+                    -*) _egsnrc_die "unknown option: $1" ;;
+                    *)
+                        test -z "$_name" || _egsnrc_die "unexpected argument: $1"
+                        _name="$1"
+                        ;;
+                esac
+                shift
+            done
+            test -n "$_name" || _egsnrc_die "usage: egsnrc config use <name> [--apply]"
+            _name=$(basename "$_name" .conf)
+            case "$_name" in
+                egspp_*) _egsnrc_die "'$_name' is a C++ companion file, not a machine config" ;;
+            esac
+            test -f "$_specs/${_name}.conf" || \
+                _egsnrc_die "config '$_name' not found ($_specs/${_name}.conf)"
+            egsnrc_set_active_conf "$_profile" "$_name"
+            if test "$_apply" = yes; then
+                _egsnrc_show "$_profile"
+                _egsnrc_apply_note
+                return 0
+            fi
+            echo "Active machine config set to '$_name' in profile '$_profile'."
+            echo "Open a new terminal, or run:  egsnrc config use $_name --apply"
+            ;;
+        *)
+            _egsnrc_die "unknown config subcommand: $_sub"
+            ;;
+    esac
+}
+
+_egsnrc_cmd_profile() {
+    if test $# -lt 1; then
+        _egsnrc_die "usage: egsnrc profile create <name> [HEN_HOUSE] | delete <name> [--force]"
+    fi
+    _sub="$1"
+    shift
+    case "$_sub" in
+        create)
+            test -n "$1" || _egsnrc_die "profile name required"
+            _name=$(egsnrc_sanitize_name "$1")
+            test -n "$_name" || _egsnrc_die "invalid profile name"
+            if egsnrc_profile_owned_by_other "$_name" "${2:-/}"; then
+                _egsnrc_die "profile '$_name' already exists for $(egsnrc_profile_hen_house_read "$_name")"
+            fi
+            egsnrc_ensure_profile_layout "$_name" "$2"
+            echo "Created profile '$_name' at $(egsnrc_profile_dir "$_name")"
+            ;;
+        delete)
+            _force=no
+            _name=""
+            while test $# -gt 0; do
+                case "$1" in
+                    --force|-f) _force=yes ;;
+                    -*) _egsnrc_die "unknown option: $1" ;;
+                    *)
+                        test -z "$_name" || _egsnrc_die "unexpected argument: $1"
+                        _name="$1"
+                        ;;
+                esac
+                shift
+            done
+            test -n "$_name" || _egsnrc_die "usage: egsnrc profile delete <name> [--force]"
+            _name=$(egsnrc_sanitize_name "$_name")
+            test -n "$_name" || _egsnrc_die "invalid profile name"
+            _dir="$(egsnrc_profile_dir "$_name")"
+            test -d "$_dir" || _egsnrc_die "profile '$_name' not found ($_dir)"
+            _active=$(egsnrc_read_active_profile)
+            if test "$_name" = "$_active" && test "$_force" != yes; then
+                _egsnrc_die "refusing to delete active profile '$_name' (use --force)"
+            fi
+            rm -rf "$_dir"
+            if test "$_name" = "$_active"; then
+                _cfg="$(egsnrc_config_home)"
+                _next=""
+                for _p in "$_cfg/profiles"/*; do
+                    test -d "$_p" || continue
+                    _next=$(basename "$_p")
+                    break
+                done
+                if test -n "$_next"; then
+                    egsnrc_set_active_profile "$_next"
+                    echo "Deleted profile '$_name'; active profile is now '$_next'."
+                else
+                    rm -f "$_cfg/active_profile"
+                    echo "Deleted profile '$_name'; no profiles remain."
+                fi
+            else
+                echo "Deleted profile '$_name'."
+            fi
+            ;;
+        *)
+            _egsnrc_die "unknown profile subcommand: $_sub"
+            ;;
+    esac
+}
+
+# Set EGSNRC_HEN_HOUSE and EGS_HOME (both with a trailing slash) for a profile.
+_egsnrc_profile_paths() {
+    _profile="$1"
+    _dir="$(egsnrc_profile_dir "$_profile")"
+    test -d "$_dir" || _egsnrc_die "profile '$_profile' not found (expected $_dir)"
+    egsnrc_load_profile_env "$_profile"
+    EGSNRC_HEN_HOUSE=$(egsnrc_profile_hen_house_read "$_profile")
+    test -n "$EGSNRC_HEN_HOUSE" || _egsnrc_die "HEN_HOUSE not set for profile '$_profile'"
+    EGSNRC_HEN_HOUSE="${EGSNRC_HEN_HOUSE%/}/"
+    test -d "$EGSNRC_HEN_HOUSE" || _egsnrc_die "HEN_HOUSE $EGSNRC_HEN_HOUSE not found"
+}
+
+_egsnrc_profile_egs_home() {
+    test -n "$EGS_HOME" || \
+        _egsnrc_die "EGS_HOME not set for profile '$1' (run finalize_egs_foruser)"
+    EGS_HOME="${EGS_HOME%/}/"
+    test -d "$EGS_HOME" || _egsnrc_die "EGS_HOME $EGS_HOME not found"
+}
+
+# _egsnrc_sync <makefiles|user-codes> <dry-run yes|no> <profile> [user code ...]
+_egsnrc_sync() {
+    _what="$1"
+    _dry_run="$2"
+    _profile="$3"
+    shift 3
+
+    _egsnrc_profile_paths "$_profile"
+    _egsnrc_profile_egs_home "$_profile"
+    _src_root="${EGSNRC_HEN_HOUSE}user_codes"
+    _n=0
+
+    if test $# -eq 0; then
+        # shellcheck disable=SC2046
+        set -- $(ls "$_src_root" 2>/dev/null)
+    fi
+    if test "$_what" = user-codes; then
+        echo "egsnrc sync: copying full user-code trees (overwrites files in $EGS_HOME)" >&2
+    fi
+
+    for _uc in "$@"; do
+        case "$_uc" in
+            pegs4|bin|''|*/*|.*) continue ;;
+        esac
+        _src="$_src_root/$_uc"
+        _dst="${EGS_HOME}$_uc"
+        if ! test -d "$_src"; then
+            echo "egsnrc sync: skip $_uc (not in HEN_HOUSE)" >&2
+            continue
+        fi
+        if test "$_what" = makefiles; then
+            if ! test -f "$_src/Makefile"; then
+                echo "egsnrc sync: skip $_uc (no Makefile in HEN_HOUSE)" >&2
+                continue
+            fi
+            if ! test -d "$_dst"; then
+                echo "egsnrc sync: skip $_uc (not installed under EGS_HOME)" >&2
+                continue
+            fi
+            if test "$_dry_run" = yes; then
+                echo "would copy $_src/Makefile -> $_dst/Makefile"
+            else
+                cp "$_src/Makefile" "$_dst/Makefile"
+                echo "synced Makefile: $_uc"
+            fi
+        else
+            if test "$_dry_run" = yes; then
+                echo "would copy $_src/ -> $_dst/"
+            else
+                # copy the contents: 'cp -r src dst' would nest into dst/$_uc
+                mkdir -p "$_dst"
+                cp -R "$_src/." "$_dst/"
+                echo "synced user code: $_uc"
+            fi
+        fi
+        _n=$((_n + 1))
+    done
+
+    if test "$_dry_run" = yes; then
+        echo "dry-run: $_n item(s)"
+    else
+        echo "synced $_n item(s) from $_src_root/ to $EGS_HOME"
+    fi
+}
+
+_egsnrc_sync_shell() {
+    _egsnrc_profile_paths "$2"
+    if test "$1" = yes; then
+        echo "would install XDG shell files from ${EGSNRC_HEN_HOUSE}scripts/xdg/ to $(egsnrc_config_home)/"
+    else
+        egsnrc_install_xdg_shell_files "$EGSNRC_HEN_HOUSE"
+        echo "refreshed $(egsnrc_config_home)/EGSnrc.{bash,csh,fish}"
+    fi
+}
+
+_egsnrc_sync_help() {
+    cat <<_EOF
+egsnrc sync - refresh EGS_HOME from HEN_HOUSE (active profile)
+
+  egsnrc sync [makefiles] [uc ...]   copy Makefiles (default)
+  egsnrc sync user-codes [uc ...]    re-copy full user-code trees
+  egsnrc sync shell                  refresh ~/.config/EGSnrc/EGSnrc.*
+
+Options:
+  --profile NAME    profile to sync (default: active)
+  --dry-run         show what would be copied
+_EOF
+}
+
+_egsnrc_cmd_sync() {
+    _dry_run=no
+    _profile=""
+    _sub=""
+    _args=""
+
+    while test $# -gt 0; do
+        case "$1" in
+            --dry-run) _dry_run=yes ;;
+            --profile)
+                test $# -ge 2 || _egsnrc_die "--profile needs a name"
+                _profile="$2"
+                shift
+                ;;
+            -h|--help) _egsnrc_sync_help; return 0 ;;
+            -*) _egsnrc_die "unknown option: $1" ;;
+            makefiles|user-codes|shell)
+                if test -z "$_sub" && test -z "$_args"; then
+                    _sub="$1"
+                else
+                    _args="$_args $1"
+                fi
+                ;;
+            *) _args="$_args $1" ;;
+        esac
+        shift
+    done
+
+    if test -z "$_profile"; then
+        _profile=$(egsnrc_read_active_profile)
+    fi
+
+    # shellcheck disable=SC2086
+    case "${_sub:-makefiles}" in
+        shell) _egsnrc_sync_shell "$_dry_run" "$_profile" ;;
+        *) _egsnrc_sync "${_sub:-makefiles}" "$_dry_run" "$_profile" $_args ;;
+    esac
+}
+
+_egsnrc_cmd_help() {
+    cat <<_EOF
+egsnrc - manage EGSnrc profiles (installs) and machine configs
+
+  egsnrc use                         show the active profile
+  egsnrc use <profile> [--apply]     switch profile
+  egsnrc list                        list all profiles
+  egsnrc config list                 list machine configs (active profile)
+  egsnrc config use <name> [--apply] switch machine config
+  egsnrc sync [makefiles] [uc ...]   copy Makefiles HEN_HOUSE -> EGS_HOME
+  egsnrc sync user-codes [uc ...]    re-copy user-code trees
+  egsnrc sync shell                  refresh the XDG shell entry files
+  egsnrc profile create <name> [HH]  create an empty profile
+  egsnrc profile delete <name>       remove a profile (--force if active)
+
+A switch takes effect in new terminals. With --apply the current shell is
+reloaded as well (Bourne-type shells, through the egsnrc shell function).
+
+Config directory: $(egsnrc_config_home)
+_EOF
+}
+
+case "${1:-}" in
+    use) shift; _egsnrc_cmd_use "$@" ;;
+    list|profiles) _egsnrc_cmd_list ;;
+    config) shift; _egsnrc_cmd_config "$@" ;;
+    sync) shift; _egsnrc_cmd_sync "$@" ;;
+    profile) shift; _egsnrc_cmd_profile "$@" ;;
+    help|-h|--help|"") _egsnrc_cmd_help ;;
+    *)
+        # shorthand: egsnrc <profile> [--apply]
+        if test -d "$(egsnrc_profile_dir "$1")"; then
+            _egsnrc_cmd_use "$@"
+        else
+            _egsnrc_die "unknown command '$1' (try: egsnrc help)"
+        fi
+        ;;
+esac

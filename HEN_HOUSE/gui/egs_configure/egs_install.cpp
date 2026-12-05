@@ -34,7 +34,7 @@
 #include <QPushButton>
 
 #if defined(Q_OS_LINUX) || defined(Q_OS_UNIX)
-#define SET_ENV "Appends environment variables to shell resource files (.bashrc, .cshrc, etc)"
+#define SET_ENV "Writes the EGSnrc profile (~/.config/EGSnrc/) and adds one line to the shell startup file"
 #elif defined(Q_OS_WIN32) || defined(WIN32)
 #define SET_ENV "Updates user environment variables in the registry"
 #else

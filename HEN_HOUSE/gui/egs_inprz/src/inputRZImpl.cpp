@@ -114,9 +114,7 @@ void inputRZImpl::compile_userCode()
    args += code_generation;
 //   if ( code_generation.toLower() != "clean"){
    QString dummy =  (QString)"EGS_CONFIG=" +
-                     ironIt( HEN_HOUSE + s +
-                     (QString)"specs"  + s +
-                     CONFcomboBox->currentText());
+                     ironIt( CONFdir + CONFcomboBox->currentText());
    args += dummy;
    //args += dummy.replace("\\", "/");
 //   }
@@ -248,7 +246,7 @@ QString inputRZImpl::readVarFromConf( const QString& var )
 QChar s = QDir::separator();
 QString val = QString();
 QString egsconf = ((CONFcomboBox->currentText()).lastIndexOf(QDir::separator())<0)?
-   ironIt( HEN_HOUSE + s + (QString)"specs" + s + CONFcomboBox->currentText() ):
+   ironIt( CONFdir + CONFcomboBox->currentText() ):
    CONFcomboBox->currentText();
  if ( !egsconf.isEmpty() ){
   EGS_ConfigReader* egs = new EGS_ConfigReader(egsconf);
@@ -374,9 +372,7 @@ void inputRZImpl::checkErrors()
 
 void inputRZImpl::checkConfigLib(){
  QString egsconf = ((CONFcomboBox->currentText()).lastIndexOf(QDir::separator())<0)?
-                   ironIt( HEN_HOUSE + QDir::separator() +
-                   (QString)"specs"  + QDir::separator() +
-                   CONFcomboBox->currentText() ):
+                   ironIt( CONFdir + CONFcomboBox->currentText() ):
                    CONFcomboBox->currentText();
  confErrors = QString();
  if (fileExists(egsconf)){
@@ -1011,8 +1007,7 @@ void inputRZImpl::GetPEGSfile()
 
 void inputRZImpl::getCONFFile()
 {
-    QString d = ironIt(HEN_HOUSE        + QDir::separator() +
-                       QString("specs") + QDir::separator() );
+    QString d = CONFdir;
     //qt3to4 -- BW
     QString f = ironIt(
                 //Q3FileDialog::getOpenFileName( d,
@@ -1020,7 +1015,9 @@ void inputRZImpl::getCONFFile()
                              "configuration files (*.conf)")
                 );
     if (!f.isEmpty()){
-      f.remove(0, 1+ ironIt(f).lastIndexOf( QDir::separator()) );
+      int lastSep = f.lastIndexOf( QDir::separator() );
+      if ( lastSep >= 0 ) CONFdir = f.left( lastSep + 1 );
+      f.remove(0, 1 + lastSep );
       CONFcomboBox->setEditText(f);
     }
 }

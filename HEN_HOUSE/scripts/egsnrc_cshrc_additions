@@ -55,7 +55,11 @@ endif
 
 # Set dynamic library path
 #
-setenv LD_LIBRARY_PATH "${HEN_HOUSE}egs++/dso/${my_machine}:$LD_LIBRARY_PATH"
+if ( $?LD_LIBRARY_PATH ) then
+    setenv LD_LIBRARY_PATH "${HEN_HOUSE}egs++/dso/${my_machine}:$LD_LIBRARY_PATH"
+else
+    setenv LD_LIBRARY_PATH "${HEN_HOUSE}egs++/dso/${my_machine}"
+endif
 
 #  Aliases
 #
@@ -82,6 +86,18 @@ alias pprocess '$HEN_HOUSE/scripts/pprocess'
 
 # the following is for testing the distribution.
 alias test_distribution '$HEN_HOUSE/scripts/test_egsnrcmp_distribution'
+
+# The egsnrc profile command. A program cannot change the environment of the
+# shell that runs it: after 'egsnrc use' or 'egsnrc config use', run
+# egsnrc_reload (or open a new terminal) to load the new settings.
+alias egsnrc '$HEN_HOUSE/scripts/egsnrc'
+if ( $?EGSNRC_CONFIG_HOME ) then
+    alias egsnrc_reload "source $EGSNRC_CONFIG_HOME/EGSnrc.csh"
+else if ( $?XDG_CONFIG_HOME ) then
+    alias egsnrc_reload "source $XDG_CONFIG_HOME/EGSnrc/EGSnrc.csh"
+else
+    alias egsnrc_reload "source $HOME/.config/EGSnrc/EGSnrc.csh"
+endif
 
 # Now check for local system wide csh additions
 #

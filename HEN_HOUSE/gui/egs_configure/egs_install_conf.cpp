@@ -30,6 +30,7 @@
 
 
 #include "egs_install.h"
+#include <QFileInfo>
 #include <QCoreApplication>
 #include<QAbstractButton>
 #define MY_VERSION "1.0"
@@ -481,7 +482,8 @@ void QInstallPage::createSystemFiles(){
   MTestID id = ft->getIDs();          // map relating test name to task number
 
   printProgress( "\n===> Creating configuration file ...\n\n");
-  specFile = henHouse() + tr("specs") + QDir::separator() + confFile();
+  QDir().mkpath( egsnrcUserSpecsDir() );
+  specFile = egsnrcUserSpecsDir() + confFile();
   QDate date = QDate::currentDate();
   QString today = date.toString ( Qt::TextDate );
   QDateTime dateTime = QDateTime::currentDateTimeUtc();
@@ -568,11 +570,17 @@ void QInstallPage::createSystemFiles(){
 
   QString the_extra_flag = QString();
   QString the_hen = henHouse();
+  QString the_user_specs = egsnrcUserSpecsDir();
 #ifdef WIN32
   if ( the_hen.endsWith( QDir::separator() ) )
     the_hen.chop(1);
   the_hen.append("$(DSEP)");
   the_hen.replace( 0, 1, QString(the_hen[0]).toUpper());
+
+  if ( the_user_specs.endsWith( QDir::separator() ) )
+    the_user_specs.chop(1);
+  the_user_specs.append("$(DSEP)");
+  the_user_specs.replace( 0, 1, QString(the_user_specs[0]).toUpper());
 
   //QString the_sep = (QString)" := $(shell echo \\)";
   QString the_sep = QString(" := $(subst /,\\,/)");
@@ -584,6 +592,7 @@ void QInstallPage::createSystemFiles(){
 #endif
   specfile.replace(QString("$DSEP"),  the_sep ) ;
   specfile.replace(QString("$HEN_HOUSE"), the_hen );
+  specfile.replace(QString("$USER_SPEC_DIR"), the_user_specs );
   specfile.replace(QString("$conf_name"),  my_machine() );
   specfile.replace(QString("$canonical_system"),  canonical() );
   specfile.replace(QString("$current_date"),  today );
@@ -738,7 +747,12 @@ void QInstallPage::createSystemFiles(){
   machinemacros.replace(QString("$current_date"),today );
   machinemacros.replace(QString("$the_config"),my_machine() );
   machinemacros.replace(QString("$$HEN_HOUSE"),the_hen.replace("\\","/") );
-  machinemacros.replace(QString("$spec_file"), configfile.replace("\\","/") );
+  // a mortran line holds 80 characters at most: record the file name only
+  // if the path (in the user's profile) is too long
+  configfile.replace("\\","/");
+  if ( configfile.length() > 72 )
+      configfile = QFileInfo( configfile ).fileName();
+  machinemacros.replace(QString("$spec_file"), configfile );
   machinemacros.replace(QString("$canonical_system"),  canonical() );
   machinemacros.replace(QString("$conf_name"),  my_machine() );
   machinemacros.replace(QString("$config_time"),  config_time );
@@ -1113,7 +1127,7 @@ void QInstallPage::create_egspp_config(){
 
   printProgress( "\n===> Creating C++ configuration file ...\n\n");
 
-  specFileCPP = henHouse() + tr("specs") + QDir::separator() + QString("egspp_") + confFile();
+  specFileCPP = egsnrcUserSpecsDir() + QString("egspp_") + confFile();
 
   QString egsppspecfile(egspp_spec_file);
   egsppspecfile.replace(QString("$my_name"),  the_name );
@@ -1134,6 +1148,34 @@ void QInstallPage::create_egspp_config(){
   egsppspecfile.replace(QString("$f_libs"), cpp->flibs());
   egsppspecfile.replace(QString("$link2_prefix"), cpp->LinkPrefix());
   egsppspecfile.replace(QString("$link2_suffix"), cpp->LinkSuffix());
+
+#ifndef Q_OS_WIN
+  // Makefiles include $(SPEC_DIR)egspp_$(my_machine).conf: when the C++ config
+  // is kept in the user's profile, leave a stub under that name in
+  // HEN_HOUSE/specs which forwards to it (same as scripts/configure_c++).
+  const QString stubFile = henHouse() + tr("specs") + QDir::separator() +
+                           QString("egspp_") + confFile();
+  if ( QFileInfo(stubFile).absoluteFilePath() != QFileInfo(specFileCPP).absoluteFilePath() ) {
+    const QString stub = QString(
+      "###############################################################################\n"
+      "#\n"
+      "#  EGSnrc C++ config stub\n"
+      "#\n"
+      "#  Created by %1 on %2\n"
+      "#\n"
+      "#  The C++ config for this machine config is stored next to the machine\n"
+      "#  config file, in the directory USER_SPEC_DIR of the active EGS_CONFIG.\n"
+      "#  This stub lets Makefiles keep including $(SPEC_DIR)egspp_$(my_machine).conf.\n"
+      "#\n"
+      "###############################################################################\n"
+      "\n"
+      "ifneq ($(USER_SPEC_DIR),$(SPEC_DIR))\n"
+      "include $(USER_SPEC_DIR)egspp_$(my_machine).conf\n"
+      "endif\n").arg( the_name ).arg( today );
+    if ( ! writeQString2File( stub, stubFile ) )
+      printProgress( QString("\n Could not create ") + stubFile );
+  }
+#endif
 
   if ( ! writeQString2File( egsppspecfile, specFileCPP ) ) {
     QString direrror = QString("\n Could not create configuration file ") +

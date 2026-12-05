@@ -177,6 +177,34 @@ bool is_x86_64(){
 #endif
 }
 
+/* Match HEN_HOUSE/scripts/egsnrc_config_paths egsnrc_default_profile_name */
+QString egsnrcSanitizeProfileName(const QString &name){
+    // same rule as egsnrc_sanitize_name: lower case a-z, 0-9, '-' and '_'
+    QString sanitized;
+    const QString lower = name.toLower();
+    for ( int i = 0; i < lower.length(); ++i ) {
+        const ushort c = lower[i].unicode();
+        if ( c == ' ' )
+            sanitized += QLatin1Char('-');
+        else if ( (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_' )
+            sanitized += QChar(c);
+    }
+    return sanitized;
+}
+
+QString egsnrcDefaultProfileName(const QString &henHouse){
+    QString hh = henHouse;
+    while ( hh.endsWith( QDir::separator() ) )
+        hh.chop( 1 );
+    if ( hh.isEmpty() )
+        return QString("default");
+    QString parent = QFileInfo( hh ).absolutePath();
+    QString base = QFileInfo( parent ).fileName().toLower();
+    if ( base.isEmpty() || base == QString(".") )
+        base = QFileInfo( hh ).fileName().toLower();
+    return egsnrcSanitizeProfileName( base );
+}
+
 /*
     changes the attributes of a file (Unix/Linux)
  */

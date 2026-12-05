@@ -23,20 +23,39 @@
 #
 #  Author:          Iwan Kawrakow, 2003
 #
-#  Contributors:
+#  Contributors:    Marc Chamberland
 #
 ###############################################################################
 #
-#  Source this file with the absolute path to the new configuration file
-#  passed as an argument to switch your configuration. For use with Bourne
+#  Source this file to switch your configuration, passing as an argument
+#  either the absolute path to the new configuration file, or the name of an
+#  EGSnrc profile (same as: egsnrc use <profile> --apply). For use with Bourne
 #  type shells.
 #
 ###############################################################################
 
 
-EGS_CONFIG=$1
-hh=`cat $EGS_CONFIG | grep "HEN_HOUSE = " | sed 's/HEN_HOUSE = //'`
-if test -f $hh/scripts/egsnrc_bashrc_additions; then
-    export EGS_CONFIG
-    \. $hh/scripts/egsnrc_bashrc_additions
-fi
+case "$1" in
+    "")
+        echo "Usage: switch_config <profile> | </absolute/path/to/config.conf>" >&2
+        echo "See also: egsnrc use <profile>, egsnrc config use <name>" >&2
+        ;;
+    */*)
+        if test -f "$1"; then
+            hh=`cat "$1" | grep "HEN_HOUSE = " | sed 's/HEN_HOUSE = //'`
+            if test -f "$hh/scripts/egsnrc_bashrc_additions"; then
+                EGS_CONFIG="$1"
+                export EGS_CONFIG
+                \. "$hh/scripts/egsnrc_bashrc_additions"
+            else
+                echo "No EGSnrc installation found for $1" >&2
+            fi
+        else
+            echo "Configuration file not found: $1" >&2
+        fi
+        ;;
+    *)
+        # a profile name: the egsnrc shell function reloads this shell
+        egsnrc use "$1" --apply
+        ;;
+esac

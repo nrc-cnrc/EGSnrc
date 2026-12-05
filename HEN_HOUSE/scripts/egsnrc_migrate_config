@@ -1,0 +1,159 @@
+#!/bin/sh
+###############################################################################
+#
+#  EGSnrc script to migrate a legacy configuration to XDG profiles
+#  Copyright (C) 2026 National Research Council Canada
+#
+#  This file is part of EGSnrc.
+#
+#  EGSnrc is free software: you can redistribute it and/or modify it under
+#  the terms of the GNU Affero General Public License as published by the
+#  Free Software Foundation, either version 3 of the License, or (at your
+#  option) any later version.
+#
+#  EGSnrc is distributed in the hope that it will be useful, but WITHOUT ANY
+#  WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+#  FOR A PARTICULAR PURPOSE.  See the GNU Affero General Public License for
+#  more details.
+#
+#  You should have received a copy of the GNU Affero General Public License
+#  along with EGSnrc. If not, see <http://www.gnu.org/licenses/>.
+#
+###############################################################################
+#
+#  Author:          Marc Chamberland, 2026
+#
+#  Contributors:
+#
+###############################################################################
+#
+#  Copies the machine configs of an existing install from HEN_HOUSE/specs/ to a
+#  profile in $XDG_CONFIG_HOME/EGSnrc/ (default ~/.config/EGSnrc/).
+#
+#  Usage: egsnrc_migrate_config [--profile NAME] [--hen-house PATH] [--egs-home PATH]
+#
+###############################################################################
+
+_my_dir=$(cd "$(dirname "$0")" && pwd)
+. "$_my_dir/egsnrc_config_paths"
+
+_usage="Usage: egsnrc_migrate_config [--profile NAME] [--hen-house PATH] [--egs-home PATH]"
+_profile=""
+_hen_house=""
+_egs_home=""
+
+while test $# -gt 0; do
+    case "$1" in
+        --profile|--hen-house|--egs-home)
+            test $# -ge 2 || { echo "$1 needs a value" >&2; exit 1; }
+            case "$1" in
+                --profile)   _profile="$2" ;;
+                --hen-house) _hen_house="$2" ;;
+                --egs-home)  _egs_home="$2" ;;
+            esac
+            shift 2
+            ;;
+        -h|--help)
+            cat <<_EOF
+$_usage
+
+Copies the machine configs found in HEN_HOUSE/specs/ into a profile under
+$(egsnrc_config_home)/
+and writes the profile settings. HEN_HOUSE, EGS_HOME and the active config
+default to the values in the current environment. Nothing is removed from
+HEN_HOUSE/specs/ or from your shell startup files.
+_EOF
+            exit 0
+            ;;
+        *) echo "Unknown option: $1" >&2; echo "$_usage" >&2; exit 1 ;;
+    esac
+done
+
+if test -z "$_hen_house"; then
+    if test -n "$HEN_HOUSE"; then
+        _hen_house="$HEN_HOUSE"
+    elif test -n "$EGS_CONFIG" && test -f "$EGS_CONFIG"; then
+        _hen_house=$(egsnrc_conf_value "$EGS_CONFIG" HEN_HOUSE)
+    else
+        # this script lives in HEN_HOUSE/scripts
+        _hen_house=$(dirname "$_my_dir")
+    fi
+fi
+
+if test -z "$_hen_house" || ! test -f "$_hen_house/specs/unix.spec"; then
+    echo "egsnrc_migrate_config: could not determine HEN_HOUSE (use --hen-house)" >&2
+    exit 1
+fi
+_hh="${_hen_house%/}/"
+
+if test -z "$_profile"; then
+    _profile=$(egsnrc_unique_profile_name "$(egsnrc_default_profile_name "$_hh")" "$_hh")
+else
+    _profile=$(egsnrc_sanitize_name "$_profile")
+    if test -z "$_profile"; then
+        echo "egsnrc_migrate_config: invalid profile name" >&2
+        exit 1
+    fi
+    if egsnrc_profile_owned_by_other "$_profile" "$_hh"; then
+        echo "egsnrc_migrate_config: profile '$_profile' already belongs to" \
+             "$(egsnrc_profile_hen_house_read "$_profile")" >&2
+        exit 1
+    fi
+fi
+
+egsnrc_ensure_profile_layout "$_profile" "$_hh"
+_specs="$(egsnrc_user_specs_dir "$_profile")"
+
+# Machine configs carry a "my_machine = " line; egspp_*.conf companions and
+# compatibility stubs do not, and are copied along with their machine config.
+_migrated=0
+for _f in "${_hh}specs"/*.conf; do
+    test -f "$_f" || continue
+    case "$(basename "$_f")" in
+        *_example.conf|egspp_*) continue ;;
+    esac
+    grep -q '^my_machine = ' "$_f" || continue
+    if test ! -f "$_specs/$(basename "$_f")"; then
+        egsnrc_adopt_config "$_profile" "$_f"
+        _migrated=$((_migrated + 1))
+        echo "Copied $(basename "$_f") -> $_specs/"
+    fi
+done
+
+_active=""
+if test -n "$EGS_CONFIG" && test -f "$_specs/$(basename "$EGS_CONFIG")"; then
+    _active=$(basename "$EGS_CONFIG" .conf)
+else
+    _active=$(egsnrc_read_active_conf "$_profile")
+fi
+if test -z "$_active"; then
+    echo "No machine config found in ${_hh}specs/ or $_specs/" >&2
+    exit 1
+fi
+
+if test -z "$_egs_home"; then
+    _egs_home=$(egsnrc_read_env_value "$_profile" EGS_HOME)
+fi
+if test -z "$_egs_home"; then
+    _egs_home="${EGS_HOME:-$(dirname "${_hh%/}")/egs_home}"
+fi
+
+egsnrc_write_profile_env "$_profile" "$_active" "$_egs_home"
+egsnrc_set_active_profile "$_profile"
+egsnrc_install_xdg_shell_files "$_hh"
+
+_shell=$(basename "${SHELL:-sh}")
+cat <<_EOF
+
+Migration complete: profile '$_profile' ($_migrated config file(s) copied)
+  HEN_HOUSE  = $_hh
+  EGS_HOME   = ${_egs_home%/}/
+  EGS_CONFIG = $(egsnrc_resolve_egs_config "$_profile" "$_active")
+
+In $(egsnrc_shell_rcfile "$_shell"), replace the existing EGSnrc lines (EGS_HOME, EGS_CONFIG and
+the line that sources an egsnrc_*rc_additions file) with this single line:
+
+$(egsnrc_shell_oneliner "$_shell")
+
+then open a new terminal.
+_EOF

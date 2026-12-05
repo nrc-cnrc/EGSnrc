@@ -103,6 +103,11 @@ end
 # the following is for testing the distribution.
 alias test_distribution='eval $HEN_HOUSE/scripts/test_egsnrcmp_distribution'
 
+# The egsnrc profile command. A program cannot change the environment of the
+# shell that runs it: after 'egsnrc use' or 'egsnrc config use', open a new
+# terminal to load the new settings.
+alias egsnrc='eval $HEN_HOUSE/scripts/egsnrc'
+
 # Now check for local system wide sh additions
 #
 if test -f $HEN_HOUSE/scripts/local_fishrc_additions;

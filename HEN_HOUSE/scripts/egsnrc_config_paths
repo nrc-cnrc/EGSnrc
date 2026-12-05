@@ -1,0 +1,267 @@
+#!/bin/sh
+###############################################################################
+#
+#  EGSnrc XDG configuration path helpers
+#  Copyright (C) 2026 National Research Council Canada
+#
+#  This file is part of EGSnrc.
+#
+#  EGSnrc is free software: you can redistribute it and/or modify it under
+#  the terms of the GNU Affero General Public License as published by the
+#  Free Software Foundation, either version 3 of the License, or (at your
+#  option) any later version.
+#
+#  EGSnrc is distributed in the hope that it will be useful, but WITHOUT ANY
+#  WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+#  FOR A PARTICULAR PURPOSE.  See the GNU Affero General Public License for
+#  more details.
+#
+#  You should have received a copy of the GNU Affero General Public License
+#  along with EGSnrc. If not, see <http://www.gnu.org/licenses/>.
+#
+###############################################################################
+#
+#  Author:          Marc Chamberland, 2026
+#
+#  Contributors:
+#
+###############################################################################
+#
+#  Shell functions for the EGSnrc user configuration directory,
+#  $XDG_CONFIG_HOME/EGSnrc/ (default ~/.config/EGSnrc/). Sourced by configure,
+#  finalize_egs_foruser, egsnrc and egsnrc_migrate_config.
+#
+#  See https://github.com/nrc-cnrc/EGSnrc/issues/1211
+#
+###############################################################################
+
+egsnrc_config_home() {
+    if test -n "$EGSNRC_CONFIG_HOME"; then
+        printf '%s\n' "$EGSNRC_CONFIG_HOME"
+    elif test -n "$XDG_CONFIG_HOME"; then
+        printf '%s/EGSnrc\n' "$XDG_CONFIG_HOME"
+    else
+        printf '%s/.config/EGSnrc\n' "$HOME"
+    fi
+}
+
+# First line of a file, without the line terminator (inner spaces are kept).
+egsnrc_first_line() {
+    head -n 1 "$1" | tr -d '\r\n'
+}
+
+# Reduce a name to lower case letters, digits, '-' and '_'.
+egsnrc_sanitize_name() {
+    printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | tr ' ' '-' | tr -cd 'a-z0-9_-'
+}
+
+# Value of "<key> = <value>" in a machine config file.
+egsnrc_conf_value() {
+    sed -n "s/^$2 = //p" "$1" | head -n 1 | tr -d '\r\n'
+}
+
+egsnrc_read_active_profile() {
+    _ecf="$(egsnrc_config_home)/active_profile"
+    if test -f "$_ecf"; then
+        egsnrc_first_line "$_ecf"
+    else
+        printf 'default'
+    fi
+}
+
+egsnrc_profile_dir() {
+    _profile="$1"
+    if test -z "$_profile"; then
+        _profile=$(egsnrc_read_active_profile)
+    fi
+    printf '%s/profiles/%s\n' "$(egsnrc_config_home)" "$_profile"
+}
+
+egsnrc_user_specs_dir() {
+    printf '%s/specs\n' "$(egsnrc_profile_dir "$1")"
+}
+
+egsnrc_profile_env() {
+    printf '%s/env\n' "$(egsnrc_profile_dir "$1")"
+}
+
+egsnrc_profile_hen_house() {
+    printf '%s/hen_house\n' "$(egsnrc_profile_dir "$1")"
+}
+
+# List the machine config names (no egspp_*.conf) of a profile, one per line.
+egsnrc_list_confs() {
+    _specs="$(egsnrc_user_specs_dir "$1")"
+    test -d "$_specs" || return 0
+    ls "$_specs" 2>/dev/null | sed -n 's/\.conf$//p' | grep -v '^egspp_'
+}
+
+egsnrc_read_active_conf() {
+    _acf="$(egsnrc_profile_dir "$1")/active_conf"
+    if test -f "$_acf"; then
+        egsnrc_first_line "$_acf"
+        return 0
+    fi
+    egsnrc_list_confs "$1" | head -n 1 | tr -d '\n'
+}
+
+egsnrc_resolve_egs_config() {
+    _conf="$2"
+    if test -z "$_conf"; then
+        _conf=$(egsnrc_read_active_conf "$1")
+    fi
+    printf '%s/%s.conf\n' "$(egsnrc_user_specs_dir "$1")" "$_conf"
+}
+
+egsnrc_set_active_profile() {
+    _home="$(egsnrc_config_home)"
+    mkdir -p "$_home"
+    printf '%s\n' "$1" > "$_home/active_profile"
+}
+
+egsnrc_set_active_conf() {
+    _dir="$(egsnrc_profile_dir "$1")"
+    mkdir -p "$_dir/specs"
+    printf '%s\n' "$2" > "$_dir/active_conf"
+}
+
+egsnrc_ensure_profile_layout() {
+    _dir="$(egsnrc_profile_dir "$1")"
+    mkdir -p "$_dir/specs"
+    if test -n "$2"; then
+        printf '%s/\n' "${2%/}" > "$_dir/hen_house"
+    fi
+}
+
+# Read KEY from the profile env file. The file holds plain KEY=value lines;
+# the 'export KEY="value"' form written by earlier versions is also accepted.
+egsnrc_read_env_value() {
+    _env="$(egsnrc_profile_env "$1")"
+    test -f "$_env" || return 0
+    sed -n "s/^[[:space:]]*\(export[[:space:]][[:space:]]*\)\{0,1\}$2=//p" "$_env" | \
+        head -n 1 | sed 's/^"\(.*\)"$/\1/' | tr -d '\r\n'
+}
+
+# egsnrc_write_profile_env <profile> <conf name> <EGS_HOME>
+# The env file is data, not shell code, so that every shell can read it.
+# EGS_CONFIG is not stored: it follows from active_conf.
+egsnrc_write_profile_env() {
+    mkdir -p "$(egsnrc_profile_dir "$1")/specs"
+    egsnrc_set_active_conf "$1" "$2"
+    {
+        printf '# EGSnrc profile environment (profile: %s)\n' "$1"
+        printf '# Plain KEY=value lines, read by EGSnrc.bash, EGSnrc.csh and EGSnrc.fish.\n'
+        printf 'EGS_HOME=%s/\n' "${3%/}"
+    } > "$(egsnrc_profile_env "$1")"
+}
+
+# egsnrc_shell_oneliner [shell]: the line to add to the shell startup file.
+egsnrc_shell_oneliner() {
+    _cfg="$(egsnrc_config_home)"
+    case "$1" in
+        csh|tcsh)
+            printf 'if ( -f "%s/EGSnrc.csh" ) source "%s/EGSnrc.csh"\n' "$_cfg" "$_cfg" ;;
+        fish)
+            printf 'test -f "%s/EGSnrc.fish"; and source "%s/EGSnrc.fish"\n' "$_cfg" "$_cfg" ;;
+        *)
+            printf '[ -f "%s/EGSnrc.bash" ] && . "%s/EGSnrc.bash"\n' "$_cfg" "$_cfg" ;;
+    esac
+}
+
+# egsnrc_shell_rcfile [shell]: the usual startup file for that shell.
+egsnrc_shell_rcfile() {
+    case "$1" in
+        csh|tcsh) printf '%s\n' '~/.cshrc' ;;
+        fish)     printf '%s\n' '~/.config/fish/config.fish' ;;
+        zsh)      printf '%s\n' '~/.zshrc' ;;
+        bash)     printf '%s\n' '~/.bashrc' ;;
+        *)        printf '%s\n' '~/.profile' ;;
+    esac
+}
+
+egsnrc_install_xdg_shell_files() {
+    _cfg="$(egsnrc_config_home)"
+    _srcdir="${1%/}/scripts/xdg"
+    mkdir -p "$_cfg"
+    for _f in EGSnrc.bash EGSnrc.csh EGSnrc.fish; do
+        if test -f "$_srcdir/$_f"; then
+            cp "$_srcdir/$_f" "$_cfg/$_f"
+        fi
+    done
+}
+
+egsnrc_profile_hen_house_read() {
+    _hf="$(egsnrc_profile_hen_house "$1")"
+    if test -f "$_hf"; then
+        egsnrc_first_line "$_hf"
+        return 0
+    fi
+    _ec="$(egsnrc_resolve_egs_config "$1")"
+    if test -f "$_ec"; then
+        egsnrc_conf_value "$_ec" HEN_HOUSE
+    fi
+}
+
+# Set EGS_HOME and EGS_CONFIG from a profile. Both are cleared first so that
+# values inherited from another profile are never used by mistake.
+egsnrc_load_profile_env() {
+    EGS_HOME=$(egsnrc_read_env_value "$1" EGS_HOME)
+    EGS_CONFIG=
+    _conf="$(egsnrc_read_active_conf "$1")"
+    if test -n "$_conf"; then
+        EGS_CONFIG="$(egsnrc_resolve_egs_config "$1" "$_conf")"
+    fi
+    export EGS_HOME EGS_CONFIG
+}
+
+egsnrc_default_profile_name() {
+    _parent=$(dirname "${1%/}")
+    _base=$(basename "$_parent")
+    if test -z "$_base" || test "$_base" = "." || test "$_base" = "/"; then
+        _base=$(basename "${1%/}")
+    fi
+    _base=$(egsnrc_sanitize_name "$_base")
+    printf '%s' "${_base:-default}"
+}
+
+# egsnrc_profile_owned_by_other <profile> <HEN_HOUSE>
+# True if the profile exists and belongs to a different HEN_HOUSE.
+egsnrc_profile_owned_by_other() {
+    _hf="$(egsnrc_profile_hen_house "$1")"
+    test -f "$_hf" || return 1
+    test "$(egsnrc_first_line "$_hf")" != "${2%/}/"
+}
+
+# egsnrc_unique_profile_name <name> <HEN_HOUSE>
+# Returns <name>, or <name>-2, <name>-3, ... if <name> is taken by another install.
+egsnrc_unique_profile_name() {
+    _try="$1"
+    _i=2
+    while egsnrc_profile_owned_by_other "$_try" "$2"; do
+        _try="$1-$_i"
+        _i=$((_i + 1))
+    done
+    printf '%s' "$_try"
+}
+
+# egsnrc_adopt_config <profile> <path/to/config.conf>
+# Copy a machine config (and its egspp_ companion) that lives outside the
+# profile into the profile specs directory. Existing files are kept.
+egsnrc_adopt_config() {
+    _specs="$(egsnrc_user_specs_dir "$1")"
+    mkdir -p "$_specs"
+    _src_dir=$(cd "$(dirname "$2")" && pwd)
+    _dst_dir=$(cd "$_specs" && pwd)
+    test "$_src_dir" = "$_dst_dir" && return 0
+    _base=$(basename "$2")
+    for _f in "$_base" "egspp_$_base"; do
+        if test -f "$_src_dir/$_f" && test ! -f "$_specs/$_f"; then
+            cp "$_src_dir/$_f" "$_specs/$_f"
+        fi
+    done
+    # the copy must find its egspp_ companion in its new directory
+    if grep -q '^USER_SPEC_DIR = ' "$_specs/$_base" 2>/dev/null; then
+        sed "s|^USER_SPEC_DIR = .*|USER_SPEC_DIR = $_dst_dir/|" "$_specs/$_base" > "$_specs/$_base.tmp" &&
+            mv "$_specs/$_base.tmp" "$_specs/$_base"
+    fi
+}
