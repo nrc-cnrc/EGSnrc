@@ -457,16 +457,22 @@ public:
                     // of this point) we must not conclude that we leave the
                     // entire geometry: we may be entering whatever occupies
                     // the next base region.
+                    //
+                    // The hand-over is made at the base boundary itself (t is
+                    // set to tbase, at most boundaryTolerance further), so that
+                    // the particle is not labelled as being in the next base
+                    // region while it is still short of it.
                     if (ibase_new != ibase && ibase_new >= 0 &&
                             tbase - t <= boundaryTolerance) {
                         if (!g[ibase_new]) {
+                            t = tbase;
                             if (newmed) {
                                 *newmed = bg->medium(ibase_new);
                             }
                             return new_indexing ? local_start[ibase_new] :
                                    ibase_new*nmax;
                         }
-                        EGS_Vector tmp(x + u*t);
+                        EGS_Vector tmp(x + u*tbase);
                         int icd_next = g[ibase_new]->isWhere(tmp);
                         if (icd_next < 0) {
                             // on a boundary the answer of isWhere() is decided by
@@ -482,6 +488,7 @@ public:
                             icd_next = -1;
                         }
                         if (icd_next >= 0) {
+                            t = tbase;
                             if (newmed) {
                                 *newmed = g[ibase_new]->medium(icd_next);
                             }
@@ -512,6 +519,9 @@ public:
                     // are we already inside?
                     EGS_Vector tmp(x + u*t);
                     int icd_new = g[ibase_new]->isWhere(tmp);
+                    // If isWhere() says yes it is trusted as it always was, with
+                    // no leaves-at-once test: that path is taken by particles
+                    // that never met a coincident surface and is left unchanged.
                     if (icd_new < 0) {
                         // isWhere() says no, but tmp is on the boundary between
                         // two base regions and the geometry inscribed in the new
@@ -996,10 +1006,31 @@ do_checks:
 protected:
 
     /*! \brief Does a particle at \a x in local region \a icd of the inscribed
-     * geometry \a gi, moving along \a u, leave \a gi within boundaryTolerance? */
+     * geometry \a gi, moving along \a u, leave \a gi within boundaryTolerance?
+     *
+     * The particle is followed across the internal boundaries of \a gi, so
+     * that a glancing hit on a corner where two of its regions meet (e.g. on
+     * a layer plane of a cone stack) is also recognized. */
     bool leavesAtOnce(EGS_BaseGeometry *gi, int icd, const EGS_Vector &x, const EGS_Vector &u) {
-        EGS_Float tl = boundaryTolerance;
-        return gi->howfar(icd,x,u,tl) < 0;
+        EGS_Vector xl(x);
+        EGS_Float left = boundaryTolerance;
+        // a region thinner than the tolerance is not a sensible geometry, so
+        // a few crossings are more than enough; the limit only guards against
+        // a run of zero-length steps.
+        for (int j = 0; j < 8; ++j) {
+            EGS_Float tl = left;
+            int inew = gi->howfar(icd,xl,u,tl);
+            if (inew < 0) {
+                return true;
+            }
+            if (inew == icd) {
+                return false;
+            }
+            xl += u*tl;
+            left -= tl;
+            icd = inew;
+        }
+        return false;
     }
 
     EGS_BaseGeometry *bg;
