@@ -1658,6 +1658,16 @@ DO i=1,NMED[
            gasp_tmp=0.;
          ]
 
+         IF(ipot_specified)[
+           "the I-value is only passed to ESTAR, which is not called"
+           "when a dcf is used: the I-value in the dcf header is used"
+           $WRITE_MEDERR(' Warning: ivalue input ignored when using',
+              ' density correction file.');
+           $WRITE_MEDERR(
+           ' Will use I-value as specified in the density correction file.');
+           ipot_specified=.false.;
+         ]
+
          "close the density file"
          close(i_density);
    ]
