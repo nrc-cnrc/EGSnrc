@@ -43,7 +43,8 @@
 :stop geometry definition:
 
 :start test:
+    base geometry = base
     inscribed volume = 4.188790
     corrected volume = 519.409985
-    tolerance = 2e-3
+    tolerance = 1e-3
 :stop test:

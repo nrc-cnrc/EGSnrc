@@ -20,8 +20,17 @@ all: volcor_counts_test$(EXE)
 volcor_counts_test$(EXE): volcor_counts_test.cpp $(ABS_DSO)$(libpre)egspp$(libext)
 	$(CXX) $(INCL) $(DEF1) $(opt) $(lib_link1) volcor_counts_test.cpp $(EOUT)$@ $(link2_prefix)egspp$(link2_suffix)
 
-check: volcor_counts_test$(EXE)
-	@status=0; for c in $(CASES); do ./volcor_counts_test$(EXE) $$c 2>/dev/null || status=1; done; exit $$status
+# One target per case, so that the recipe needs no shell loop. make stops at
+# the first failing case; use "make -k check" to run them all.
+CHECKS = $(CASES:.egsinp=.check)
+
+check: $(CHECKS)
+ifeq ($(strip $(CASES)),)
+	$(error no cases found: run make from the directory of this Makefile)
+endif
+
+%.check: %.egsinp volcor_counts_test$(EXE)
+	.$(DSEP)volcor_counts_test$(EXE) $<
 
 clean:
 	$(REMOVE) volcor_counts_test$(EXE)

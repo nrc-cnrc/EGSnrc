@@ -27,11 +27,18 @@
  *
  * Builds the geometry of the input file, whose simulation geometry is an
  * EGS_AEnvelope using 'discover and correct volume', and compares
- *   - the inscribed geometry volume printed in the volume correction summary, and
- *   - the corrected volume of base region 0 (EGS_AEnvelope::getVolume(0))
- * with the values given in the test block:
+ *   - the inscribed geometry volume printed in the volume correction summary,
+ *   - the volume removed from base region 0 (the volume of that region in the
+ *     base geometry less EGS_AEnvelope::getVolume(0)), and
+ *   - the corrected volume of base region 0
+ * with the values given in the test block. The inscribed geometry must lie
+ * entirely in base region 0, so that the volume removed is its volume. The
+ * tolerance is relative to the inscribed volume for the first two and to the
+ * corrected volume for the third; the second is the sensitive check when the
+ * base region is much larger than the inscribed geometry.
  *
  *   :start test:
+ *       base geometry    = base
  *       inscribed volume = 4.18879     # cm^3
  *       corrected volume = 519.410     # cm^3, of base region 0
  *       tolerance        = 1e-3        # relative
@@ -40,7 +47,7 @@
  * With more than 2^31 - 1 random points (or hits in one region) the counts used to
  * be truncated to int, which gave volumes that are wrong by large factors.
  *
- * Exit status 0 if both volumes agree within the tolerance.
+ * Exit status 0 if the three volumes agree within the tolerance.
  */
 
 #include "egs_base_geometry.h"
@@ -50,6 +57,7 @@
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 
@@ -96,13 +104,25 @@ int main(int argc, char **argv) {
         egsFatal("The test block needs 'inscribed volume' and 'corrected volume'.\n");
     }
     ti->getInput("tolerance", tol);
+    string base_name;
+    if (ti->getInput("base geometry", base_name)) {
+        egsFatal("The test block needs 'base geometry'.\n");
+    }
+    EGS_BaseGeometry *base = EGS_BaseGeometry::getGeometry(base_name);
+    if (!base) {
+        egsFatal("No geometry named '%s'.\n", base_name.c_str());
+    }
 
     double got_cor = g->getVolume(0);
+    double removed = base->getVolume(0) - got_cor;
     bool ok_ins = fabs(inscribed_volume - v_ins) <= tol*v_ins;
+    bool ok_rem = fabs(removed - v_ins) <= tol*v_ins;
     bool ok_cor = fabs(got_cor - v_cor) <= tol*v_cor;
-    printf("%-50s %s\n", argv[1], ok_ins && ok_cor ? "PASS" : "FAIL");
+    bool ok = ok_ins && ok_rem && ok_cor;
+    printf("%-50s %s\n", argv[1], ok ? "PASS" : "FAIL");
     printf("    points: %.4g (2^31 - 1 = 2.147e9)\n", npoints);
     printf("    inscribed volume: %.6g cm^3 (expected %.6g)\n", inscribed_volume, v_ins);
+    printf("    volume removed from base region 0: %.6g cm^3 (expected %.6g)\n", removed, v_ins);
     printf("    corrected volume of base region 0: %.6g cm^3 (expected %.6g)\n", got_cor, v_cor);
-    return ok_ins && ok_cor ? 0 : 1;
+    return ok ? 0 : 1;
 }
