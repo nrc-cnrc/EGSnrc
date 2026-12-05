@@ -51,6 +51,8 @@
  *       expect missed   = no                 # yes: the case must miss (a control)
  *       expect leak warning = no             # yes: the bounding shape must be reported
  *                                            #      as not enclosing the geometry
+ *       max superset regions = 12            # optional: the superset must not register
+ *                                            #      more base regions than this
  *   :stop test:
  *
  * Exit status 0 if every expectation is met.
@@ -63,6 +65,7 @@
 
 #include <cstdarg>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <random>
 #include <string>
@@ -167,8 +170,21 @@ int main(int argc, char **argv) {
     bool expect_missed = yes(ti, "expect missed");
     bool expect_leak = yes(ti, "expect leak warning");
 
+    int max_superset = -1;
+    ti->getInput("max superset regions", max_superset);
+    if (npoints < 1) {
+        egsFatal("'n points' must be at least 1.\n");
+    }
+
+    // Uniform numbers in [0,1) built from the generator output directly: the
+    // standard distributions are implementation-defined, and the same points
+    // must be sampled on every platform.
     mt19937_64 rng(seed);
-    uniform_real_distribution<EGS_Float> uni(0., 1.);
+    struct Uniform {
+        EGS_Float operator()(mt19937_64 &r) const {
+            return (EGS_Float)((r() >> 11) * (1.0/9007199254740992.0));
+        }
+    } uni;
     long long n_inside = 0, n_missed = 0, n_false = 0;
     for (size_t k = 0; k < probes.size(); ++k) {
         const vector<EGS_Float> &p = probes[k];
@@ -193,13 +209,25 @@ int main(int argc, char **argv) {
         }
     }
 
+    // the number of base regions the superset registered, from its report
+    int n_superset = -1;
+    size_t pos = superset_line.find("): ");
+    if (pos != string::npos) {
+        n_superset = atoi(superset_line.c_str() + pos + 3);
+    }
+    bool superset_ok = max_superset < 0 || (n_superset >= 0 && n_superset <= max_superset);
+
     bool ok = (n_missed > 0) == expect_missed && n_false == 0 && (leak_warnings > 0) == expect_leak &&
-              n_inside > 0;
+              n_inside > 0 && superset_ok;
     printf("%-58s %s\n", argv[1], ok ? "PASS" : "FAIL");
     printf("    %s\n", superset_line.empty() ? "(no superset report)" : superset_line.c_str());
     printf("    points inside the inscribed geometry: %lld; missed: %lld (expected %s); "
            "false: %lld; leak warnings: %d (expected %s)\n",
            n_inside, n_missed, expect_missed ? "some" : "none", n_false, leak_warnings,
            expect_leak ? "some" : "none");
+    if (max_superset >= 0) {
+        printf("    base regions registered by the superset: %d (at most %d expected)\n",
+               n_superset, max_superset);
+    }
     return ok ? 0 : 1;
 }
