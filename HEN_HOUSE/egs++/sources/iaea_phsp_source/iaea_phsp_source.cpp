@@ -412,13 +412,27 @@ EGS_I64 IAEA_PhspSource::getNextParticle(EGS_RandomGenerator *, int &q,
     // ~1e-7. Geometry distances assume a unit direction: left as read,
     // intersections computed by different geometries disagree by ~1e-7 of the
     // step length, enough to cause geometry errors where surfaces coincide.
-    // Renormalize in double precision.
+    // Renormalize in the precision of EGS_Float.
     EGS_Float ulen2 = u.length2();
-    if (ulen2 > 0) {
+    bool bad_direction = !(ulen2 > 0 && ulen2 < 4);
+    if (!bad_direction) {
         u *= 1/sqrt(ulen2);
     }
     wt=p.wt;
     if (rejectParticle()) {
+        wt = 0;
+    }
+    if (bad_direction) {
+        // A record without a usable direction (zero length or not a number,
+        // e.g. from a damaged file). Deliver it with zero weight and a valid
+        // direction, so that it cannot upset the geometry.
+        static int n_bad_direction = 0;
+        if (++n_bad_direction <= 5) {
+            egsWarning("IAEA_PhspSource::getNextParticle: record %lld has an invalid direction "
+                       "(%g,%g,%g); it is given zero weight%s\n", (long long)Npos, p.u, p.v, p.w,
+                       n_bad_direction == 5 ? "\n  (this warning is not repeated)" : "");
+        }
+        u = EGS_Vector(0,0,1);
         wt = 0;
     }
     E=p.E;
