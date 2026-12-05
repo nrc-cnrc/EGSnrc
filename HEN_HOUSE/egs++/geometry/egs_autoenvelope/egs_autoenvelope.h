@@ -200,11 +200,12 @@ shape touches is registered at every location (`superset = yes`, the default):
 
 - EGS_XYZGeometry: the voxels within the extent of the (possibly rotated) box,
   less those whose bounding sphere does not reach it;
-- EGS_RZ: every ring from the axis out to the farthest corner of the box, in
-  the slabs the box spans;
-- EGS_cSpheres: every shell from the centre out to the farthest corner of the
-  box;
-- any base geometry with at most 64 regions: all of its regions.
+- EGS_RZ: the rings between the nearest and the farthest point of the box
+  from the axis (the nearest is estimated on the safe side), in the slabs the
+  box spans;
+- EGS_cSpheres: the shells between the nearest and the farthest point of the
+  box from the centre (the nearest is estimated on the safe side);
+- any other base geometry with at most 64 regions: all of its regions.
 
 For other base geometries the superset is not used and discovery relies on the
 random points alone; the log says which method was used. Registering a region
@@ -258,7 +259,7 @@ There is an example geometry included in the examples/seeds_in_xyz_aenv.geom fil
             # around the bounding shape touches is registered, at every location, so
             # that no region holding a thin sliver of the inscribed geometry is missed.
             # Used for EGS_XYZGeometry, EGS_RZ and EGS_cSpheres base geometries, and for
-            # any base geometry with at most 64 regions; the bounding shape must be a
+            # any other base geometry with at most 64 regions; the bounding shape must be a
             # box, a cylinder or a sphere and must enclose the geometry.
             superset = yes
 
@@ -319,14 +320,22 @@ volume correction block like the following for the inscribed geometry:
 This allows you to e.g. run a lengthy volume correction a single time and
 then reuse the volume correction file in future runs.
 
+The file lists every base region registered for an inscribed geometry,
+including those of the superset, so a run that reads it uses the same regions
+as the run that wrote it. A file written by an earlier version, or with
+`superset = no`, only lists the regions the random points found. To register
+the superset when reading such a file, add the `shape` block of the bounding
+shape to the `region discovery` block; it is then used for the superset only.
+
 Points to consider
 ------------------
 
 The bounding shape must enclose the whole inscribed geometry: the base regions
 holding a part outside it can be found neither by the random points nor by
-the superset. At start-up a grid of points just outside each face of the
-box around the bounding shape is checked, and a warning naming the faces is
-printed if the inscribed geometry sticks out. Within that constraint the
+the superset. At start-up a grid of points just outside the surface of the
+bounding shape (box, cylinder or sphere) is checked, and a warning is printed
+if the inscribed geometry sticks out; a part thinner than the grid spacing
+can go unnoticed. Within that constraint the
 bounding shape should just cover the inscribed geometry, which minimizes the
 number of random points used.
 
