@@ -63,4 +63,5 @@
     seed = 1
     expect missed = no
     expect leak warning = no
+    max superset regions = 48
 :stop test:
