@@ -731,7 +731,10 @@ void EGS_AEnvelope::writeVCToFile(ostream &out) {
         EGS_Float cor =  vc_results.corrected_volumes[i];
         EGS_Float uncor =  vc_results.uncorrected_volumes[i];
         bool has_correction = fabs(cor-uncor) > 1E-8;
-        if (has_correction) {
+        // Regions registered for an inscribed geometry are written even if their
+        // volume did not change, so that a run that reads the file uses the same
+        // regions as the run that wrote it.
+        if (has_correction || !getGeomsInRegion(i).empty()) {
             to_write.push_back(i);
         }
     }

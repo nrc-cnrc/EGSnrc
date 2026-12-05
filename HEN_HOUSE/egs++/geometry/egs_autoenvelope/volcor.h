@@ -275,6 +275,16 @@ public:
             setDensity();
             setRNG();
         }
+        else {
+            // Volume corrections are read from a file. If a bounding shape is
+            // given as well, it is only used to rebuild the superset of base
+            // regions, for a file that does not record it.
+            EGS_Input *shape_inp = input->getInputItem("shape");
+            if (shape_inp) {
+                delete shape_inp;
+                setBoundsShape();
+            }
+        }
 
     }
 
@@ -313,10 +323,12 @@ public:
     int superset_regions; /*!< number of base regions registered by the superset */
     int sampled_only_regions; /*!< regions found by sampling that the superset did not have */
     EGS_I64 bounds_leaks; /*!< probe points just outside the bounding box that are inside the inscribed geometry */
+    string shape_type; /*!< type of the bounding shape: box, cylinder, sphere, ... */
     vector<EGS_Float> box_size; /*!< x,y,z size of the box around the bounding shape; empty if not known */
     EGS_Vector box_centre; /*!< centre of that box in the frame of the shape, before its transformation */
 
-    /*! The bounding shape (null if volume corrections are read from a file) */
+    /*! The bounding shape (null if none was given, which is allowed when volume
+     * corrections are read from a file) */
     const EGS_BaseShape *getBounds() const {
         return bounds;
     }
@@ -377,7 +389,7 @@ protected:
         // keeps its midpoint and axis in the transformation of the shape, which
         // placedBox() applies; EGS_SphereShape adds its midpoint itself, so it is
         // put in box_centre.
-        string shape_type;
+        shape_type = "";
         box_size.clear();
         box_centre = EGS_Vector(0,0,0);
         if (!shape_inp->getInput("type", shape_type)) {
@@ -549,7 +561,7 @@ public:
                 egsInformation(" Superset of base regions    = %s, %d regions\n",
                                options->superset_method.c_str(), options->superset_regions);
                 egsInformation(" Regions found by sampling only = %d\n", options->sampled_only_regions);
-                egsInformation(" Probes outside bounding box inside geometry = %lld\n",
+                egsInformation(" Probes outside bounding shape inside geometry = %lld\n",
                                (long long)options->bounds_leaks);
             }
             else {
@@ -698,18 +710,19 @@ int registerSuperset(VCOptions *opts, EGS_BaseGeometry *base, vector<EGS_BaseGeo
     bool xyz = type == "EGS_XYZGeometry";
     bool rz = type == "EGS_RZ";
     bool sph = type == "EGS_cSpheres";
-    bool small = base->regions() <= SMALL_BASE;
-    if (small) {
-        method = "all regions of a small base geometry";
-    }
-    else if (xyz) {
+    // a base geometry of another type is handled only if it has few regions
+    bool small = !xyz && !rz && !sph && base->regions() <= SMALL_BASE;
+    if (xyz) {
         method = "voxels touching the bounding box";
     }
     else if (rz) {
-        method = "rings out to the bounding box";
+        method = "rings spanned by the bounding box";
     }
     else if (sph) {
-        method = "shells out to the bounding box";
+        method = "shells spanned by the bounding box";
+    }
+    else if (small) {
+        method = "all regions of a small base geometry";
     }
     else {
         return 0;
@@ -732,7 +745,7 @@ int registerSuperset(VCOptions *opts, EGS_BaseGeometry *base, vector<EGS_BaseGeo
 
         // the 8 corners and their extent along x, y, z and away from the z-axis
         EGS_Vector corner[8];
-        EGS_Float lo[3], hi[3], rmax = 0;
+        EGS_Float lo[3], hi[3], rmax = 0, rxy = 0;
         for (int k=0; k<8; k++) {
             corner[k] = c + e[0]*(k&1 ? h[0] : -h[0]) + e[1]*(k&2 ? h[1] : -h[1]) + e[2]*(k&4 ? h[2] : -h[2]);
             EGS_Float v[3] = {corner[k].x, corner[k].y, corner[k].z};
@@ -747,6 +760,11 @@ int registerSuperset(VCOptions *opts, EGS_BaseGeometry *base, vector<EGS_BaseGeo
             EGS_Float r = sqrt(v[0]*v[0] + v[1]*v[1]);
             if (r > rmax) {
                 rmax = r;
+            }
+            // distance from the centre of the box, projected on the xy plane
+            r = sqrt((v[0]-c.x)*(v[0]-c.x) + (v[1]-c.y)*(v[1]-c.y));
+            if (r > rxy) {
+                rxy = r;
             }
         }
 
@@ -786,11 +804,17 @@ int registerSuperset(VCOptions *opts, EGS_BaseGeometry *base, vector<EGS_BaseGeo
         }
         else if (rz) {
             // EGS_RZ: direction 0 is z, direction 1 is r, about the z-axis through
-            // the origin. Every ring from the axis out to the farthest corner is
-            // registered (the nearest point of the box to the axis is not looked for).
+            // the origin. The rings registered run from the farthest corner in to
+            // rmin, which is not more than the distance of the box from the axis:
+            // seen along z, the box lies within the circle of radius rxy about
+            // its centre.
+            EGS_Float rmin = sqrt(c.x*c.x + c.y*c.y) - rxy;
+            if (rmin < 0) {
+                rmin = 0;
+            }
             int z0, z1, r0, r1;
             if (!overlappedRange(base, 0, lo[2]-tol, hi[2]+tol, z0, z1) ||
-                    !overlappedRange(base, 1, 0, rmax+tol, r0, r1)) {
+                    !overlappedRange(base, 1, rmin-tol, rmax+tol, r0, r1)) {
                 continue;
             }
             for (int iz=z0; iz<=z1; iz++) {
@@ -820,7 +844,18 @@ int registerSuperset(VCOptions *opts, EGS_BaseGeometry *base, vector<EGS_BaseGeo
                     last = ir;
                 }
             }
-            for (int ir=0; ir<=last; ir++) {
+            // The innermost shell touched: the box lies within the sphere of
+            // radius rbox about its centre c, and c is not closer to the centre
+            // of the shells than the inner radius of the shell it is in.
+            int nshell = base->getNRegDir(0);
+            int ic = base->isWhere(c);
+            EGS_Float rbox = sqrt(h[0]*h[0] + h[1]*h[1] + h[2]*h[2]);
+            EGS_Float rlow = base->getBound(0, ic >= 0 ? ic : nshell) - rbox - tol;
+            int first = 0;
+            while (first < last && first+1 <= nshell && base->getBound(0, first+1) < rlow) {
+                first++;
+            }
+            for (int ir=first; ir<=last; ir++) {
                 regs[ir].insert(inscribed[sidx]);
                 all.insert(ir);
             }
@@ -830,17 +865,21 @@ int registerSuperset(VCOptions *opts, EGS_BaseGeometry *base, vector<EGS_BaseGeo
     return all.size();
 }
 
-/*! \brief Check that the bounding box encloses the inscribed geometry.
+/*! \brief Check that the bounding shape encloses the inscribed geometry.
  *
- * Probes a grid of points just outside each face of the bounding box and returns how
- * many of them are inside the inscribed geometry. A count above zero means the
- * inscribed geometry sticks out of the box through that face, so that neither random
- * points nor the superset can find the base regions it occupies out there.
+ * Probes a grid of points just outside the surface of the bounding shape and
+ * returns how many of them are inside the inscribed geometry. For a box the
+ * grid covers its six faces; for a cylinder its side and its two end discs; for
+ * a sphere its surface. The counts are reported by the face of the box around
+ * the shape that the probe point looks out of. A count above zero means the
+ * inscribed geometry sticks out of the shape there: the random points do not
+ * sample that part, so the volume corrections miss it, and where it is also
+ * outside the box the superset cannot find the base regions it occupies.
  */
 EGS_I64 boundsLeaks(VCOptions *opts, EGS_BaseGeometry *first_inscribed, EGS_AffineTransform *first_transform,
                     EGS_I64 per_face[6]) {
     const int NG = 64; // probe points per face: NG*NG
-    const EGS_Float out = 1e-6; // cm outside the face
+    const EGS_Float out = 1e-6; // cm outside the surface
     EGS_I64 total = 0;
     for (int f=0; f<6; f++) {
         per_face[f] = 0;
@@ -848,18 +887,59 @@ EGS_I64 boundsLeaks(VCOptions *opts, EGS_BaseGeometry *first_inscribed, EGS_Affi
     if (opts->box_size.size() != 3) {
         return 0;
     }
+    bool cyl = opts->shape_type == "cylinder";
+    bool sph = opts->shape_type == "sphere";
     EGS_Vector c, e[3];
     EGS_Float h[3];
     placedBox(opts, first_transform, c, e, h);
     for (int f=0; f<6; f++) {
         int a = f/2, b = (a+1)%3, d = (a+2)%3;
+        if (sph || (cyl && a != 2)) {
+            continue; // curved surface: probed below
+        }
         EGS_Float sgn = f%2 ? 1 : -1;
         for (int i=0; i<NG; i++) {
             for (int j=0; j<NG; j++) {
-                EGS_Vector p = c + e[a]*(sgn*(h[a] + out))
-                               + e[b]*(h[b]*(2*(i+0.5)/NG - 1)) + e[d]*(h[d]*(2*(j+0.5)/NG - 1));
+                EGS_Float gb = 2*(i+0.5)/NG - 1, gd = 2*(j+0.5)/NG - 1;
+                if (cyl && gb*gb + gd*gd > 1) {
+                    continue; // outside the end disc
+                }
+                EGS_Vector p = c + e[a]*(sgn*(h[a] + out)) + e[b]*(h[b]*gb) + e[d]*(h[d]*gd);
                 if (first_inscribed->isInside(p)) {
                     per_face[f]++;
+                    total++;
+                }
+            }
+        }
+    }
+    if (cyl || sph) {
+        // the side of the cylinder (axis along e[2]) or the sphere, radius h[0]
+        const EGS_Float two_pi = 6.283185307179586;
+        for (int i=0; i<4*NG; i++) {
+            EGS_Float phi = two_pi*(i+0.5)/(4*NG);
+            for (int j=0; j<NG; j++) {
+                EGS_Float gz = 2*(j+0.5)/NG - 1;
+                EGS_Float l[3];
+                EGS_Vector p;
+                if (cyl) {
+                    l[0] = cos(phi);
+                    l[1] = sin(phi);
+                    l[2] = 0;
+                    p = c + (e[0]*l[0] + e[1]*l[1])*(h[0] + out) + e[2]*(h[2]*gz);
+                }
+                else {
+                    EGS_Float st = sqrt(1 - gz*gz);
+                    l[0] = st*cos(phi);
+                    l[1] = st*sin(phi);
+                    l[2] = gz;
+                    p = c + (e[0]*l[0] + e[1]*l[1] + e[2]*l[2])*(h[0] + out);
+                }
+                if (first_inscribed->isInside(p)) {
+                    int a = fabs(l[0]) >= fabs(l[1]) ? 0 : 1;
+                    if (fabs(l[2]) > fabs(l[a])) {
+                        a = 2;
+                    }
+                    per_face[2*a + (l[a] > 0 ? 1 : 0)]++;
                     total++;
                 }
             }
@@ -898,9 +978,10 @@ VCResults findRegionsWithInscribed(VCOptions *opts, EGS_BaseGeometry *base,
     opts->bounds_leaks = boundsLeaks(opts, first_inscribed, first_transform, per_face);
     if (opts->bounds_leaks > 0) {
         egsWarning("\nVolCor: the bounding shape does not enclose the inscribed geometry '%s'.\n"
-                   "  Probe points just outside the bounding box that are inside the geometry,\n"
-                   "  by face (-x,+x,-y,+y,-z,+z of the box): %lld %lld %lld %lld %lld %lld\n"
-                   "  Base regions holding the part outside the box will not be found.\n\n",
+                   "  Probe points just outside the bounding shape that are inside the geometry,\n"
+                   "  by face (-x,+x,-y,+y,-z,+z of the box around it): %lld %lld %lld %lld %lld %lld\n"
+                   "  The part outside the shape is left out of the volume corrections, and base\n"
+                   "  regions holding a part outside the box around the shape will not be found.\n\n",
                    first_inscribed->getName().c_str(),
                    (long long)per_face[0], (long long)per_face[1], (long long)per_face[2],
                    (long long)per_face[3], (long long)per_face[4], (long long)per_face[5]);
@@ -1041,6 +1122,32 @@ VCResults loadFileResults(VCOptions *opts, EGS_BaseGeometry *base,
             "volumes from file '%s'\n", opts->vc_file.c_str()
         );
     }
+
+    // A file written with the superset records its regions. An older file, or
+    // one written with superset = no, only has the regions the random points
+    // found: if a bounding shape is given, register the superset again.
+    if (opts->getBounds()) {
+        size_t n_file = results.regions_with_inscribed.size();
+        opts->superset_regions = registerSuperset(opts, base, inscribed, transforms,
+                                 results.regions_with_inscribed, opts->superset_method);
+        if (opts->superset_method != "") {
+            egsInformation("VolCor: superset region discovery (%s): %d base regions registered, "
+                           "%d of them not in the volume correction file\n",
+                           opts->superset_method.c_str(), opts->superset_regions,
+                           (int)(results.regions_with_inscribed.size() - n_file));
+        }
+        else {
+            egsInformation("VolCor: superset region discovery not used with the volume correction file (%s)\n",
+                           !opts->superset ? "switched off" :
+                           opts->box_size.size() != 3 ? "the bounding shape is not a box, cylinder or sphere" :
+                           "base geometry type not supported");
+        }
+    }
+    else {
+        egsInformation("VolCor: no bounding shape given with the volume correction file: "
+                       "the base regions used are those recorded in the file\n");
+    }
+
     if (opts->mode != DISCOVERY_ONLY) {
         results.corrected_volumes = applyFileVolumeCorrections(opts, reg_volumes, results.uncorrected_volumes);
     }
