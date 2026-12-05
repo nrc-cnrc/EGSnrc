@@ -1812,6 +1812,7 @@ public:
                     // always be greater than epsilon in this case).
                     dir = 0;
                 }
+                int il_x = il;   // the layer that x is in
                 if (tp < boundaryTolerance) {
                     il += dir;
                     if (il < 0 || il >= nl) {
@@ -1831,11 +1832,36 @@ public:
                         // the caller stopped it on a surface that coincides with
                         // ours, e.g. a boundary of the envelope we are inscribed in.
                         // Enter here with a zero step.
+                        //
+                        // If x is within boundaryTolerance of a layer plane, il is
+                        // already the layer the particle is heading into and x
+                        // is in layer il_x. Looking back from il would only cross
+                        // that plane again. The particle then enters il through
+                        // the plane, provided it is not inside layer il_x: either
+                        // outside its outer cone, or on it (within
+                        // boundaryTolerance of it along the direction of motion).
                         int ir_in = isWhere(il,x);
                         if (ir_in >= 0) {
                             EGS_Float tback = veryFar;
                             EGS_Vector nback;
-                            int iback = howfar(il*nmax+ir_in,x,u*(-1),tback,0,&nback);
+                            int iback = 0;
+                            if (il_x == il) {
+                                iback = howfar(il*nmax+ir_in,x,u*(-1),tback,0,&nback);
+                            }
+                            else {
+                                EGS_SimpleCone *cx = cones[il_x][nr[il_x]-1];
+                                bool on_surface = !cx->isInside(x);
+                                for (int sgn = 1; sgn >= -1 && !on_surface; sgn -= 2) {
+                                    EGS_Float tx = veryFar;
+                                    on_surface = cx->howfar(0,x,u*sgn,tx) < 0 &&
+                                                 tx <= boundaryTolerance;
+                                }
+                                if (on_surface) {
+                                    iback = -1;
+                                    tback = 0;
+                                    nback = a*dir;
+                                }
+                            }
                             if (iback < 0 && tback <= boundaryTolerance) {
                                 t = 0;
                                 if (newmed) {
