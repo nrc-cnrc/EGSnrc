@@ -747,7 +747,12 @@ void QInstallPage::createSystemFiles(){
   machinemacros.replace(QString("$current_date"),today );
   machinemacros.replace(QString("$the_config"),my_machine() );
   machinemacros.replace(QString("$$HEN_HOUSE"),the_hen.replace("\\","/") );
-  machinemacros.replace(QString("$spec_file"), configfile.replace("\\","/") );
+  // a mortran line holds 80 characters at most: record the file name only
+  // if the path (in the user's profile) is too long
+  configfile.replace("\\","/");
+  if ( configfile.length() > 72 )
+      configfile = QFileInfo( configfile ).fileName();
+  machinemacros.replace(QString("$spec_file"), configfile );
   machinemacros.replace(QString("$canonical_system"),  canonical() );
   machinemacros.replace(QString("$conf_name"),  my_machine() );
   machinemacros.replace(QString("$config_time"),  config_time );

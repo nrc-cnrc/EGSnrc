@@ -2119,6 +2119,13 @@ done)
 
 CONFIG_TIME=`date -u +'%Y-%m-%d %H:%M:%S UTC'`
 
+# A mortran line holds 80 characters at most. The config file path in the
+# user's profile may be longer than that: record the file name only then
+# (the $EGS_CONFIG macro is informative, no EGSnrc code relies on it).
+egs_config_macro="$EGS_USER_SPECS/$conf_file"
+if test ${#egs_config_macro} -gt 72; then
+    egs_config_macro="$conf_file"
+fi
 cat >$machine_macros <<_ACEOF
 %E
 %I4
@@ -2136,7 +2143,7 @@ REPLACE {\$CANONICAL_SYSTEM} WITH
 REPLACE {\$CONFIGURATION_NAME} WITH
   {'$conf_name'};
 REPLACE {\$EGS_CONFIG} WITH
-  {'$EGS_USER_SPECS/$conf_file'};
+  {'$egs_config_macro'};
 
 REPLACE {\$CONFIG_TIME} WITH
   {'$CONFIG_TIME'};

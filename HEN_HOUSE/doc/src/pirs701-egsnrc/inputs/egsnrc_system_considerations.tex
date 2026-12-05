@@ -182,6 +182,9 @@ directory\\
 \verb+$XDG_CONFIG_HOME/EGSnrc/+ (default \verb+~/.config/EGSnrc/+).
 Shared makefile fragments ({\tt unix.spec}, {\tt egspp\_libs.spec}, \etc)
 remain in \verb+$HEN_HOUSE/specs/+ and are not copied into the user config tree.
+On Windows (native installation) the machine configs stay in
+\verb+%HEN_HOUSE%\specs+ and the environment is kept in the registry,
+as before; the rest of this section applies to Unix, Linux, macOS and WSL.
 
 \paragraph{Layout.}
 Each {\em profile} names one EGSnrc install tree (one \verb+HEN_HOUSE+ and
@@ -196,9 +199,16 @@ configs} (compiler sets), each stored as\\
   profiles/<profile>/
     hen_house                 # path to this install's HEN_HOUSE
     active_conf               # basename of active machine config
-    env                       # exports EGS_HOME and EGS_CONFIG
+    env                       # EGS_HOME=<path>, read by all shells
     specs/*.conf              # user machine configs from configure
 \end{verbatim}
+\verb+EGS_CONFIG+ is not stored: it is the active machine config of the
+active profile. Makefiles include \verb+$(SPEC_DIR)egspp_$(my_machine).conf+
+as they always did; for a config kept in a profile, {\tt configure} leaves a
+short stub under that name in \verb+$HEN_HOUSE/specs/+ which includes the
+real file from \verb+$(USER_SPEC_DIR)+, a variable set in the machine config.
+User codes and Makefiles written for earlier versions therefore build
+unchanged.
 
 \paragraph{Installation.}
 Run \verb+$HEN_HOUSE/scripts/configure+ (or the \verb+egs_configuration+ GUI)
@@ -210,15 +220,20 @@ Then run \verb+$HEN_HOUSE/scripts/finalize_egs_foruser+ to choose
 \verb+EGS_HOME+, copy tutorial user codes, and print the shell setup line.
 
 \paragraph{Shell startup.}
-Add a {\em single} line to your shell resource file
-(\verb+~/.bashrc+, \verb+~/.zshrc+, \verb+~/.profile+, or \verb+~/.cshrc+):
+Add a {\em single} line to your shell resource file; {\tt configure} and
+\verb+finalize_egs_foruser+ print the line for your shell.
+For Bourne-type shells (\verb+~/.bashrc+, \verb+~/.zshrc+ or \verb+~/.profile+):
 \begin{verbatim}
-[ -f "${XDG_CONFIG_HOME:-$HOME/.config}/EGSnrc/EGSnrc.bash" ] && \
-  . "${XDG_CONFIG_HOME:-$HOME/.config}/EGSnrc/EGSnrc.bash"
+[ -f ~/.config/EGSnrc/EGSnrc.bash ] && . ~/.config/EGSnrc/EGSnrc.bash
 \end{verbatim}
-For {\tt csh}/{\tt tcsh}, source \verb+~/.config/EGSnrc/EGSnrc.csh+ instead;
-for {\tt fish}, source \verb+~/.config/EGSnrc/EGSnrc.fish+ from your
-\verb+config.fish+.
+for {\tt csh}/{\tt tcsh} (\verb+~/.cshrc+):
+\begin{verbatim}
+if ( -f ~/.config/EGSnrc/EGSnrc.csh ) source ~/.config/EGSnrc/EGSnrc.csh
+\end{verbatim}
+and for {\tt fish} (\verb+~/.config/fish/config.fish+):
+\begin{verbatim}
+test -f ~/.config/EGSnrc/EGSnrc.fish; and source ~/.config/EGSnrc/EGSnrc.fish
+\end{verbatim}
 Opening a new terminal then sets \verb+HEN_HOUSE+, \verb+EGS_HOME+,
 \verb+EGS_CONFIG+, and the usual EGSnrc aliases.
 
@@ -226,7 +241,8 @@ Opening a new terminal then sets \verb+HEN_HOUSE+, \verb+EGS_HOME+,
 The \verb+egsnrc+ command (in \verb+$HEN_HOUSE/scripts/+) manages profiles:
 \begin{verbatim}
 egsnrc list                      # list profiles (* = active)
-egsnrc use <profile>             # switch profile (new shell)
+egsnrc use                       # show the active profile
+egsnrc use <profile>             # switch profile (new terminals)
 egsnrc use <profile> --apply     # switch and reload this shell
 egsnrc config list               # machine configs in active profile
 egsnrc config use <name>         # switch machine config
@@ -234,12 +250,22 @@ egsnrc config use <name> --apply # switch config in this shell
 egsnrc sync [user_code ...]      # refresh Makefiles HEN_HOUSE -> EGS_HOME
 egsnrc profile delete <name>     # remove a profile (--force if active)
 \end{verbatim}
+A switch is recorded in the configuration directory and takes effect in every
+new terminal. In Bourne-type shells, \verb+--apply+ also reloads the current
+shell: \verb+egsnrc+ is then a shell function which runs the command and
+sources \verb+EGSnrc.bash+ again, and the directories of the previous
+profile are removed from \verb+PATH+. In {\tt csh}/{\tt tcsh}, run
+\verb+egsnrc_reload+ after the switch; in {\tt fish}, open a new terminal.
 
 \paragraph{Migrating an existing installation.}
 If your machine configs still live in \verb+$HEN_HOUSE/specs/+ or your
 \verb+~/.bashrc+ contains multi-line EGSnrc blocks, run\\
-\verb+$HEN_HOUSE/scripts/egsnrc_migrate_config+ once to copy configs into
-the XDG tree and replace legacy shell blocks with the one-liner above.
+\verb+$HEN_HOUSE/scripts/egsnrc_migrate_config+ once, from a shell where the
+installation is active. It copies the machine configs into a profile, records
+\verb+HEN_HOUSE+ and \verb+EGS_HOME+, and prints the line that replaces the
+EGSnrc lines in your shell resource file. Nothing is removed from
+\verb+$HEN_HOUSE/specs/+, so the previous setup keeps working until you edit
+the shell resource file.
 
 \subsubsection{System aliases and environment variables}
 \index{aliases} \index{environment variables}
