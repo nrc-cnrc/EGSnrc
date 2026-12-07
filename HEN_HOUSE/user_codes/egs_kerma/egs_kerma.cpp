@@ -68,6 +68,7 @@
 */
 
 #include <cstdlib>
+#include <climits>
 // We derive from EGS_AdvancedApplication => need the header file.
 #include "egs_advanced_application.h"
 // We use scoring objects provided by egspp => need the header file.
@@ -102,7 +103,6 @@ extern __extc__ void F77_OBJ(pair,PAIR)();
 extern __extc__ void F77_OBJ(compt,COMPT)();
 extern __extc__ void F77_OBJ(photo,PHOTO)();
 
-#define INT_MAX 2147483647
 #define TSTEP_MAX 1e35
 
 //const EGS_Float kermaEpsilon = 1.0/(1ULL<<50);
@@ -2449,7 +2449,7 @@ void EGS_KermaApplication::describeSimulation() {
     egsInformation("\n\n");
 
     egsInformation("===========================================================\n"
-    egsInformation("\nFluence scoring inputs\n"
+                   "\nFluence scoring inputs\n"
                    "===========================================================\n\n");
     vector<string> scale;
     scale.push_back("linear");
