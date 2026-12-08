@@ -42,6 +42,7 @@
 #include <cstdarg>
 #include <cstdlib>
 #include <cctype>
+#include <cstring>
 
 #ifdef WIN32
     #include <windows.h>
