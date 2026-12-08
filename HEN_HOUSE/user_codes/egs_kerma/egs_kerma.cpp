@@ -112,9 +112,6 @@ const EGS_Float kermaEpsilon = 4.0*2.225E-308;// About 4 times the Min. normal p
 /* Output option for total or primary kerma */
 enum OutputKind {total, primary};
 
-/* Output option for total or primary kerma */
-enum OutputKind {total, primary};
-
 class APP_EXPORT EGS_KermaApplication : public EGS_AdvancedApplication {
 
 public:
@@ -134,9 +131,7 @@ public:
         Nph = 0.0;
         Eph_sc  = 0.0;
         Eph_sc_p = 0.0;
-        Eph_sc_p = 0.0;
         Nsc = 0.0;
-        Nsc_p = 0.0;
         Nsc_p = 0.0;
         Eel_ave = 0.0, Nel = 0.0;
     };
@@ -150,24 +145,9 @@ public:
                 for (int j=0; j<ngeom; j++) if (kerma_r[j]) {
                        delete kerma_r[j];
                 }
-                       delete kerma_r[j];
-                }
                 if (kerma_r) {
                     delete [] kerma_r;
                 }
-            }
-
-            if (kerma_p) {
-                for (int j=0; j<ngeom; j++) if (kerma_p[j]) {
-                        delete kerma_p[j];
-                }
-                if (kerma_p) {
-                    delete [] kerma_p;
-                }
-            }
-
-            if (kerma) {
-                delete kerma;
             }
 
             if (kerma_p) {
@@ -198,7 +178,6 @@ public:
 
             delete [] geoms;
             delete [] fd_geoms;
-            delete [] volume;
             delete [] volume;
             delete [] active_med;
             int j;
@@ -255,11 +234,8 @@ public:
         int np    = the_stack->np-1,
             ir    = the_stack->ir[np]-2,
             iq    = the_stack->iq[np];
-        int np    = the_stack->np-1,
-            ir    = the_stack->ir[np]-2,
-            iq    = the_stack->iq[np];
+
         /* Photon about to be transported in geometry */
-        if (iarg == BeforeTransport && !iq && ir >= 0) {
         if (iarg == BeforeTransport && !iq && ir >= 0) {
             /* Track-Length Kerma scoring (classic) */
             if (is_sensitive[ig][ir]) {
@@ -312,7 +288,6 @@ public:
                 }
             }
             /* Kill photons in exclusion regions */
-            /* Kill photons in exclusion regions */
             else if (is_excluded[ig][ir]) {
                 the_epcont->idisc = -1;// i.e. discard after the step.
                 the_stack->wt[np] = 0; // do not contribute energy deposition
@@ -353,21 +328,9 @@ public:
                 EGS_Float I_old = region_importance[ig][prev_ir_imp];
                 EGS_Float I_new = region_importance[ig][ir];
                 EGS_Float ratio = I_new / I_old;
-                EGS_Float I_old = region_importance[ig][prev_ir_imp];
-                EGS_Float I_new = region_importance[ig][ir];
-                EGS_Float ratio = I_new / I_old;
 
                 if (ratio > 1.0 + 1e-10) {
                     /* Forward crossing (deeper): split.
-                     * nsplit is the intended split factor (from the importance
-                     * ratio); it sets the weight of every particle.  n_actual
-                     * is capped to the available stack space so the simulation
-                     * never aborts.  Crucially, the weight is always divided
-                     * by nsplit (not n_actual): particles that don't fit are
-                     * simply dropped, introducing a small downward bias only
-                     * when the stack is genuinely full, rather than the large
-                     * upward variance spikes that arise from over-weighted
-                     * particles when the weight divisor is capped instead. */
                      * nsplit is the intended split factor (from the importance
                      * ratio); it sets the weight of every particle.  n_actual
                      * is capped to the available stack space so the simulation
@@ -426,7 +389,6 @@ public:
                             the_stack->v[nn]=v_;  the_stack->w[nn]=w_;
                             the_stack->E[nn]=E_;  the_stack->wt[nn]=new_wt;
                             the_stack->iq[nn]=0;  the_stack->ir[nn]=ir_;
-                            the_stack->latch[nn]=latch|IS_COPY_FLAG; the_stack->dnear[nn]=dn;
                             the_stack->latch[nn]=latch|IS_COPY_FLAG; the_stack->dnear[nn]=dn;
                             the_stack->np++;
                         }
@@ -541,7 +503,6 @@ public:
     int scoreInCV() {
 
         int np    = the_stack->np-1;
-        int np    = the_stack->np-1;
 
         if (the_stack->E[np] < the_bounds->pcut) {
             return 0;
@@ -551,17 +512,9 @@ public:
 
         // if (latch != 0) egsInformation("latch = %d\n",latch);
 
-        int latch = the_stack->latch[np];
-
-        // if (latch != 0) egsInformation("latch = %d\n",latch);
-
         // Track energy of scoring photons
         Eph_sc += the_stack->E[np]*the_stack->wt[np];
         Nsc    += the_stack->wt[np];
-        if (score_primaries && !latch){
-          Eph_sc_p += the_stack->E[np]*the_stack->wt[np];
-          Nsc_p    += the_stack->wt[np];
-        }
         if (score_primaries && !latch){
           Eph_sc_p += the_stack->E[np]*the_stack->wt[np];
           Nsc_p    += the_stack->wt[np];
@@ -707,12 +660,10 @@ public:
                             je = min((int)ae,flu_nbin-1);
                             EGS_ScoringArray *aux = flug[ig];
                             aux->score(je,weightedExpAtt);
-                            aux->score(je,weightedExpAtt);
                         }
                     }
                     else {
                         if (flugT) {
-                            flugT[ig]->score(ir_sc[i],weightedExpAtt);
                             flugT[ig]->score(ir_sc[i],weightedExpAtt);
                         }
 
@@ -724,7 +675,6 @@ public:
                 //--------------------------------------------
                 // score total kerma and fluence in CV
                 //--------------------------------------------
-                //edepCV     = emuen_rho*rho_cv[ig];// Data base contains E_muen/rho values
                 //edepCV     = emuen_rho*rho_cv[ig];// Data base contains E_muen/rho values
                 exp_CV     = exp(-mu_cv*t_sc_tot);
                 exp_Att    = sigma ? exp_Lambda_to_CV*(1-exp_CV)/mu_cv : exp_Lambda_to_CV*t_sc_tot;
@@ -779,9 +729,6 @@ public:
             if (kerma_p[j] && !kerma_p[j]->storeState(*data_out)) {
                 return 108+2*(ngeom+j);
             }
-            if (kerma_p[j] && !kerma_p[j]->storeState(*data_out)) {
-                return 108+2*(ngeom+j);
-            }
         }
         if (ncg > 0) {
             for (int j=0; j<ncg; j++) {
@@ -811,14 +758,12 @@ public:
             for (int j=0; j<ngeom; j++) {
                 if (!flug[j]->storeState(*data_out)) {
                     return 108+4*(ngeom+j);
-                    return 108+4*(ngeom+j);
                 }
             }
         }
         if (flugT) {
             for (int j=0; j<ngeom; j++) {
                 if (!flugT[j]->storeState(*data_out)) {
-                    return 108+8*(ngeom+j);
                     return 108+8*(ngeom+j);
                 }
             }
@@ -855,9 +800,6 @@ public:
             if (kerma_p[j] && !kerma_p[j]->setState(*data_in)) {
                 return 108+2*(ngeom+j);
             }
-            if (kerma_p[j] && !kerma_p[j]->setState(*data_in)) {
-                return 108+2*(ngeom+j);
-            }
         }
         if (ncg > 0) {
             for (int j=0; j<ncg; j++) {
@@ -879,14 +821,12 @@ public:
             for (int j=0; j<ngeom; j++) {
                 if (!flug[j]->setState(*data_in)) {
                     return 108+4*(ngeom+j);
-                    return 108+4*(ngeom+j);
                 }
             }
         }
         if (flugT) {
             for (int j=0; j<ngeom; j++) {
                 if (!flugT[j]->setState(*data_in)) {
-                    return 108+8*(ngeom+j);
                     return 108+8*(ngeom+j);
                 }
             }
@@ -908,9 +848,6 @@ public:
         for (int j=0; j<ngeom; j++) {
             if (kerma_r[j]) {
                 kerma_r[j]->reset();
-            }
-            if (kerma_p[j]) {
-                kerma_p[j]->reset();
             }
             if (kerma_p[j]) {
                 kerma_p[j]->reset();
@@ -941,8 +878,6 @@ public:
 
         Eph_sc  = 0;
         Nsc = 0;
-        Eph_sc_p  = 0;
-        Nsc_p = 0;
         Eph_sc_p  = 0;
         Nsc_p = 0;
         Eph_ave = 0;
@@ -981,13 +916,6 @@ public:
                 }
                 (*kerma_p[j]) += ktmp_p;
             }
-            if (kerma_p[j]) {
-                EGS_ScoringArray ktmp_p(kerma_p[j]->regions());
-                if (!ktmp_p.setState(data)) {
-                    return 108+2*(ngeom+j);
-                }
-                (*kerma_p[j]) += ktmp_p;
-            }
         }
         if (ncg > 0) {
             for (int j=0; j<ncg; j++) {
@@ -1016,7 +944,6 @@ public:
             for (int j=0; j<ngeom; j++) {
                 if (!tg.setState(data)) {
                     return 108+4*(ngeom+j);
-                    return 108+4*(ngeom+j);
                 }
                 (*flug[j]) += tg;
             }
@@ -1025,7 +952,6 @@ public:
             EGS_ScoringArray tgT(ngeom);
             for (int j=0; j<ngeom; j++) {
                 if (!tgT.setState(data)) {
-                    return 108+8*(ngeom+j);
                     return 108+8*(ngeom+j);
                 }
                 (*flugT[j]) += tgT;
@@ -1041,8 +967,6 @@ public:
             return 1036;
         }
 
-        Eph_sc_p  += aux_Eph_sc_p;
-        Nsc_p     += aux_Nsc_p;
         Eph_sc_p  += aux_Eph_sc_p;
         Nsc_p     += aux_Nsc_p;
         Eph_sc  += aux_Eph_sc;
@@ -1114,23 +1038,9 @@ public:
                 egsInformation("   %-22s %8.4f MeV   %.4e particles\n",
                                "Primaries :", Eph_sc_p, Nsc_p);
             egsInformation("\n");
-        if (has_sc || has_sc_p) {
-            egsInformation(" Scoring photons\n");
-            if (has_sc)
-                egsInformation("   %-22s %8.4f MeV   %.4e particles\n",
-                               "All :",       Eph_sc,   Nsc);
-            if (has_sc_p)
-                egsInformation("   %-22s %8.4f MeV   %.4e particles\n",
-                               "Primaries :", Eph_sc_p, Nsc_p);
-            egsInformation("\n");
         }
 
         if (n_split_events > 0) {
-            egsInformation(" Importance sampling (IS)\n");
-            egsInformation("   %-22s %lld\n",
-                           "Splitting events :", n_split_events);
-            egsInformation("   %-22s %lld   (%.3g%%)\n",
-                           "Capped events :", n_cap_events,
             egsInformation(" Importance sampling (IS)\n");
             egsInformation("   %-22s %lld\n",
                            "Splitting events :", n_split_events);
@@ -1145,9 +1055,7 @@ public:
             else
                 egsInformation("   %-22s none\n",
                                "Max stack deficit :");
-            else
-                egsInformation("   %-22s none\n",
-                               "Max stack deficit :");
+
             egsInformation("\n");
         }
 
@@ -1161,16 +1069,13 @@ public:
 
     /*! Output the dosimetry results of a simulation. */
     void outputKermaResults(EGS_Float F) {
-    void outputKermaResults(EGS_Float F) {
         /************************************************************/
         /* Print out kerma in scoring volume regions and the total. */
         /************************************************************/
 
         /* Convert to Gy and normalize to actual source fluence */
-        /* Convert to Gy and normalize to actual source fluence */
         EGS_Float MeVtoJgtokg = 1.6021773e-10, // energy and mass conversion
                   normD = MeVtoJgtokg*F;
-        /* Auxiliary ouput variables*/
         /* Auxiliary ouput variables*/
         int irmax_digits = getDigits(max_sc_reg),
             max_medl     = getMaxMedLength();
@@ -1213,8 +1118,9 @@ public:
             snprintf(col,sizeof(col)," %-26s",per_particle ? "K/[Gy]" : "K/[Gy*cm2]");
             header += col;
             if (with_pri) {
+                string unit = per_particle ? "/[Gy]" : "/[Gy*cm2]";
                 snprintf(col,sizeof(col)," %-26s %-26s",
-                         per_particle ? "Kpri/[Gy]" : "Kpri/[Gy*cm2]","K/Kpri");
+                        (second_col+unit).c_str(),"K/Kpri");
                 header += col;
             }
             if (with_flu) {
@@ -1225,10 +1131,7 @@ public:
             egsInformation("%s\n",header.c_str());
             line.append(header.length()-2,'-');
             egsInformation("  %s\n",line.c_str());
-            /****************************************************/
-            /* Output kerma in regions */
-            /****************************************************/
-            if (kerma_r[j] || kerma_p[j]) {
+
             /****************************************************/
             /* Output kerma in regions */
             /****************************************************/
@@ -1243,23 +1146,35 @@ public:
                             if (r > 0) {
                                 dr_frac = dr/r;
                                 dr = 100.*dr_frac;
-                                if (dr < 100.*kermaEpsilon) dr = 100.0;
+                                if (dr < 100.*kermaEpsilon) {
+                                    dr = 100.0;
+                                }
                             } else {
-                                r = 0.0; dr = 100.0; dr_frac = 1.0;
+                                r = 0.0;
+                                dr = 100.0;
+                                dr_frac = 1.0;
                             }
                         } else {
-                            r = 0.0; dr = 100.0; dr_frac = 1.0;
+                            r = 0.0;
+                            dr = 100.0;
+                            dr_frac = 1.0;
                         }
                         /* Second score: Kpri (primary mode) or Kscat (scatter mode) */
-                        BUF = 0.0; dBUF = 0.0;
+                        BUF = 0.0;
+                        dBUF = 0.0;
                         if (kerma_p[j]) {
                             kerma_p[j]->currentResult(ir, r_p, dr_p);
                             if (r_p > 0) {
                                 drp_frac = dr_p/r_p;
                                 dr_p = 100.*drp_frac;
-                                if (dr_p < 100.*kermaEpsilon) { dr_p = 0.0; drp_frac = 0.0; }
+                                if (dr_p < 100.*kermaEpsilon) {
+                                    dr_p = 0.0;
+                                    drp_frac = 0.0;
+                                }
                             } else {
-                                r_p = 0.0; dr_p = 100.0; drp_frac = 1.0;
+                                r_p = 0.0;
+                                dr_p = 100.0;
+                                drp_frac = 1.0;
                             }
                             /* Correlated K/Kpri */
                             if (r > 0 && r_p > 0) {
@@ -1282,7 +1197,9 @@ public:
                                 }
                             }
                         } else {
-                            r_p = 0.0; dr_p = 100.0; drp_frac = 1.0;
+                            r_p = 0.0;
+                            dr_p = 100.0;
+                            drp_frac = 1.0;
                         }
                         /* Fluence statistics */
                         if (with_flu) {
@@ -1306,7 +1223,7 @@ public:
                         row += col;
                         if (with_pri) {
                             snprintf(col,sizeof(col)," %12.6e +/- %-8.4f%% %12.6e +/- %-8.4f%%",
-                                     r_p*normD/v,dr_p,r_p > 0 ? r/r_p : 0.0,sqrt(dr*dr+dr_p*dr_p));
+                                     r_p*normD/v,dr_p,BUF,dBUF);
                             row += col;
                         }
                         if (with_flu) {
@@ -1384,7 +1301,6 @@ public:
     /*! Output the fluence results of a simulation. */
     void outputFluenceResults(const EGS_Float &F) {
 
-        /* Grace header */
         /* Grace header */
         string spe_name = constructIOFileName(".agr",true);
         ofstream spe_output(spe_name.c_str());
@@ -1469,8 +1385,6 @@ public:
                     spe_output<<e<<" "<<fe *norm<<" "<<dfe *norm<< "\n";
                     if (verbose)
                        egsInformation("%11.6f  %14.6e      %14.6e\n",
-                    if (verbose)
-                       egsInformation("%11.6f  %14.6e      %14.6e\n",
                                    e,fe*norm,dfe*norm);
                 }
                 spe_output << "&\n";
@@ -1539,15 +1453,11 @@ public:
         // the ray-tracing. Photons touching an exclusion region are
         // killed, and hence not included. Photons inside this geometry or
         // any scoring region are also ray-traced.
-        // the ray-tracing. Photons touching an exclusion region are
-        // killed, and hence not included. Photons inside this geometry or
-        // any scoring region are also ray-traced.
         //******************************************************************
         if (!is_copy && fd_geom &&  // TAKES ALL PHOTONS !!!
                 (is_sensitive[ig][ireg] ||
                  fd_geom->howfar(-1,x,u,tstep,&newmed)>= 0 ||
                  fd_geom->isInside(x))) {
-            /* Photon in or aimed at cavity */
             /* Photon in or aimed at cavity */
             int errK = scoreInCV();
         }
@@ -1591,9 +1501,6 @@ protected:
             for (int j=0; j<ngeom; j++) {
                 if (kerma_r[j]) {
                     kerma_r[j]->setHistory(current_case);
-                }
-                if (kerma_p[j]) {
-                    kerma_p[j]->setHistory(current_case);
                 }
                 if (kerma_p[j]) {
                     kerma_p[j]->setHistory(current_case);
@@ -1688,7 +1595,6 @@ private:
     EGS_Float Eel_ave; // Mean source electron energy
     EGS_Float Nel;     // Number of source electrons
     EGS_Float Eph_sc;  // Mean scoring photon energy
-    EGS_Float Eph_sc_p;  // Mean scoring photon energy
     EGS_Float Eph_sc_p;  // Mean scoring photon energy
     EGS_Float Nsc;     // Number of scoring photons
     EGS_Float Nsc_p;   // Number of scoring primary photons
@@ -1793,11 +1699,8 @@ int EGS_KermaApplication::initScoring() {
             /* Process inputs */
 
             string gname, cgname, apertString;
-            string gname, cgname, apertString;
             int err  = aux->getInput("geometry name",gname);
             int errc = aux->getInput("FD geometry",cgname);
-            vector<int> apert; // Excluded regions
-            int err4 = aux->getInput("excluded regions",apertString);
             vector<int> apert; // Excluded regions
             int err4 = aux->getInput("excluded regions",apertString);
             vector<EGS_Float> cmass;
@@ -2574,26 +2477,13 @@ void EGS_KermaApplication::describeSimulation() {
                           getMediumName(active_med[j]));
         else
            egsInformation("     Sensitive regions in vacuum :");
-        if (active_med[j] >= 0)
-           egsInformation("     Sensitive regions in %s :",
-                          getMediumName(active_med[j]));
-        else
-           egsInformation("     Sensitive regions in vacuum :");
         outputSensitiveRegions(j,is_sensitive[j]);
 
         if (kerma_r[j]) {
             egsInformation("     Scoring kerma in %d regions\n",n_scoring_r[j]);
-            egsInformation("     Scoring kerma in %d regions\n",n_scoring_r[j]);
         }
         else {
             egsInformation("     Scoring in whole scoring volume\n");
-        }
-
-        if (kerma_p[j]) {
-            if (is_scatter_correction)
-                egsInformation("     Scoring primary kerma in %d regions\n", n_scoring_r[j]);
-            else
-                egsInformation("     Scoring scatter kerma in %d regions\n", n_scoring_r[j]);
         }
 
         if (kerma_p[j]) {
@@ -2668,6 +2558,20 @@ void EGS_KermaApplication::describeSimulation() {
     else {
         egsInformation(" Geometry importance sampling: OFF\n");
     }
+    egsInformation("\n");
+
+    if (score_primaries) {
+        egsInformation(" Correlated K/Kpri scoring:    ON\n");
+        if (is_scatter_correction)
+            egsInformation("   Scatter correction mode: score Kpri (latch=0), K/Kpri = K/Kpri\n"
+                           "   Sum(K*Kpri) tracked per region for correlated variance\n");
+        else
+            egsInformation("   Scatter dominant mode:   score Kscat (latch!=0), K/Kpri = K/(K-Kscat)\n"
+                           "   Sum(K*Kscat) tracked per region for correlated variance\n");
+    }
+    else {
+        egsInformation(" Correlated K/Kpri scoring:    OFF\n");
+    }
     egsInformation("\n\n");
 
     egsInformation("===========================================================\n"
@@ -2690,20 +2594,6 @@ void EGS_KermaApplication::describeSimulation() {
         egsInformation("---> No fluence scoring requested\n");
     }
 
-    egsInformation("\n");
-
-    if (score_primaries) {
-        egsInformation(" Correlated K/Kpri scoring:    ON\n");
-        if (is_scatter_correction)
-            egsInformation("   Scatter correction mode: score Kpri (latch=0), K/Kpri = K/Kpri\n"
-                           "   Sum(K*Kpri) tracked per region for correlated variance\n");
-        else
-            egsInformation("   Scatter dominant mode:   score Kscat (latch!=0), K/Kpri = K/(K-Kscat)\n"
-                           "   Sum(K*Kscat) tracked per region for correlated variance\n");
-    }
-    else {
-        egsInformation(" Correlated K/Kpri scoring:    OFF\n");
-    }
     egsInformation("\n");
 }
 
