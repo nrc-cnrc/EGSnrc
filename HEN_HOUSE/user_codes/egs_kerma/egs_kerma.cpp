@@ -68,6 +68,7 @@
 */
 
 #include <cstdlib>
+#include <climits>
 // We derive from EGS_AdvancedApplication => need the header file.
 #include "egs_advanced_application.h"
 // We use scoring objects provided by egspp => need the header file.
@@ -102,8 +103,8 @@ extern __extc__ void F77_OBJ(pair,PAIR)();
 extern __extc__ void F77_OBJ(compt,COMPT)();
 extern __extc__ void F77_OBJ(photo,PHOTO)();
 
-#define INT_MAX 2147483647
 #define TSTEP_MAX 1e35
+
 
 //const EGS_Float kermaEpsilon = 1.0/(1ULL<<50);
 const EGS_Float kermaEpsilon = 4.0*2.225E-308;// About 4 times the Min. normal positive double
@@ -118,9 +119,13 @@ public:
     /*! Constructor */
     EGS_KermaApplication(int argc, char **argv) :
         EGS_AdvancedApplication(argc,argv), ngeom(0),
-        kerma(0), kerma_r(0), kerma_p(0), scg(0),
+        kerma(0), kerma_r(0), kerma_p(0), scg(0), scg_kp(0),
         fd_geom(0), ncg(0), flug(0),flugT(0), verbose(false),
-        score_primaries(false), m_primary(0.0), m_tot(0.0),
+        score_primaries(false), is_scatter_correction(true),
+        imp_active(false),
+        m_primary(0.0), m_tot(0.0),
+        prev_ir_imp(-1),
+        n_split_events(0), n_cap_events(0), max_stack_needed(0),
         score_int_flu(false) {
         Eph_ave = 0.0;
         Nph = 0.0;
@@ -134,6 +139,7 @@ public:
     /*! Destructor.  */
     ~EGS_KermaApplication() {
         if (ngeom > 0) {
+
 
             if (kerma_r) {
                 for (int j=0; j<ngeom; j++) if (kerma_r[j]) {
@@ -172,7 +178,7 @@ public:
 
             delete [] geoms;
             delete [] fd_geoms;
-            delete [] mass;
+            delete [] volume;
             delete [] active_med;
             int j;
             for (j=0; j<ngeom; j++) if (transforms[j]) {
@@ -194,6 +200,10 @@ public:
             delete [] gind1;
             delete [] gind2;
             delete [] scg;
+        }
+        if (scg_kp) {
+            for (int j=0; j<ngeom; j++) delete [] scg_kp[j];
+            delete [] scg_kp;
         }
     };
 
@@ -224,6 +234,7 @@ public:
         int np    = the_stack->np-1,
             ir    = the_stack->ir[np]-2,
             iq    = the_stack->iq[np];
+
         /* Photon about to be transported in geometry */
         if (iarg == BeforeTransport && !iq && ir >= 0) {
             /* Track-Length Kerma scoring (classic) */
@@ -231,22 +242,24 @@ public:
                 if (!fd_geom) {
                     int       latch  = the_stack->latch[np];
                     EGS_Float E      = the_stack->E[np], gle = log(E),
-                              emuen  = E_Muen_Rho->interpolateFast(gle)*rho_cv[ig],
+                              emuen  = E_Muen_Rho->interpolateFast(gle),
                               wtstep = the_stack->wt[np]*the_epcont->tvstep,
                               weightedEmuen = wtstep*emuen;
                     kerma->score(ig,weightedEmuen);
                     if (kerma_r[ig]) {
                         kerma_r[ig]->score(ir,weightedEmuen);
                     }
-                    if (kerma_p[ig] && !latch) {
+                    if (kerma_p[ig] && (is_scatter_correction ? !latch : (latch != 0))) {
                         kerma_p[ig]->score(ir,weightedEmuen);
-                        // Track energy of scoring primary photons
-                        Eph_sc_p += the_stack->wt[np]*E;
-                        Nsc_p    += the_stack->wt[np];
+                        if (is_scatter_correction) {
+                            Eph_sc_p += the_stack->wt[np]*E;
+                            Nsc_p    += the_stack->wt[np];
+                        }
                     }
                     // Track energy of scoring photons
                     Eph_sc += the_stack->wt[np]*E;
                     Nsc    += the_stack->wt[np];
+
 
                     //--------------------------------------------
                     // score photon fluence
@@ -282,31 +295,125 @@ public:
         }
 
         /********************************************************************
-         * BEWARE: Flagging secondaries by incrementing their latch.
-         *         Other applications might use latch for other purposes!
+         * Flag scattered photons and all interaction products by
+         * incrementing their latch, so that latch=0 always identifies an
+         * unscattered primary.  Required by both IS (latch!=0 guard) and
+         * score_primaries (Kpri/Kscat identification).  Done whenever
+         * either feature is active so the two are fully independent.
          *********************************************************************/
-        // if (score_primaries && !iq) {
-        if (score_primaries) {
-            /***************************************************************
-             FLURZnrc IPRIMARY = 3
-                Flag scattered photons, secondaries, and relaxation
-                particles as secondaries
-            ****************************************************************/
-            if (iarg == EGS_Application::AfterPair    ||
-                iarg == EGS_Application::AfterCompton ||
-                iarg == EGS_Application::AfterPhoto   ||
-                iarg == EGS_Application::AfterRayleigh){
+        if ((score_primaries || imp_active) &&
+            (iarg == EGS_Application::AfterPair    ||
+             iarg == EGS_Application::AfterCompton ||
+             iarg == EGS_Application::AfterPhoto   ||
+             iarg == EGS_Application::AfterRayleigh)) {
 
-                int npold = the_stack->npold-1;
+            int npold = the_stack->npold-1;
+            for (int ip = npold; ip <= np; ip++)
+                ++the_stack->latch[ip];
+        }
 
-                for (int ip = npold; ip <= np; ip++) {
-                    ++the_stack->latch[ip];
+        /* Geometry importance: splitting and Russian roulette at region crossings.
+         * prev_ir_imp is updated at every AfterTransport so that successive
+         * boundary crossings within a single photon MFP use the immediately
+         * preceding region, not the region from selectPhotonMFP().  Without
+         * this update, $SELECT-PHOTON-MFP is called only once per MFP (at
+         * :PNEWENERGY:), leaving prev_ir_imp stale for crossings 2, 3, ... */
+        if (iarg == AfterTransport && !iq && ir >= 0) {
+            int latch = the_stack->latch[np];
+            if (latch && prev_ir_imp >= 0 && ir != prev_ir_imp
+                    && ig < (int)region_importance.size()
+                    && prev_ir_imp < (int)region_importance[ig].size()
+                    && ir          < (int)region_importance[ig].size()) {
+
+                EGS_Float I_old = region_importance[ig][prev_ir_imp];
+                EGS_Float I_new = region_importance[ig][ir];
+                EGS_Float ratio = I_new / I_old;
+
+                if (ratio > 1.0 + 1e-10) {
+                    /* Forward crossing (deeper): split.
+                     * nsplit is the intended split factor (from the importance
+                     * ratio); it sets the weight of every particle.  n_actual
+                     * is capped to the available stack space so the simulation
+                     * never aborts.  Crucially, the weight is always divided
+                     * by nsplit (not n_actual): particles that don't fit are
+                     * simply dropped, introducing a small downward bias only
+                     * when the stack is genuinely full, rather than the large
+                     * upward variance spikes that arise from over-weighted
+                     * particles when the weight divisor is capped instead. */
+                    int nsplit = (int)ratio;
+                    if (rndm->getUniform() < (ratio - nsplit)) ++nsplit;
+                    int avail    = MXSTACK - the_stack->np;
+                    int n_actual = (nsplit > avail) ? avail : nsplit;
+                    ++n_split_events;
+                    if (n_actual < nsplit) {
+                        ++n_cap_events;
+                        int needed = the_stack->np + nsplit;
+                        if (needed > max_stack_needed) max_stack_needed = needed;
+                    }
+                    EGS_Float new_wt = the_stack->wt[np] / nsplit;
+                    if (n_actual == 0) {
+                        /* Stack completely full — no copies can be created.
+                         * Dividing the weight by nsplit without copies leaves
+                         * near-zero-weight particles clogging the stack.
+                         * Instead: Russian roulette with survival prob 1/nsplit.
+                         * Survivors keep their weight intact and will be split
+                         * properly once the stack has room.  Expected weight is
+                         * (1/nsplit) × w = new_wt, so the estimator is unbiased. */
+                        if (rndm->getUniform() > 1.0 / nsplit)
+                            the_epcont->idisc = 1;  // kill — clears stack pressure
+                        // survivor: wt[np] unchanged, will split at next opportunity
+                    } else {
+                        /* Partial or full split: all surviving particles carry
+                         * w/nsplit.  Copies that don't fit are dropped
+                         * (small downward bias only when heavily capped). */
+                        the_stack->wt[np] = new_wt;
+                    }
+                    if (n_actual > 1) {
+                        /* IS_COPY_FLAG is only needed when copies exist:
+                         * it prevents the original from calling scoreInCV()
+                         * again when EGSnrc's LIFO stack re-enters
+                         * :PNEWENERGY: after the copies are processed.
+                         * With no copies there is no re-entry, so the flag
+                         * must not be set (it would suppress the next
+                         * legitimate scoreInCV call). */
+                        the_stack->latch[np] |= IS_COPY_FLAG;
+                        EGS_Float x_=the_stack->x[np], y_=the_stack->y[np],
+                                  z_=the_stack->z[np], u_=the_stack->u[np],
+                                  v_=the_stack->v[np], w_=the_stack->w[np],
+                                  E_=the_stack->E[np], dn=the_stack->dnear[np];
+                        int ir_=the_stack->ir[np];
+                        for (int k = 1; k < n_actual; ++k) {
+                            int nn = the_stack->np;
+                            the_stack->x[nn]=x_;  the_stack->y[nn]=y_;
+                            the_stack->z[nn]=z_;  the_stack->u[nn]=u_;
+                            the_stack->v[nn]=v_;  the_stack->w[nn]=w_;
+                            the_stack->E[nn]=E_;  the_stack->wt[nn]=new_wt;
+                            the_stack->iq[nn]=0;  the_stack->ir[nn]=ir_;
+                            the_stack->latch[nn]=latch|IS_COPY_FLAG; the_stack->dnear[nn]=dn;
+                            the_stack->np++;
+                        }
+                        /* BUG FIX (2026-08-11): the LAST copy pushed is now the
+                         * top of stack, i.e. Fortran's np, and PHOTON continues
+                         * transport with it WITHOUT re-entering :PNEWENERGY:.
+                         * It therefore never calls selectPhotonMFP() here and
+                         * never consumes its flag, which would later suppress a
+                         * legitimate scoreInCV().  The original at np keeps its
+                         * flag -- it is popped fresh at :PNEWENERGY:. */
+                        the_stack->latch[the_stack->np - 1] &= ~IS_COPY_FLAG;
+                    }
                 }
-
+                else if (ratio < 1.0 - 1e-10) {
+                    /* Backward crossing (outward): Russian roulette */
+                    if (rndm->getUniform() > ratio)
+                        the_epcont->idisc = 1;       // kill
+                    else
+                        the_stack->wt[np] /= ratio;  // survivor: weight × I_old/I_new
+                }
             }
-        // if (iq && !the_stack->latch[np]){
-        //     egsWarning("-> Primary electron?\n");
-        // }
+            /* Track the last region crossed so the next AfterTransport call
+             * computes the ratio relative to the immediately previous region,
+             * not the region where the MFP was originally sampled. */
+            prev_ir_imp = ir;
         }
 
         return 0;
@@ -431,8 +538,32 @@ public:
         /* Ray-trace from current position to CV and keep track of path to
          * CV and path in the CV
          */
+        /* Iteration guard: this ray-trace terminates only via howfar()
+         * eventually returning inew<0 (leaves the geometry) or the CV-exit
+         * check finding no re-entry. A malformed/degenerate geometry, or a
+         * bug in the CV re-entry bookkeeping (see re_enters_cv below), can
+         * defeat both -- see 2026-09-03 civadot investigation. 10 million
+         * is far beyond any legitimate ray-trace in geometries this project
+         * has used (the pathological civadot case tripped a 100k guard
+         * near-instantly with a frozen ireg/x, confirming genuine non-
+         * termination rather than a merely-long trace). */
+        long long loop_guard = 0;
         while (navigating) {
             while (1) {
+                if (++loop_guard > 10000000) {
+                    egsFatal("\nscoreInCV: ray-trace loop guard tripped after %lld "
+                             "iterations -- likely non-terminating ray trace.\n"
+                             " x = (%.10g, %.10g, %.10g)\n"
+                             " u = (%.10g, %.10g, %.10g)\n"
+                             " ireg = %d, newmed = %d, imed = %d, tstep(last) = %.10g\n"
+                             " Lambda = %.10g\n"
+                             " inside_cv = %d, n_ir_sc = %d\n",
+                             loop_guard,
+                             x.x, x.y, x.z, u.x, u.y, u.z,
+                             ireg, newmed, imed, tstep,
+                             Lambda,
+                             (int)inside_cv, n_ir_sc);
+                }
                 if (is_excluded[ig][ireg]) {
                     break;
                 }
@@ -493,13 +624,12 @@ public:
                 EGS_Float exp_Lambda_to_CV = exp(-Lambda_to_CV),
                           exp_Lambda = exp_Lambda_to_CV,
                           exp_CV     = 1.0,
-                          emuen = emuen_rho*rho_cv[ig],// Data base contains E_muen/rho values
+                          emuen = emuen_rho,
                           exp_Att, weightedExpAtt,
                           edepCV, weightedEdepCV;
                 for (int i = 0; i < n_ir_sc; i++) {
-                    //edepCV     = emuen_rho*rho_cv[ig];
                     exp_CV     = exp(-mu_cv*t_sc[i]);
-                    exp_Att    = sigma ? exp_Lambda*(1-exp_CV)/mu_cv : 1.0 ;//Attenuation in scoring region
+                    exp_Att    = sigma ? exp_Lambda*(1-exp_CV)/mu_cv : exp_Lambda*t_sc[i];
                     edepCV     = emuen*exp_Att;
                     weightedEdepCV = wt*edepCV;
                     weightedExpAtt = wt*exp_Att;
@@ -509,10 +639,8 @@ public:
                     if (kerma_r[ig]) {
                         kerma_r[ig]->score(ir_sc[i],weightedEdepCV);
                     }
-                    if (kerma_p[ig] && !latch ) {
+                    if (kerma_p[ig] && (is_scatter_correction ? !latch : (latch != 0))) {
                         kerma_p[ig]->score(ir_sc[i],weightedEdepCV);
-                        // Eph_sc_p += the_stack->E[np]*wt*exp_Att;
-                        // Nsc_p    += wt*exp_Att;
                     }
                     //--------------------------------------------
                     // score photon fluence
@@ -549,7 +677,7 @@ public:
                 //--------------------------------------------
                 //edepCV     = emuen_rho*rho_cv[ig];// Data base contains E_muen/rho values
                 exp_CV     = exp(-mu_cv*t_sc_tot);
-                exp_Att    = sigma ? exp_Lambda_to_CV*(1-exp_CV)/mu_cv : 1.0;
+                exp_Att    = sigma ? exp_Lambda_to_CV*(1-exp_CV)/mu_cv : exp_Lambda_to_CV*t_sc_tot;
                 edepCV     = emuen*exp_Att;
                 kerma->score(ig,wt*edepCV);
                 // Ray-tracing continues
@@ -560,6 +688,18 @@ public:
                     t_sc_tot = 0;
                     n_ir_sc = 0;
                     inside_cv = false;
+                    /* Consume the flag: it reflects the *last* "Leaves CV?"
+                     * evaluation only. If a later outer-loop pass exits the
+                     * inner loop through a different path -- e.g. the
+                     * FD_LAMBDA_CUTOFF early exit a few lines up, which
+                     * breaks on inew<0 before ever reaching the "Leaves
+                     * CV?" check -- a stale re_enters_cv=true here forces
+                     * an infinite outer loop: ireg/x never advance (the
+                     * cutoff keeps firing before "ireg = inew" runs), so
+                     * this branch keeps re-triggering forever. Reset so
+                     * re-entry always requires a fresh, current "Leaves
+                     * CV?" evaluation. See 2026-09-03 civadot hang. */
+                    re_enters_cv = false;
                 }
                 else {
                     navigating = false;
@@ -601,6 +741,19 @@ public:
                 return 104;
             }
         }
+        if (scg_kp) {
+            for (int j=0; j<ngeom; j++) {
+                if (!scg_kp[j] || !kerma_r[j] || !kerma_p[j]) continue;
+                int nr = geoms[j]->regions();
+                for (int ir=0; ir<nr; ir++) {
+                    double aux = kerma_r[j]->thisHistoryScore(ir)
+                               * kerma_p[j]->thisHistoryScore(ir);
+                    (*data_out) << scg_kp[j][ir]+aux << "  ";
+                }
+                (*data_out) << endl;
+            }
+            if (!data_out->good()) return 105;
+        }
         if (flug) {
             for (int j=0; j<ngeom; j++) {
                 if (!flug[j]->storeState(*data_out)) {
@@ -618,7 +771,9 @@ public:
         (*data_out) << Eph_ave << " " << Nph << " "
                     << Eel_ave << " " << Nel << " "
                     << Eph_sc  << " " << Nsc << " "
-                    << Eph_sc_p  << " " << Nsc_p << endl;
+                    << Eph_sc_p  << " " << Nsc_p << " "
+                    << n_split_events << " " << n_cap_events << " "
+                    << max_stack_needed << endl;
         if (!data_out->good()) {
             return 1031;
         }
@@ -654,6 +809,14 @@ public:
                 return 104;
             }
         }
+        if (scg_kp) {
+            for (int j=0; j<ngeom; j++) {
+                if (!scg_kp[j] || !kerma_r[j] || !kerma_p[j]) continue;
+                int nr = geoms[j]->regions();
+                for (int ir=0; ir<nr; ir++) (*data_in) >> scg_kp[j][ir];
+                if (!data_in->good()) return 105;
+            }
+        }
         if (flug) {
             for (int j=0; j<ngeom; j++) {
                 if (!flug[j]->setState(*data_in)) {
@@ -669,7 +832,8 @@ public:
             }
         }
 
-        (*data_in) >> Eph_ave >> Nph >> Eel_ave >> Nel >> Eph_sc >> Nsc >> Eph_sc_p >> Nsc_p;
+        (*data_in) >> Eph_ave >> Nph >> Eel_ave >> Nel >> Eph_sc >> Nsc >> Eph_sc_p >> Nsc_p
+                   >> n_split_events >> n_cap_events >> max_stack_needed;
         if (!data_in->good()) {
             return 1031;
         }
@@ -694,6 +858,13 @@ public:
                 scg[j] = 0;
             }
         }
+        if (scg_kp) {
+            for (int j=0; j<ngeom; j++) {
+                if (!scg_kp[j]) continue;
+                int nr = geoms[j]->regions();
+                for (int ir=0; ir<nr; ir++) scg_kp[j][ir] = 0;
+            }
+        }
         if (flug) {
             for (int j=0; j<ngeom; j++) {
                 flug[j]->reset();
@@ -713,6 +884,9 @@ public:
         Nph = 0;
         Eel_ave = 0;
         Nel = 0;
+        n_split_events  = 0;
+        n_cap_events    = 0;
+        max_stack_needed = 0;
 
     };
 
@@ -753,6 +927,17 @@ public:
                 scg[j] += tmp;
             }
         }
+        if (scg_kp) {
+            for (int j=0; j<ngeom; j++) {
+                if (!scg_kp[j] || !kerma_r[j] || !kerma_p[j]) continue;
+                int nr = geoms[j]->regions();
+                for (int ir=0; ir<nr; ir++) {
+                    double tmp; data >> tmp;
+                    if (!data.good()) return 105;
+                    scg_kp[j][ir] += tmp;
+                }
+            }
+        }
         if (flug) {
             EGS_ScoringArray tg(flu_nbin);
             EGS_ScoringArray tgT(ngeom);
@@ -774,7 +959,10 @@ public:
         }
 
         EGS_Float aux_Eph_ave, aux_Nph, aux_Eel_ave, aux_Nel, aux_Eph_sc, aux_Nsc, aux_Eph_sc_p, aux_Nsc_p;
-        data >> aux_Eph_ave >> aux_Nph >> aux_Eel_ave >> aux_Nel >> aux_Eph_sc >> aux_Nsc >> aux_Eph_sc_p >> aux_Nsc_p;
+        long long aux_n_split, aux_n_cap;
+        int aux_max_needed;
+        data >> aux_Eph_ave >> aux_Nph >> aux_Eel_ave >> aux_Nel >> aux_Eph_sc >> aux_Nsc >> aux_Eph_sc_p >> aux_Nsc_p
+             >> aux_n_split >> aux_n_cap >> aux_max_needed;
         if (!data.good()) {
             return 1036;
         }
@@ -787,6 +975,9 @@ public:
         Nph     += aux_Nph;
         Eel_ave += aux_Eel_ave;
         Nel     += aux_Nel;
+        n_split_events  += aux_n_split;
+        n_cap_events    += aux_n_cap;
+        if (aux_max_needed > max_stack_needed) max_stack_needed = aux_max_needed;
 
         return 0;
     };
@@ -794,30 +985,78 @@ public:
     /*! Output the results of a simulation. */
     void outputResults() {
 
-        egsInformation("\n\n last case = %lld fluence = %g\n\n",
-                       current_case,source->getFluence());
+        EGS_Float F = current_case / getFluence();
 
-        EGS_Float F = current_case/getFluence();
+        /* Compute energy averages in-place before printing. */
+        const bool has_src_ph = Eph_ave  > kermaEpsilon && Nph   > kermaEpsilon;
+        const bool has_src_el = Eel_ave  > kermaEpsilon && Nel   > kermaEpsilon;
+        const bool has_sc     = Eph_sc   > kermaEpsilon && Nsc   > kermaEpsilon;
+        const bool has_sc_p   = Eph_sc_p > kermaEpsilon && Nsc_p > kermaEpsilon;
+        if (has_src_ph) Eph_ave  /= Nph;
+        if (has_src_el) Eel_ave  /= Nel;
+        if (has_sc)     Eph_sc   /= Nsc;
+        if (has_sc_p)   Eph_sc_p /= Nsc_p;
 
-        if (Eph_sc > kermaEpsilon && Nsc > kermaEpsilon) {
-            Eph_sc /= Nsc;
-            // egsInformation(" Mean scoring photon energy <Epsc> = %g MeV  Number of scoring photons = %.10g\n\n",Eph_sc, static_cast<double>(Nsc));
-            egsInformation(" Mean scoring photon energy <Epsc> = %g MeV  Number of scoring photons = %.10g\n\n",Eph_sc, Nsc);
+        egsInformation("===========================================================\n"
+                       " Simulation statistics\n"
+                       "===========================================================\n\n");
+
+        EGS_Float flu = source->getFluence();
+        /* Sources that return only a particle count (isotropic, beam, point,
+         * phase-space, ...) have getFluence() == current_case.  Only parallel
+         * and collimated sources divide by area or distance² and return a
+         * true fluence per cm².  Distinguish by exact equality with the case
+         * counter (both are doubles for count-mode sources). */
+        bool is_fluence = (flu != (EGS_Float)current_case);
+
+        egsInformation(" %-24s %lld\n",
+                       "Histories simulated :", current_case);
+        if (is_fluence)
+            egsInformation(" %-24s %.6g cm^-2\n\n",
+                           "Source fluence :", flu);
+        else
+            egsInformation(" %-24s %.6g\n\n",
+                           "Source particles :", flu);
+
+        if (has_src_ph || has_src_el) {
+            egsInformation(" Source particles\n");
+            if (has_src_ph)
+                egsInformation("   %-22s %8.4f MeV   %.4e particles\n",
+                               "Photons :",   Eph_ave, Nph);
+            if (has_src_el)
+                egsInformation("   %-22s %8.4f MeV   %.4e particles\n",
+                               "Electrons :", Eel_ave, Nel);
+            egsInformation("\n");
         }
-        if (Eph_sc_p > kermaEpsilon && Nsc_p > kermaEpsilon) {
-            Eph_sc_p /= Nsc_p;
-            // egsInformation(" Mean scoring photon energy <Epsc> = %g MeV  Number of scoring photons = %.10g\n\n",Eph_sc, static_cast<double>(Nsc));
-            egsInformation(" Mean scoring primary photon energy <Epsc> = %g MeV  Number of scoring primary photons = %.10g\n\n",Eph_sc_p, Nsc_p);
+
+        if (has_sc || has_sc_p) {
+            egsInformation(" Scoring photons\n");
+            if (has_sc)
+                egsInformation("   %-22s %8.4f MeV   %.4e particles\n",
+                               "All :",       Eph_sc,   Nsc);
+            if (has_sc_p)
+                egsInformation("   %-22s %8.4f MeV   %.4e particles\n",
+                               "Primaries :", Eph_sc_p, Nsc_p);
+            egsInformation("\n");
         }
 
-        if (Eph_ave > kermaEpsilon && Nph > kermaEpsilon) {
-            Eph_ave /= Nph;
-            egsInformation(" Mean source photon energy <Ep> = %g MeV\n\n",Eph_ave);
-        }
+        if (n_split_events > 0) {
+            egsInformation(" Importance sampling (IS)\n");
+            egsInformation("   %-22s %lld\n",
+                           "Splitting events :", n_split_events);
+            egsInformation("   %-22s %lld   (%.3g%%)\n",
+                           "Capped events :", n_cap_events,
+                           100.0 * n_cap_events / n_split_events);
 
-        if (Eel_ave > kermaEpsilon && Nel > kermaEpsilon) {
-            Eel_ave /= Nel;
-            egsInformation(" Mean source electron energy <Ee> = %g MeV\n\n",Eel_ave);
+            if (n_cap_events > 0)
+                egsInformation("   %-22s %d slots  =>  recommend MXSTACK >= %d  (current: %d)\n",
+                               "Max stack deficit :",
+                               max_stack_needed - MXSTACK, max_stack_needed, MXSTACK);
+            else
+                egsInformation("   %-22s none\n",
+                               "Max stack deficit :");
+
+            egsInformation("\n");
         }
 
         outputKermaResults(F);
@@ -844,8 +1083,10 @@ public:
         string line;
         string med_name;
         double r, dr, r_p, dr_p, fe, dfe;
-        EGS_Float rho = -1.0, m = -1.0;
-        int imed = -1, nreg = 0;
+        double dr_frac, drp_frac;   // fractional (not percent) relative uncertainties
+        double BUF, dBUF;           // buildup factor and its percent relative uncertainty
+        const char *second_col = is_scatter_correction ? "Kpri" : "Kscat";
+        int nreg = 0;
 
         egsInformation("\n                         =========================\n"
                          "                           Kerma scoring summary\n"
@@ -865,21 +1106,21 @@ public:
                 egsInformation("\n==> Calculation summary (per fluence) in geometry: %s\n\n",
                                geoms[j]->getName().c_str());
             }
-            /* Table header: mass and energy only if verbose, primary kerma
-             * and integral fluence columns only if scored
+            /* Table header: volume only if verbose, primary kerma and
+             * integral fluence columns only if scored
              */
             snprintf(col,sizeof(col),"  %*s",irmax_digits,"ir");
             string header = col;
             if (verbose) {
-                snprintf(col,sizeof(col)," %-12s %-26s","m/g",
-                         per_particle ? "Edep/[MeV]" : "Edep/[MeV*cm2]");
+                snprintf(col,sizeof(col)," %-12s","V/cm3");
                 header += col;
             }
             snprintf(col,sizeof(col)," %-26s",per_particle ? "K/[Gy]" : "K/[Gy*cm2]");
             header += col;
             if (with_pri) {
+                string unit = per_particle ? "/[Gy]" : "/[Gy*cm2]";
                 snprintf(col,sizeof(col)," %-26s %-26s",
-                         per_particle ? "Kpri/[Gy]" : "Kpri/[Gy*cm2]","K/Kpri");
+                        (second_col+unit).c_str(),"K/Kpri");
                 header += col;
             }
             if (with_flu) {
@@ -890,45 +1131,75 @@ public:
             egsInformation("%s\n",header.c_str());
             line.append(header.length()-2,'-');
             egsInformation("  %s\n",line.c_str());
+
             /****************************************************/
             /* Output kerma in regions */
             /****************************************************/
             if (kerma_r[j] || kerma_p[j]) {
                 nreg = geoms[j]->regions();
-                rho  = rho_cv[j];// Matches muen medium and scoring regions mass
                 for (int ir = 0; ir < nreg; ir++) {
                     if (is_sensitive[j][ir]) {
-                        m = mass[j][ir];
-                        /* If total kerma in region */
+                        EGS_Float v = volume[j][ir];
+                        /* Total kerma */
                         if (kerma_r[j]) {
-                            kerma_r[j]->currentResult(ir,r,dr);
+                            kerma_r[j]->currentResult(ir, r, dr);
                             if (r > 0) {
-                                dr = 100.*dr/r;
+                                dr_frac = dr/r;
+                                dr = 100.*dr_frac;
                                 if (dr < 100.*kermaEpsilon) {
                                     dr = 100.0;
                                 }
+                            } else {
+                                r = 0.0;
+                                dr = 100.0;
+                                dr_frac = 1.0;
                             }
-                            else {
-                                dr=100.0;
-                            }
+                        } else {
+                            r = 0.0;
+                            dr = 100.0;
+                            dr_frac = 1.0;
                         }
-                        /* If primary kerma in region */
+                        /* Second score: Kpri (primary mode) or Kscat (scatter mode) */
+                        BUF = 0.0;
+                        dBUF = 0.0;
                         if (kerma_p[j]) {
-                            kerma_p[j]->currentResult(ir,r_p,dr_p);
+                            kerma_p[j]->currentResult(ir, r_p, dr_p);
                             if (r_p > 0) {
-                                dr_p = 100.*dr_p/r_p;
+                                drp_frac = dr_p/r_p;
+                                dr_p = 100.*drp_frac;
                                 if (dr_p < 100.*kermaEpsilon) {
                                     dr_p = 0.0;
+                                    drp_frac = 0.0;
                                 }
-                            }
-                            else {
+                            } else {
                                 r_p = 0.0;
                                 dr_p = 100.0;
+                                drp_frac = 1.0;
                             }
-                        }
-                        else {
+                            /* Correlated K/Kpri */
+                            if (r > 0 && r_p > 0) {
+                                /* rc = cov(K,q)/(K*q) — relative covariance, NOT Pearson r;
+                                   unbounded, do not clamp to [-1,1] */
+                                double rc = 0;
+                                if (scg_kp && scg_kp[j] && current_case > 1)
+                                    rc = (scg_kp[j][ir]/(r*r_p*current_case) - 1.0)
+                                         / (current_case - 1.0);
+                                double d2 = dr_frac*dr_frac + drp_frac*drp_frac - 2.0*rc;
+                                if (is_scatter_correction) {
+                                    BUF  = r / r_p;
+                                    dBUF = (d2 > 0) ? 100.0*sqrt(d2) : 0.0;
+                                } else {
+                                    double r_pri = r - r_p;
+                                    if (r_pri > 0) {
+                                        BUF  = r / r_pri;
+                                        dBUF = (d2 > 0) ? 100.0*fabs(BUF-1.0)*sqrt(d2) : 0.0;
+                                    }
+                                }
+                            }
+                        } else {
                             r_p = 0.0;
                             dr_p = 100.0;
+                            drp_frac = 1.0;
                         }
                         /* Fluence statistics */
                         if (with_flu) {
@@ -940,23 +1211,24 @@ public:
                                 dfe = 100;
                             }
                         }
+
                         /* Output */
                         snprintf(col,sizeof(col),"  %*d",irmax_digits,ir);
                         string row = col;
                         if (verbose) {
-                            snprintf(col,sizeof(col)," %12.6e %12.6e +/- %-8.4f%%",m,r*F,dr);
+                            snprintf(col,sizeof(col)," %12.6e",v);
                             row += col;
                         }
-                        snprintf(col,sizeof(col)," %12.6e +/- %-8.4f%%",r*normD/m,dr);
+                        snprintf(col,sizeof(col)," %12.6e +/- %-8.4f%%",r*normD/v,dr);
                         row += col;
                         if (with_pri) {
                             snprintf(col,sizeof(col)," %12.6e +/- %-8.4f%% %12.6e +/- %-8.4f%%",
-                                     r_p*normD/m,dr_p,r_p > 0 ? r/r_p : 0.0,sqrt(dr*dr+dr_p*dr_p));
+                                     r_p*normD/v,dr_p,BUF,dBUF);
                             row += col;
                         }
                         if (with_flu) {
                             snprintf(col,sizeof(col)," %12.6e +/- %-8.4f%% %12.6e +/- %-8.4f%%",
-                                     fe*F*rho/m,dfe,fe > 0 ? r/(fe*rho)/Eph_sc : 0.0,
+                                     fe*F/v,dfe,fe > 0 ? r/(fe*Eph_sc) : 0.0,
                                      sqrt(dr*dr+dfe*dfe));
                             row += col;
                         }
@@ -978,13 +1250,14 @@ public:
             else {
                 dr=1.0;
             }
+
             if (verbose) {
-                egsInformation("  Total: %12.6e %12.6e +/- %-8.4f%% %12.6e +/- %-8.4f%%\n",
-                               mass_cv[j],r*F,dr*100.,r*normD/mass_cv[j],dr*100.);
+                egsInformation("  Total: %12.6e %12.6e +/- %-8.4f%%\n",
+                               volume_cv[j],r*normD/volume_cv[j],dr*100.);
             }
             else {
                 egsInformation("  Total: %12.6e +/- %-8.4f%%\n",
-                               r*normD/mass_cv[j],dr*100.);
+                               r*normD/volume_cv[j],dr*100.);
             }
             egsInformation("  %s\n",line.c_str());
             count = 0;
@@ -1003,6 +1276,8 @@ public:
                 kerma->currentResult(gind1[j],r1,dr1);
                 kerma->currentResult(gind2[j],r2,dr2);
                 if (r1 > 0 && r2 > 0) {
+                    /* rc = cov(K1,K2)/(K1*K2) — relative covariance, NOT Pearson r;
+                       unbounded, do not clamp to [-1,1] */
                     double rc=(scg[j]/(r1*r2*current_case)-1)/(current_case-1);
                     dr1 /= r1;
                     dr2 /= r2;
@@ -1010,7 +1285,7 @@ public:
                     if (dr > 0) {
                         dr = sqrt(dr);
                     }
-                    double r = r1*mass_cv[gind2[j]]/(r2*mass_cv[gind1[j]]);
+                    double r = r1*volume_cv[gind2[j]]/(r2*volume_cv[gind1[j]]);
                     egsInformation("%-20s %-20s     %-11.8lg +/- %-10.8lg [%-10.6lf%%]\n",
                                    geoms[gind1[j]]->getName().c_str(),
                                    geoms[gind2[j]]->getName().c_str(),r,r*dr,100.*dr);
@@ -1055,10 +1330,35 @@ public:
         double fe,dfe,fp,dfp;
         for (int j=0; j<ngeom; j++) {
             egsInformation("\n   Geometry: %s \n",geoms[j]->getName().c_str());
+            if (flugT && flugT[j]) {
+                int count = 0;
+                int nreg = geoms[j]->regions();
+                int irmax_digits = getDigits(max_sc_reg);
+                egsInformation(
+                    "  %*s      V/cm3          Flu/[cm-2]         %n\n",
+                    irmax_digits,"ir",&count);
+                string line;
+                line.append(count,'-');
+                egsInformation("  %s\n",line.c_str());
+                for (int ir = 0; ir < nreg; ir++) {
+                    if (is_sensitive[j][ir]) {
+                        EGS_Float normT = F/volume[j][ir];
+                        flugT[j]->currentResult(ir,fe,dfe);
+                        if (fe > 0) {
+                            dfe = 100*dfe/fe;
+                        }
+                        else {
+                            dfe = 100;
+                        }
+                        egsInformation("  %*d  %12.6e %12.6e +/- %-8.4f%%\n",
+                                       irmax_digits, ir, volume[j][ir], fe*normT, dfe);
+                    }
+                }
+            }
 
             if (flug) {
                 /* Diff. fluence currently in whole scoring volume */
-                EGS_Float normV = F/(mass_cv[j]/rho_cv[j]);//per unit volume
+                EGS_Float normV = F/volume_cv[j];
                 EGS_Float norm, expbw, DE;
                 if (flu_s) {
                     expbw = exp(1.0/flu_a);// exp{log(Emax/Emin)/Nbin}
@@ -1119,8 +1419,8 @@ public:
                           double &count) {
         count = current_case;
         double flu = source->getFluence(),
-               mCV = kerma_r[0] ? mass[0][active_reg]:mass_cv[0];
-        norm = flu > 0 ? 1.602e-10*count/(flu*mCV) : 0;
+               vCV = kerma_r[0] ? volume[0][active_reg]:volume_cv[0];
+        norm = flu > 0 ? 1.602e-10*count/(flu*vCV) : 0;
         if (kerma_r[0]) {
             kerma_r[0]->currentScore(active_reg,sum,sum2);
         }
@@ -1135,6 +1435,17 @@ public:
         EGS_Vector x(the_stack->x[np],the_stack->y[np],the_stack->z[np]);
         EGS_Vector u(the_stack->u[np],the_stack->v[np],the_stack->w[np]);
         int ireg   = the_stack->ir[np]-2, newmed = geometry->medium(ireg);
+        prev_ir_imp = ireg;  // snapshot for crossing detection in AfterTransport
+
+        /* IS_COPY_FLAG is set on both IS copies and the original particle when a
+         * split fires.  EGSnrc's LIFO stack re-enters :PNEWENERGY: for the
+         * original after processing the copies; the original already had
+         * scoreInCV() called from its MFP start, so this re-entry must be
+         * suppressed.  Copies likewise must not re-score from the split point.
+         * The flag is cleared here so post-interaction MFPs score normally. */
+        bool is_copy = the_stack->latch[np] & IS_COPY_FLAG;
+        if (is_copy) the_stack->latch[np] &= ~IS_COPY_FLAG;
+
         EGS_Float tstep = TSTEP_MAX;
         //******************************************************************
         // FD Track-length kerma estimation for photons entering or aimed
@@ -1143,7 +1454,7 @@ public:
         // killed, and hence not included. Photons inside this geometry or
         // any scoring region are also ray-traced.
         //******************************************************************
-        if (fd_geom &&  // TAKES ALL PHOTONS !!!
+        if (!is_copy && fd_geom &&  // TAKES ALL PHOTONS !!!
                 (is_sensitive[ig][ireg] ||
                  fd_geom->howfar(-1,x,u,tstep,&newmed)>= 0 ||
                  fd_geom->isInside(x))) {
@@ -1176,6 +1487,15 @@ protected:
                 for (int j=0; j<ncg; j++)
                     scg[j] += kerma->thisHistoryScore(gind1[j])*
                               kerma->thisHistoryScore(gind2[j]);
+            }
+            if (scg_kp) {
+                for (int j=0; j<ngeom; j++) {
+                    if (!scg_kp[j] || !kerma_r[j] || !kerma_p[j]) continue;
+                    int nr = geoms[j]->regions();
+                    for (int ir=0; ir<nr; ir++)
+                        scg_kp[j][ir] += kerma_r[j]->thisHistoryScore(ir)
+                                       * kerma_p[j]->thisHistoryScore(ir);
+                }
             }
             kerma->setHistory(current_case);
             for (int j=0; j<ngeom; j++) {
@@ -1230,7 +1550,8 @@ private:
 
     EGS_ScoringArray *kerma;    // total kerma per geometry
     EGS_ScoringArray **kerma_r; // total kerma per region
-    EGS_ScoringArray **kerma_p; // primary kerma per region
+    EGS_ScoringArray **kerma_p; // second score: Kpri (correction mode) or Kscat (scatter mode)
+    double           **scg_kp;  // cross-term Sum(k_i*q_i) per geometry/region for correlated K/Kpri
 
     EGS_Interpolator *E_Muen_Rho;
 
@@ -1244,9 +1565,8 @@ private:
                     flu_xmax;
     int             flu_s,
                     flu_nbin;
-    EGS_Float      *rho_cv;      // mass density of scoring volume
-    EGS_Float      *mass_cv;     // mass of scoring volume material
-    EGS_Float     **mass;        // masses of the CV regions.
+    EGS_Float      *volume_cv;   // total volume of scoring volume [cm3]
+    EGS_Float     **volume;      // volumes of the CV regions [cm3]
     int            *n_scoring_r; // Number of scoring regions in geometry.
     int             max_sc_reg;  // Largest scoring region in all geometries
     int             active_reg;  // Scoring region in first geometry shown in progress
@@ -1285,7 +1605,28 @@ private:
 
     /* Auxiliary input variables*/
     bool      score_primaries,
+              is_scatter_correction, // true (default): score Kpri; false: score Kscat
               verbose;
+
+    /* Geometry importance splitting / Russian roulette */
+    vector<vector<EGS_Float>> region_importance; // [ig][ir], default 1.0
+    int                       prev_ir_imp;        // region at start of current step
+    bool                      imp_active;         // true when any region importance != 1
+
+    /* IS stack-capping diagnostics */
+    long long n_split_events;   // total splitting events (nsplit > 1)
+    long long n_cap_events;     // events where n_actual < nsplit (stack too full)
+    int       max_stack_needed; // max(np + nsplit) over all capping events
+
+    /* Flag set on both the original and all IS copies when a split occurs.
+     * EGSnrc's LIFO stack re-enters :PNEWENERGY: for the original particle
+     * after processing its copies, which would call scoreInCV() again from
+     * the split boundary — double-counting the FD contribution already scored
+     * from the MFP start.  Setting the flag on the original as well suppresses
+     * that re-entry call.  selectPhotonMFP() clears the flag so that
+     * post-interaction MFPs (genuinely new physics) score normally.
+     * Bit 30 is used to stay clear of physics latch bits. */
+    static const int IS_COPY_FLAG = 1 << 30;
 
     static string revision;
 };
@@ -1309,31 +1650,18 @@ int EGS_KermaApplication::initScoring() {
         vector<string> choice;
         choice.push_back("no");
         choice.push_back("yes");
-        score_primaries = options->getInput("score primaries",choice,0);
-        verbose         = options->getInput("verbose",        choice,0);
+        score_primaries      = options->getInput("score primaries",    choice,0);
+        verbose              = options->getInput("verbose",            choice,0);
+        is_scatter_correction = options->getInput("scatter correction", choice,1);
 
 
-        /*******************************************************************
-         *
-         *   User-provided scoring medium density value
-         *
-         *   Definition of a scoring medium density, allowing scoring medium
-         *   to be different from the transport medium. Use this option when
-         *   mass-energy absorption or transfer coefficients used for a
-         *   medium that is different from the region transport medium. Mass
-         *   of scoring region ir should correspond to scoring medium and
-         *   region volume.
-         *
-         *   mass = V[ir]*rho_cv_user
-         *
-         *   Examples are calculations of air-kerma calculation in water or
-         *   water kerma in tissue. Another possible scenario could be using
-         *   a vacuum scoring volume to estimate kerma without attenuation
-         *   and scatter in the scoring volume.
-         *
-         ***********************************************************************/
-        EGS_Float rho_cv_user = -1.0;
-        int errUserScMedDens = options->getInput("scoring medium density",rho_cv_user);
+        /* Fatal error if deprecated key is present */
+        {
+            EGS_Float deprecated;
+            if (!options->getInput("scoring medium density", deprecated))
+                egsFatal("\ninitScoring: 'scoring medium density' is no longer supported.\n"
+                         "             Provide 'scoring region volumes' (in cm3) instead.\n");
+        }
 
         //
         // *********** calculation geometries
@@ -1343,11 +1671,12 @@ int EGS_KermaApplication::initScoring() {
         vector<int *>       cavity_regions;
         vector<int>         n_cavity_regions;
         vector<int>         n_region_groups;
-        vector<EGS_Float *> cavity_masses;
-        vector<int>         n_cavity_masses;
+        vector<EGS_Float *> cavity_volumes;
+        vector<int>         n_cavity_volumes;
         vector<int *>       excluded_regions;
         vector<int>         n_excluded_regions;
         vector<EGS_AffineTransform *> transformations;
+        vector<vector<EGS_Float>>     importance_list;
         EGS_Input *aux;
         EGS_BaseGeometry::setActiveGeometryList(app_index);
         while ((aux = options->takeInputItem("calculation geometry"))) {
@@ -1365,7 +1694,7 @@ int EGS_KermaApplication::initScoring() {
                                          "use 'scoring regions' instead!!!\n\n");
             dummy_err = aux->getInput("cavity mass",dummy_mass);
             if (!dummy_err) egsFatal("initScoring: Using deprecated input key 'cavity mass' \n"
-                                         "use 'scoring region masses' or 'scoring volume mass' instead!!!\n\n");
+                                         "use 'scoring region volumes' or 'scoring volume' instead!!!\n\n");
 
             /* Process inputs */
 
@@ -1375,7 +1704,7 @@ int EGS_KermaApplication::initScoring() {
             vector<int> apert; // Excluded regions
             int err4 = aux->getInput("excluded regions",apertString);
             vector<EGS_Float> cmass;
-            int err2 = aux->getInput("scoring region masses",cmass);
+            int err2 = aux->getInput("scoring region volumes",cmass);
 
             if (err) egsWarning("initScoring: missing/wrong 'geometry name' "
                                     "input\n");
@@ -1408,13 +1737,14 @@ int EGS_KermaApplication::initScoring() {
 
             bool mass_per_group = false;
 
-            // Load the geometry
             EGS_BaseGeometry::setActiveGeometryList(app_index);
             EGS_BaseGeometry *g = EGS_BaseGeometry::getGeometry(gname);
             if (!g) {
                 egsWarning("initScoring: no geometry named %s -->"
-                                    " input ignored\n",gname.c_str());
-            } else {
+                           " input ignored\n",gname.c_str());
+                err1 = 1;
+            }
+            else {
                 g->getNumberRegions(apertString, apert);
                 g->getLabelRegions(apertString, apert);
 
@@ -1567,39 +1897,36 @@ int EGS_KermaApplication::initScoring() {
                 }
             }
 
-            if (err2) {// Error reading scoring region masses
-                err2 = 0;
-                err2 = aux->getInput("scoring volume mass",cmass);
+            bool total_volume_only = false;
+            if (err2) {// Error reading scoring region volumes
+                /* Check for renamed key */
+                vector<EGS_Float> old_key_check;
+                if (!aux->getInput("scoring region masses", old_key_check))
+                    egsFatal("\ninitScoring: 'scoring region masses' is no longer supported.\n"
+                             "             Use 'scoring region volumes' (in cm3) instead.\n");
+                err2 = aux->getInput("scoring volume",cmass);
                 if (err2 || cmass.size() != 1) {
-                    egsFatal("initScoring: missing/wrong 'scoring region masses'\n"
-                             "             or 'scoring volume mass' input\n");
+                    egsFatal("initScoring: missing/wrong 'scoring region volumes'\n"
+                             "             or 'scoring volume' input\n");
                 }
+                total_volume_only = true;
             }
-            else { // Warn user. Not needed above.
+            else { // per-region volumes provided
                 if (cav.size() != cmass.size()) {
                     if (cmass.size() == 1) {
-                        if (cmass[0] < 0) {
-                            egsWarning("\ninitScoring: Only one mass defined. Assuming it is the total mass!\n\n");
-                            cmass[0] *= -1;
-                        }
-                        else {
-                            egsWarning("\ninitScoring: Only one mass defined. Assuming same mass for all regions!\n\n");
-                            for (int j=1; j<cav.size(); j++) {
-                                cmass.push_back(cmass[0]);
-                            }
+                        egsWarning("\ninitScoring: Only one volume defined. Assuming same volume for all regions!\n\n");
+                        for (int j=1; j<(int)cav.size(); j++) {
+                            cmass.push_back(cmass[0]);
                         }
                     }
                     else
                         egsFatal(
                             "\n**************************************************************\n"
-                            "initScoring: Aborting due to error in mass input\n"
-                            "             Number of mass entries using 'scoring region masses' must match: \n"
-                            "             - Number of scoring regions using \n"
-                            "             - Number of scoring region groups \n"
-                            "             - Unique mass value for all scoring regions\n"
-                            "             - Total volume mass (unique negative value)\n\n"
-                            " Alternatively, kerma scoring in whole scoring volume triggered"
-                            " by entering total volume mass using 'scoring volume mass'\n"
+                            "initScoring: Aborting due to error in volume input\n"
+                            "             Number of volume entries using 'scoring region volumes' must match:\n"
+                            "             - Number of scoring regions, OR\n"
+                            "             - A single value (same volume for all regions)\n\n"
+                            " For total-CV-only scoring use 'scoring volume = V_total'\n"
                             "**************************************************************\n\n");
                 }
             }
@@ -1607,63 +1934,106 @@ int EGS_KermaApplication::initScoring() {
             if (err || err1) {
                 egsWarning("  --> input ignored\n");
             }
-            else if(g) {
-
-                int nreg = g->regions();
-                int *regs = new int [cav.size()];
-                EGS_Float *m_g  = new EGS_Float [cmass.size()];
-                int ncav = 0;
-                for (int j=0; j<cav.size(); j++) {
-                    if (cav[j] < 0 || cav[j] >= nreg)
-                        egsWarning("initScoring: region %d is not within"
-                                    " the allowed range of 0...%d -> input"
-                                    " ignored\n",cav[j],nreg-1);
-                    else {
-                        regs[ncav++] = cav[j];
+            else {
+                // g was already resolved above (region-list parsing needs it
+                // for label lookups); err1 would be set and we wouldn't be
+                // here if it were null, so no need to re-look it up.
+                {
+                    int nreg = g->regions();
+                    int *regs = new int [cav.size()];
+                    EGS_Float *m_g  = new EGS_Float [cmass.size()];
+                    int ncav = 0;
+                    for (int j=0; j<cav.size(); j++) {
+                        if (cav[j] < 0 || cav[j] >= nreg)
+                            egsWarning("initScoring: region %d is not within"
+                                       " the allowed range of 0...%d -> input"
+                                       " ignored\n",cav[j],nreg-1);
+                        else {
+                            regs[ncav++] = cav[j];
+                        }
                     }
-                }
-                //Transfer Vector<EGS_Float> to EGS_Float*
-                for (int j=0; j<cmass.size(); j++) {
-                    m_g[j] = cmass[j];
-                }
-                if (!ncav) {
-                    egsWarning("initScoring: no sensitive regions "
-                                "specified for geometry %s --> input ignored\n",
-                                gname.c_str());
-                    delete [] regs;
-                }
-                else {
-                    geometries.push_back(g);
-                    /*Add FD geometry name (can be empty)*/
-                    fd_global_gs.push_back(cgname);
-                    n_cavity_regions.push_back(ncav);
-                    cavity_regions.push_back(regs);
-                    cavity_masses.push_back(m_g);
-                    n_cavity_masses.push_back(cmass.size());
-                    transformations.push_back(
-                                        EGS_AffineTransform::getTransformation(aux));
-                    /* excluded regions */
-                    if (!err4 && apert.size() > 0) {
-                        int *ap = new int [apert.size()];
-                        int nap=0;
-                        for (int j=0; j<apert.size(); j++) {
-                            if (apert[j] >= 0 && apert[j] < nreg) {
-                                ap[nap++] = apert[j];
+                    //Transfer Vector<EGS_Float> to EGS_Float*
+                    for (int j=0; j<cmass.size(); j++) {
+                        m_g[j] = cmass[j];
+                    }
+                    if (!ncav) {
+                        egsWarning("initScoring: no sensitive regions "
+                                   "specified for geometry %s --> input ignored\n",
+                                   gname.c_str());
+                        delete [] regs;
+                    }
+                    else {
+                        geometries.push_back(g);
+                        /* Parse per-region importances (default 1.0).
+                         *
+                         * Two input styles (mutually exclusive; ranges take priority):
+                         *
+                         *   importance region ranges = ir_start ir_end I  [ir_start ir_end I ...]
+                         *     Triplets applied in order; later triplets override earlier ones
+                         *     for overlapping ranges.  ir_start and ir_end are inclusive.
+                         *
+                         *   region importances = I_0 I_1 ... I_{nreg-1}
+                         *     Flat per-region list (legacy; truncated or padded with 1.0).
+                         */
+                        vector<EGS_Float> imp_vec(nreg, 1.0);
+                        vector<EGS_Float> imp_input;
+                        if (!aux->getInput("importance region ranges", imp_input)) {
+                            if (imp_input.size() % 3 != 0) {
+                                egsFatal("initScoring: 'importance region ranges' must "
+                                         "contain triplets (ir_start ir_end I_value); "
+                                         "got %d values\n", (int)imp_input.size());
                             }
-                            else {
-                                egsFatal("\n\n*** Excluded region %d is\n"
-                                            " outside the allowed range of  \n"
-                                            " 0...%d  \n"
-                                            " This is a fatal error\n\n",
-                                            apert[j],nreg-1);
+                            for (int t = 0; t < (int)imp_input.size(); t += 3) {
+                                int   ir_s = (int)imp_input[t];
+                                int   ir_e = (int)imp_input[t+1];
+                                EGS_Float Ival = imp_input[t+2];
+                                if (ir_s < 0 || ir_e >= nreg || ir_s > ir_e) {
+                                    egsFatal("initScoring: 'importance region ranges' "
+                                             "triplet %d has invalid range [%d,%d] "
+                                             "(geometry has %d regions)\n",
+                                             t/3+1, ir_s, ir_e, nreg);
+                                }
+                                for (int ir = ir_s; ir <= ir_e; ir++)
+                                    imp_vec[ir] = max(Ival, kermaEpsilon);
                             }
                         }
-                        n_excluded_regions.push_back(nap);
-                        excluded_regions.push_back(ap);
-                    }
-                    else {
-                        excluded_regions.push_back(0);
-                        n_excluded_regions.push_back(0);
+                        else if (!aux->getInput("region importances", imp_input)) {
+                            int n = min((int)imp_input.size(), nreg);
+                            for (int i = 0; i < n; i++)
+                                imp_vec[i] = max(imp_input[i], kermaEpsilon);
+                        }
+                        importance_list.push_back(imp_vec);
+                        /*Add FD geometry name (can be empty)*/
+                        fd_global_gs.push_back(cgname);
+                        n_cavity_regions.push_back(ncav);
+                        cavity_regions.push_back(regs);
+                        cavity_volumes.push_back(m_g);
+                        n_cavity_volumes.push_back(total_volume_only ? 0 : (int)cmass.size());
+                        transformations.push_back(
+                            EGS_AffineTransform::getTransformation(aux));
+                        /* excluded regions */
+                        if (!err4 && apert.size() > 0) {
+                            int *ap = new int [apert.size()];
+                            int nap=0;
+                            for (int j=0; j<apert.size(); j++) {
+                                if (apert[j] >= 0 && apert[j] < nreg) {
+                                    ap[nap++] = apert[j];
+                                }
+                                else {
+                                    egsFatal("\n\n*** Excluded region %d is\n"
+                                             " outside the allowed range of  \n"
+                                             " 0...%d  \n"
+                                             " This is a fatal error\n\n",
+                                             apert[j],nreg-1);
+                                }
+                            }
+                            n_excluded_regions.push_back(nap);
+                            excluded_regions.push_back(ap);
+                        }
+                        else {
+                            excluded_regions.push_back(0);
+                            n_excluded_regions.push_back(0);
+                        }
                     }
                 }
             }
@@ -1674,24 +2044,24 @@ int EGS_KermaApplication::initScoring() {
             egsWarning("initScoring: no calculation geometries defined\n");
             return 1;
         }
+        region_importance = importance_list;
         geoms        = new EGS_BaseGeometry* [ngeom];
         fd_geoms     = new EGS_BaseGeometry* [ngeom];
         is_sensitive = new bool* [ngeom];
         is_excluded  = new bool* [ngeom];
-        rho_cv       = new EGS_Float[ngeom];
-        mass_cv      = new EGS_Float[ngeom];
+        volume_cv    = new EGS_Float[ngeom];
         n_scoring_r  = new int[ngeom];
         active_med   = new int[ngeom];
-        mass       = new EGS_Float* [ngeom];
+        volume       = new EGS_Float* [ngeom];
         kerma      = new EGS_ScoringArray(ngeom);
         kerma_r    = new EGS_ScoringArray* [ngeom];
         kerma_p    = new EGS_ScoringArray* [ngeom];
+        scg_kp     = new double* [ngeom];
         transforms = new EGS_AffineTransform* [ngeom];
 
         max_sc_reg = -1, active_reg = INT_MAX;
 
         for (int j=0; j<ngeom; j++) {
-            rho_cv[j] = -1;
             geoms[j] = geometries[j]; //geoms[j]->ref();
             if (!fd_global_gs[j].empty()) {
                 EGS_BaseGeometry::setActiveGeometryList(app_index);
@@ -1705,24 +2075,29 @@ int EGS_KermaApplication::initScoring() {
             is_sensitive[j] = new bool [nreg];
             is_excluded[j]  = new bool [nreg];
             int i;
-            /* Initialize masses */
-            if (n_cavity_masses[j] > 0) {
-                mass[j]    = new EGS_Float [nreg];
+            /* Initialize volumes */
+            if (n_cavity_volumes[j] > 0) {
+                volume[j]  = new EGS_Float [nreg];
                 kerma_r[j] = new EGS_ScoringArray(nreg);
-                if (score_primaries)
-                   kerma_p[j] = new EGS_ScoringArray(nreg);
-                else
-                   kerma_p[j] = 0;
-                for (i=0; i<nreg; i++) {
-                    mass[j][i] = -1.0;
+                if (score_primaries) {
+                   kerma_p[j]  = new EGS_ScoringArray(nreg);
+                   scg_kp[j]   = new double[nreg]();
                 }
-                mass_cv[j] = 0;
+                else {
+                   kerma_p[j] = 0;
+                   scg_kp[j]  = 0;
+                }
+                for (i=0; i<nreg; i++) {
+                    volume[j][i] = -1.0;
+                }
+                volume_cv[j] = 0;
             }
             else {
-                mass_cv[j] = cavity_masses[j][0];
-                mass[j]    = 0;
-                kerma_r[j] = 0;
-                kerma_p[j] = 0;
+                volume_cv[j] = cavity_volumes[j][0];
+                volume[j]    = 0;
+                kerma_r[j]   = 0;
+                kerma_p[j]   = 0;
+                scg_kp[j]    = 0;
             }
             /* Initialize sensitive and exclude regions */
             for (i=0; i<nreg; i++) {
@@ -1745,10 +2120,9 @@ int EGS_KermaApplication::initScoring() {
                             "region %d. Hope you know what you are doing\n",
                             imed1,ireg,imed,cavity_regions[j][0]);
                 }
-                //if (n_cavity_masses[j] > 1){
-                if (mass[j]) {
-                    mass[j][ireg] = cavity_masses[j][i];
-                    mass_cv[j]   += cavity_masses[j][i];
+                if (volume[j]) {
+                    volume[j][ireg]  = cavity_volumes[j][i];
+                    volume_cv[j]    += cavity_volumes[j][i];
                 }
                 //Find largest scoring region in all geometries
                 if (ireg > max_sc_reg) {
@@ -1759,42 +2133,10 @@ int EGS_KermaApplication::initScoring() {
                 }
             }
             active_med[j] = imed;
-            if (active_med[j] == -1 && errUserScMedDens)
-               egsFatal("\n\ninitScoring: \n"
-                        "Active medium cannot be vacuum.\n"
-                        "Either provide a scoring medium density using\n"
-                        "                                      \n"
-                        " scoring medium density = rho_cv_user \n"
-                        "                                      \n"
-                        "in your :scoring options: input block, or\n"
-                        "use quasi-vacuum or a negligible small volume instead!\n"
-                        "This is a fatal error!\n\n");
 
             n_scoring_r[j] = n_cavity_regions[j];
             delete [] cavity_regions[j];
-            delete [] cavity_masses[j];
-            /* Get cavity mass density */
-            if (errUserScMedDens){
-               if (rho_cv[j] < 0) {
-                   rho_cv[j] = the_media->rho[imed];
-               }
-               else {
-                   EGS_Float rho_cv_new = the_media->rho[imed];
-                   if (rho_cv[j] != rho_cv_new)
-                       egsWarning(
-                           "initScoring:\n"
-                           "density of scoring medium in geometry %s is %g g/cm3\n"
-                           "which differs from initial scoring medium density %g g/cm3\n",
-                           geoms[j]->getName().c_str(), rho_cv_new, rho_cv[j]);
-               }
-            }
-            else{
-               rho_cv[j] = rho_cv_user > 0 ? rho_cv_user : 1.0;
-               egsWarning(
-                   "initScoring:\n"
-                   "Density of scoring medium in geometry %s is %g g/cm3\n"
-                   "which is either user-provided, or unity in case of an input error\n\n",
-                   geoms[j]->getName().c_str(), rho_cv[j]);            }
+            delete [] cavity_volumes[j];
 
             if (!n_excluded_regions.empty()) {
                 vector<int> ir_sensitive_excluded;
@@ -2030,6 +2372,16 @@ int EGS_KermaApplication::initScoring() {
     setAusgabCall(AfterCompton, true);
     setAusgabCall(AfterPair, true);
 
+    /* Enable AfterTransport only when importance VRT is active */
+    imp_active = false;
+    for (int j = 0; j < ngeom && !imp_active; j++)
+        for (int ir = 0; ir < (int)region_importance[j].size() && !imp_active; ir++)
+            if (fabs(region_importance[j][ir] - 1.0) > 1e-10)
+                imp_active = true;
+
+    if (imp_active)
+        setAusgabCall(AfterTransport, true);
+
     return 0;
 }
 
@@ -2117,13 +2469,6 @@ void EGS_KermaApplication::describeSimulation() {
         egsInformation("Calculation geometry: %s\n",
                        geoms[j]->getName().c_str());
         geoms[j]->printInfo();
-        if (fd_geoms[j])
-            egsInformation("---> Scoring using forced detection (FD)\n"
-                           "     for photons aimed at or inside geometry %s\n",
-                           fd_geoms[j]->getName().c_str());
-        else {
-            egsInformation("\n---> Scoring only when photon enters volume\n");
-        }
 
         //"     including those scattered inside the geometry.\n");
         //"     Fluence is equivalent to FLURZ total fluence!\n");
@@ -2142,7 +2487,10 @@ void EGS_KermaApplication::describeSimulation() {
         }
 
         if (kerma_p[j]) {
-            egsInformation("     Scoring primary kerma in %d regions\n",n_scoring_r[j]);
+            if (is_scatter_correction)
+                egsInformation("     Scoring primary kerma in %d regions\n", n_scoring_r[j]);
+            else
+                egsInformation("     Scoring scatter kerma in %d regions\n", n_scoring_r[j]);
         }
 
         egsInformation("     Exclude contributions from photons entering regions : ");
@@ -2160,9 +2508,75 @@ void EGS_KermaApplication::describeSimulation() {
         egsInformation("\n\n");
     }
 
+    egsInformation("===========================================================\n"
+                   " Variance reduction\n"
+                   "===========================================================\n\n");
 
-    egsInformation("\nFluence scoring inputs\n"
-                   "======================\n");
+    bool fd_active = false;
+    for (int j = 0; j < ngeom && !fd_active; j++)
+        if (fd_geoms[j]) fd_active = true;
+
+    if (fd_active) {
+        egsInformation(" Forced detection (FD):        ON\n");
+        for (int j = 0; j < ngeom; j++) {
+            if (fd_geoms[j])
+                egsInformation("   %-30s -> %s\n",
+                               geoms[j]->getName().c_str(),
+                               fd_geoms[j]->getName().c_str());
+            else
+                egsInformation("   %-30s -> (none, track-length only)\n",
+                               geoms[j]->getName().c_str());
+        }
+    }
+    else {
+        egsInformation(" Forced detection (FD):        OFF\n");
+    }
+    egsInformation("\n");
+
+    bool imp_active = false;
+    for (int j = 0; j < ngeom && !imp_active; j++)
+        for (int ir = 0; ir < (int)region_importance[j].size() && !imp_active; ir++)
+            if (fabs(region_importance[j][ir] - 1.0) > 1e-10)
+                imp_active = true;
+
+    if (imp_active) {
+        egsInformation(" Geometry importance sampling: ON\n");
+        for (int j = 0; j < ngeom; j++) {
+            EGS_Float I_min = region_importance[j][0],
+                      I_max = region_importance[j][0];
+            for (int ir = 1; ir < (int)region_importance[j].size(); ir++) {
+                EGS_Float I = region_importance[j][ir];
+                if (I < I_min) I_min = I;
+                if (I > I_max) I_max = I;
+            }
+            egsInformation("  %-30s  %d regions, importances [%.4g, %.4g]\n",
+                           geoms[j]->getName().c_str(),
+                           (int)region_importance[j].size(),
+                           I_min, I_max);
+        }
+    }
+    else {
+        egsInformation(" Geometry importance sampling: OFF\n");
+    }
+    egsInformation("\n");
+
+    if (score_primaries) {
+        egsInformation(" Correlated K/Kpri scoring:    ON\n");
+        if (is_scatter_correction)
+            egsInformation("   Scatter correction mode: score Kpri (latch=0), K/Kpri = K/Kpri\n"
+                           "   Sum(K*Kpri) tracked per region for correlated variance\n");
+        else
+            egsInformation("   Scatter dominant mode:   score Kscat (latch!=0), K/Kpri = K/(K-Kscat)\n"
+                           "   Sum(K*Kscat) tracked per region for correlated variance\n");
+    }
+    else {
+        egsInformation(" Correlated K/Kpri scoring:    OFF\n");
+    }
+    egsInformation("\n\n");
+
+    egsInformation("===========================================================\n"
+                   "\nFluence scoring inputs\n"
+                   "===========================================================\n\n");
     vector<string> scale;
     scale.push_back("linear");
     scale.push_back("logarithmic");
@@ -2218,8 +2632,8 @@ extern "C" {
         regIncrPtr->addDependency(regStartPtr, "", true);
         regIncrPtr->addDependency(regStopPtr, "", true);
 
-        auto regMassPtr = calcBlock->addSingleInput("scoring region masses", false, "A list of the masses for each scoring region.");
-        auto volMassPtr = calcBlock->addSingleInput("scoring volume mass", false, "The total mass of the scoring volume.");
+        auto regMassPtr = calcBlock->addSingleInput("scoring region volumes", false, "A list of the volumes in cm3 for each scoring region.");
+        auto volMassPtr = calcBlock->addSingleInput("scoring volume", false, "The total volume in cm3 of the scoring volume.");
         regMassPtr->addDependency(volMassPtr, "", true);
         volMassPtr->addDependency(regMassPtr, "", true);
         calcBlock->addSingleInput("excluded regions", false, "Exclude histories that have interacted in these regions.");
@@ -2249,15 +2663,15 @@ extern "C" {
         geometry name         = sphere_in_room_no_wall
         scoring regions       = 2
         excluded regions      = 0     # exclude contribution from these regions
-        scoring region masses = 0.631 # mass in g for each scoring region
-        #scoring volume mass  = 0.631 # alternatively: mass for whole scoring volume
+        scoring region volumes = 523.7427 # volume in cm3 for each scoring region
+        #scoring volume        = 523.7427 # alternatively: volume of whole scoring volume
     :stop calculation geometry:
 
     :start calculation geometry:
         geometry name         = sphere_in_room_all
         scoring regions       = 2
-        scoring region masses = 0.631 # mass in g for each region
-        #scoring volume mass  = 0.631 # mass in g for whole scoring volume
+        scoring region volumes = 523.7427 # volume in cm3 for each region
+        #scoring volume        = 523.7427 # volume in cm3 of whole scoring volume
     :stop calculation geometry:
 
     ### ratio estimates wall contribution to air sphere
