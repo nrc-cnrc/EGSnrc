@@ -301,12 +301,29 @@ int iaea_header_type::read_header ()
       /*********************************************/
     if( get_blockname(line,"STATISTICAL_INFORMATION_PARTICLES") == OK)
     {
-        for(i=0;i<MAX_NUM_PARTICLES;i++)
+        // The block has one line for each particle type present in the
+        // file, ending with the name of the type. Use the name to tell which
+        // type a line is for. A line without a name is taken to be for the
+        // next type present, in the order the lines are written.
+        const char *particle_names[MAX_NUM_PARTICLES] =
+            {"PHOTONS","ELECTRONS","POSITRONS","NEUTRONS","PROTONS"};
+        int next_type = 0;
+        for(int iline=0;iline<MAX_NUM_PARTICLES;iline++)
         {
               if( get_string(fheader,line) == FAIL ) return FAIL;
               if( *line == SEGMENT_BEG_TOKEN ) break;
 
-              if(particle_number[i] == 0) continue;
+              for(i=0;i<MAX_NUM_PARTICLES;i++)
+              {
+                    if( strstr(line,particle_names[i]) != NULL ) break;
+              }
+              if( i == MAX_NUM_PARTICLES )
+              {
+                    i = next_type;
+                    while( i < MAX_NUM_PARTICLES && particle_number[i] == 0 ) i++;
+                    if( i == MAX_NUM_PARTICLES ) break;
+              }
+              next_type = i+1;
               // -------------------------------------------------------
               // The fragment below replaces buggy sscanf() function
               int index0 =0, index1 =0, len = strlen(line), icnt =0;
