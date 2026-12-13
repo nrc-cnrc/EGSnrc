@@ -317,10 +317,14 @@ string egsRemoveWhite(string myString) {
 }
 
 string egsTrimString(string myString) {
-    int start = -1;
-    int end = myString.size();
-    while (myString[++start]==' ');
-    while (myString[--end]==' ');
+    const size_t start = myString.find_first_not_of(' ');
+
+    // An empty or all-blank string: there is nothing to keep
+    if (start == string::npos) {
+        return "";
+    }
+
+    const size_t end = myString.find_last_not_of(' ');
     return myString.substr(start,end-start+1);
 }
 
