@@ -1,0 +1,64 @@
+#!/bin/sh
+###############################################################################
+#
+#  EGSnrc script to get the number of parallel jobs for builds
+#  Copyright (C) 2026 National Research Council Canada
+#
+#  This file is part of EGSnrc.
+#
+#  EGSnrc is free software: you can redistribute it and/or modify it under
+#  the terms of the GNU Affero General Public License as published by the
+#  Free Software Foundation, either version 3 of the License, or (at your
+#  option) any later version.
+#
+#  EGSnrc is distributed in the hope that it will be useful, but WITHOUT ANY
+#  WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+#  FOR A PARTICULAR PURPOSE.  See the GNU Affero General Public License for
+#  more details.
+#
+#  You should have received a copy of the GNU Affero General Public License
+#  along with EGSnrc. If not, see <http://www.gnu.org/licenses/>.
+#
+###############################################################################
+#
+#  Author:          Marc Chamberland, 2026
+#
+#  Contributors:
+#
+###############################################################################
+#
+#  Prints the number of jobs to use when building EGSnrc, as requested with
+#  the environment variable EGS_MAKE_JOBS:
+#
+#  EGS_MAKE_JOBS=N      up to N jobs at the same time (N is 1 or more)
+#  EGS_MAKE_JOBS=all    as many jobs as there are processors
+#  not set or empty     1, i.e., a serial build
+#
+#  Anything else prints a warning to standard error and gives 1.
+#
+###############################################################################
+
+case "$EGS_MAKE_JOBS" in
+
+    "") jobs=1 ;;
+
+    all)
+        # nproc: Linux, Cygwin, MSYS2. sysctl: macOS, BSD.
+        jobs=$( nproc 2>/dev/null ||
+                sysctl -n hw.ncpu 2>/dev/null ||
+                echo "$NUMBER_OF_PROCESSORS" )
+        case "$jobs" in
+            ""|0|*[!0-9]*)
+                echo "Warning: could not get the number of processors, using 1 job" >&2
+                jobs=1 ;;
+        esac ;;
+
+    *[!0-9]*|0*)
+        echo "Warning: EGS_MAKE_JOBS must be a positive integer or 'all', not '$EGS_MAKE_JOBS'; using 1 job" >&2
+        jobs=1 ;;
+
+    *) jobs=$EGS_MAKE_JOBS ;;
+
+esac
+
+echo "$jobs"
