@@ -45,7 +45,7 @@ extern "C" {
 
         shapeBlockInput->addSingleInput("height", true, "The height of the cylinder, in cm.");
         shapeBlockInput->addSingleInput("phi range", false, "The minimum and maximum phi values, in degrees. This allows you restrict the cylinder to a shape like a slice of pie!");
-        shapeBlockInput->addSingleInput("axis", true, "A unit vector that defines the axis of the cylinder.");
+        shapeBlockInput->addSingleInput("axis", false, "A unit vector that defines the axis of the cylinder. Defaults to the z-axis.");
     }
 
     EGS_CYLINDER_SHAPE_EXPORT string getExample() {

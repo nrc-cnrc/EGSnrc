@@ -75,11 +75,11 @@ inline void addmcBlock(shared_ptr<EGS_InputStruct> blockPtr) {
     mcBlock->addSingleInput("XIMAX", false, "Maximum first GS moment per step. Defaults to 0.5, maximum value is 1.");
     mcBlock->addSingleInput("Boundary crossing algorithm", false, "Defaults to exact", {"exact", "PRESTA-I"});
     mcBlock->addSingleInput("Skin depth for BCA", false, "The distance from a boundary to turn on electron single scattering, in mean free paths of the current medium. Set to a very large value to do a single scattering simulation. Defaults to 3 for exact boundary crossing");
-    mcBlock->addSingleInput("Electron-step algorithm", false, "Defaults to PRESTA-II", {"PRESTA_II", "PRESTA_I"});
+    mcBlock->addSingleInput("Electron-step algorithm", false, "Defaults to PRESTA-II", {"PRESTA-II", "PRESTA-I"});
     mcBlock->addSingleInput("Spin effects", false, "Includes relativistic spin effects in electron scattering (On is highly recommended). Defaults to On", {"On", "Off"});
     mcBlock->addSingleInput("Brems angular sampling", false, "Defaults to KM", {"KM", "Simple"});
-    mcBlock->addSingleInput("Brems cross sections", false, "Defaults to BH", {"BH", "NIST"});
-    mcBlock->addSingleInput("Pair angular sampling", false, "Defaults to Simple", {"Simple", "Off", "KM"});
+    mcBlock->addSingleInput("Brems cross sections", false, "Defaults to BH", {"BH", "NIST", "NRC"});
+    mcBlock->addSingleInput("Pair angular sampling", false, "Defaults to Simple", {"Simple", "Off", "KM", "Uniform", "Blend"});
     mcBlock->addSingleInput("Pair cross sections", false, "Defaults to BH. Use NRC at low energies to consider asymmetry in positron-electron energy distribution.", {"BH", "NRC"});
     mcBlock->addSingleInput("Triplet production", false, "Defaults to On", {"On", "Off"});
     mcBlock->addSingleInput("Electron Impact Ionization", false, "For more accurate kV x-ray simulations, turn this on. Defaults to Off", {"On", "Off", "casnati", "kolbenstvedt", "gryzinski"});
@@ -87,8 +87,8 @@ inline void addmcBlock(shared_ptr<EGS_InputStruct> blockPtr) {
     mcBlock->addSingleInput("Radiative Compton corrections", false, "Defaults to Off", {"On", "Off"});
     mcBlock->addSingleInput("Rayleigh scattering", false, "Defaults to Off", {"On", "Off", "custom"});
     mcBlock->addSingleInput("Photoelectron angular sampling", false, "Defaults to On", {"On", "Off"});
-    mcBlock->addSingleInput("Atomic relaxations", false, "Defaults to on", {"On", "Off"});
-    mcBlock->addSingleInput("Photon cross sections", false, "Defaults to xcom, can also be user-supplied", {"si", "epdl", "xcom"});
+    mcBlock->addSingleInput("Atomic relaxations", false, "Defaults to on", {"On", "Off", "eadl", "simple"});
+    mcBlock->addSingleInput("Photon cross sections", false, "Defaults to xcom, can also be user-supplied", {"si", "epdl", "xcom", "mcdf-xcom", "mcdf-epdl"});
     mcBlock->addSingleInput("Photon cross-sections output", false, "Defaults to Off", {"On", "Off"});
     mcBlock->addSingleInput("Compton cross sections", false, "User-supplied, Defaults to comp-xsections");
     mcBlock->addSingleInput("Photonuclear attenuation", false, "Defaults to Off", {"On", "Off"});

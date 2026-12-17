@@ -57,7 +57,7 @@ inline void addRngDefinitionBlock(const std::shared_ptr<EGS_InputStruct> &blockP
 
 inline void addRngDefinitionBlock(const std::shared_ptr<EGS_BlockInput> &blockPtr) {
     auto rngBlock = blockPtr->addBlockInput("rng definition");
-    addRngDefinitionBlockImpl(*blockPtr);
+    addRngDefinitionBlockImpl(*rngBlock);
 }
 
 inline string addRngDefinitionExample() {
