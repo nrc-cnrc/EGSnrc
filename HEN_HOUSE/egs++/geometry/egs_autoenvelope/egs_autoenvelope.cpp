@@ -1031,6 +1031,8 @@ extern "C" {
         highResPtr->addDependency(rngTypePtr, "ranmar");
         auto seedPtr = rngPtr->addSingleInput("initial seed", false, "An integer, the initial seed of the Sobol sequence. The Sobol sequence can only be used with a box shape.");
         seedPtr->addDependency(rngTypePtr, "sobol");
+        auto dimPtr = rngPtr->addSingleInput("dimension", false, "The number of dimensions of the Sobol sequence. Defaults to 3.");
+        dimPtr->addDependency(rngTypePtr, "sobol");
 #endif
     }
 
