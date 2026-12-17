@@ -41,7 +41,7 @@ extern "C" {
         inputSet = true;
 
         setShapeInputs(shapeBlockInput);
-        shapeBlockInput->getSingleInput("library")->setValues({"egs_cylinder_shape"});
+        shapeBlockInput->getSingleInput("library")->setValues({"egs_sphere_shape"});
 
         shapeBlockInput->addSingleInput("radius", true, "The radius of the sphere or cylinder, in cm.");
         shapeBlockInput->addSingleInput("midpoint", false, "The x, y and z coordinates of the midpoint of the sphere or cylinder, in cm. Defaults to 0, 0, 0.");
