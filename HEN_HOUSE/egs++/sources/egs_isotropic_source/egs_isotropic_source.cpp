@@ -222,6 +222,11 @@ extern "C" {
         auto selPtr = srcBlockInput->addSingleInput("selected regions", false, "If region selection = IncludeSelected or ExcludeSelected, then this is a list of the regions in the named geometry to include or exclude.");
         selPtr->addDependency(regPtr, "IncludeSelected");
         selPtr->addDependency(regPtr, "ExcludeSelected");
+        auto medPtr = srcBlockInput->addSingleInput("medium selection", false, "Include or exclude media of the named geometry, to define a volume for source particle generation. A region must match both the region selection and the medium selection.", {"IncludeSelected", "ExcludeSelected"});
+        medPtr->addDependency(geomPtr);
+        auto selMedPtr = srcBlockInput->addSingleInput("selected media", false, "If medium selection = IncludeSelected or ExcludeSelected, then this is a list of the names of the media to include or exclude.");
+        selMedPtr->addDependency(medPtr, "IncludeSelected");
+        selMedPtr->addDependency(medPtr, "ExcludeSelected");
         srcBlockInput->addSingleInput("min theta", false, "The minimum theta angle in degrees, to restrict the directions of source particles. Defaults to 0.");
         srcBlockInput->addSingleInput("max theta", false, "The maximum theta angle in degrees, to restrict the directions of source particles. Defaults to 180.");
         srcBlockInput->addSingleInput("min phi", false, "The minimum phi angle in degrees, to restrict the directions of source particles. Defaults to 0.");

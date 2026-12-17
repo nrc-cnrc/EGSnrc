@@ -41,7 +41,7 @@ extern "C" {
         inputSet = true;
 
         setShapeInputs(shapeBlockInput);
-        shapeBlockInput->getSingleInput("library")->setValues({"egs_cylinder_shape"});
+        shapeBlockInput->getSingleInput("library")->setValues({"egs_point_shape"});
 
         shapeBlockInput->addSingleInput("position", true, "The x, y, z position that the source will emit particles from.");
     }

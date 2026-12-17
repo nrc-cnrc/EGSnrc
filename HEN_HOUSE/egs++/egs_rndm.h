@@ -46,7 +46,7 @@ class EGS_Input;
 
 inline void addRngDefinitionBlockImpl(EGS_BlockInput &rngBlock) {
     rngBlock.addSingleInput("type", true, "Algorithm used for RNG. Defaults to ranmar", {"ranmar", "xoshiro256++"});
-    rngBlock.addSingleInput("initial seeds", true, "Two integers that represent the inital seed. The same input file running on the same computer will give idential results for the same seeds, and statistically independent for different seeds. Parallel runs automatically vary the seeds for each job.");
+    rngBlock.addSingleInput("initial seeds", false, "Two integers that represent the inital seed. The same input file running on the same computer will give idential results for the same seeds, and statistically independent for different seeds. Parallel runs automatically vary the seeds for each job. Defaults to 1802 9373.");
     rngBlock.addSingleInput("high resolution", false, "Defaults to no. Microscale simulations may require high resolution RNG.", {"No", "Yes"});
 }
 
@@ -57,7 +57,7 @@ inline void addRngDefinitionBlock(const std::shared_ptr<EGS_InputStruct> &blockP
 
 inline void addRngDefinitionBlock(const std::shared_ptr<EGS_BlockInput> &blockPtr) {
     auto rngBlock = blockPtr->addBlockInput("rng definition");
-    addRngDefinitionBlockImpl(*blockPtr);
+    addRngDefinitionBlockImpl(*rngBlock);
 }
 
 inline string addRngDefinitionExample() {
