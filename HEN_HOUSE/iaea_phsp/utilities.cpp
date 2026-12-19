@@ -255,7 +255,7 @@ FILE *open_file(char *filename, const char*extension, const char *access)
    {
       printf("\n ERROR OPENING FILE %s (mode %s)", filename1,access);
    }
-   delete(filename1);
+   delete[] filename1;
    return(strm);
 }
 /* *********************************************************************** */
