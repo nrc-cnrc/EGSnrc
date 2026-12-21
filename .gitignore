@@ -33,6 +33,7 @@ html
 *.tar
 
 ### ignore compiled source
+HEN_HOUSE/egs++/tests/conical_shell/shell_test
 *.dll
 *.exe
 *.o
