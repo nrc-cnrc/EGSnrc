@@ -1,12 +1,75 @@
 // Run with make check after building egs++. Test the layer implementation
 // directly so an installed copy of the shape cannot mask a regression.
 #include "../../shapes/egs_conical_shell/egs_conical_shell.h"
+#include "egs_functions.h"
+#include "egs_input.h"
 #include <cmath>
 #include <cstdio>
 #include <memory>
+#include <string>
+
+extern "C" EGS_CONICAL_SHELL_EXPORT EGS_BaseShape *createShape(EGS_Input *, EGS_ObjectFactory *);
+
+static bool checkShape(const std::string &layers, bool expect_shape) {
+    std::string text = ":start shape:\nlibrary = egs_conical_shell\n" + layers + ":stop shape:\n";
+    EGS_Input input;
+    if (input.setContentFromString(text)) {
+        return false;
+    }
+    std::unique_ptr<EGS_Input> block(input.takeInputItem("shape"));
+    if (!block) {
+        return false;
+    }
+    std::unique_ptr<EGS_BaseShape> shape(createShape(block.get(), nullptr));
+    if (!expect_shape || !shape) {
+        return bool(shape) == expect_shape;
+    }
+    // The two valid layers each have unit thickness. Check that the
+    // second, which inherits its top radii, actually contributes points.
+    std::unique_ptr<EGS_RandomGenerator> rng(EGS_RandomGenerator::defaultRNG(7));
+    bool lower = false, upper = false;
+    for (int i=0; i<100; ++i) {
+        double z = shape->getPoint(rng.get()).z;
+        lower |= z >= 0 && z < 1;
+        upper |= z >= 1 && z <= 2;
+    }
+    return lower && upper;
+}
+
+static int fatal_errors = 0;
+
+static void countFatal(const char *, ...) {
+    ++fatal_errors;
+}
+
+static bool checkLayers(EGS_RandomGenerator *rng) {
+    const std::string skipped = ":start layer:\ntop radii = 1\nbottom radii = 1\n:stop layer:\n";
+    const std::string inherit = ":start layer:\nthickness = 1\nbottom radii = 2\n:stop layer:\n";
+    const std::string first = ":start layer:\nthickness = 1\ntop radii = 1\nbottom radii = 1\n:stop layer:\n";
+    if (!checkShape("", false) || !checkShape(skipped + inherit, false) ||
+            !checkShape(skipped + first + inherit, true)) {
+        std::fprintf(stderr, "Unexpected result constructing a conical shell stack\n");
+        return false;
+    }
+
+    // Direct callers can also construct an empty stack without parsing input.
+    EGS_ConicalShellStackShape stack(EGS_Vector(0,0,0));
+    EGS_InfoFunction previous = egsSetInfoFunction(Fatal, countFatal);
+    stack.addLayer(1, 0, 1);
+    stack.getPoint(rng);
+    egsSetInfoFunction(Fatal, previous);
+    if (fatal_errors != 2 || stack.hasLayers()) {
+        std::fprintf(stderr, "Empty stack accepted inherited radii or sampling\n");
+        return false;
+    }
+    return true;
+}
 
 int main() {
     std::unique_ptr<EGS_RandomGenerator> rng(EGS_RandomGenerator::defaultRNG(7));
+    if (!checkLayers(rng.get())) {
+        return 1;
+    }
     // Inner and outer radii at z = 0 and z = 1.
     const double cases[][4] = {
         {0,1,0,1}, {.8,1,.8,1}, {0,1,0,.2}, {0,.2,0,1},

@@ -146,7 +146,11 @@ EGS_ConicalShellStackShape::EGS_ConicalShellStackShape(const EGS_Vector &Xo, con
 /*! \brief Returns a random point within the conical shell. */
 EGS_Vector EGS_ConicalShellStackShape::getPoint(EGS_RandomGenerator *rndm) {
 
-    int lyr= layer_sampler->sample(rndm) ;
+    if (!layer_sampler) {
+        egsFatal("egs_conical_shell: cannot sample a stack with no layers.\n");
+        return EGS_Vector();
+    }
+    int lyr = layer_sampler->sample(rndm);
     CSSSLayer *layer = layers[lyr];
     EGS_Vector point = layer->getPoint(rndm);
     return xo + point;
@@ -170,10 +174,11 @@ void EGS_ConicalShellStackShape::addLayer(EGS_Float thick,
 
 void EGS_ConicalShellStackShape::addLayer(EGS_Float thick, EGS_Float ri_bot,EGS_Float ro_bot) {
 
-    EGS_Float ri_top = layers[layers.size()-1]->ri_bot;
-    EGS_Float ro_top = layers[layers.size()-1]->ro_bot;
-
-    addLayer(thick, ri_top, ro_top, ri_bot, ro_bot);
+    if (layers.empty()) {
+        egsFatal("egs_conical_shell: the first layer requires 'top radii'.\n");
+        return;
+    }
+    addLayer(thick, layers.back()->ri_bot, layers.back()->ro_bot, ri_bot, ro_bot);
 
 }
 
@@ -263,6 +268,7 @@ extern "C" {
         EGS_Input *layer;
         int nl = 0;
         while ((layer = input->takeInputItem("layer"))) {
+            ++nl;
             vector<EGS_Float> rtop, rbot;
             EGS_Float thick;
             err = layer->getInput("thickness", thick);
@@ -275,8 +281,9 @@ extern "C" {
             else {
 
                 err = layer->getInput("top radii",rtop);
-                if (err && nl==0) {
-                    egsWarning("createGeometry(EGS_ConeStack): missing 'top radii' input for 1st layer\n");
+                if (err && !result->hasLayers()) {
+                    egsWarning("egs_conical_shell: layer %d requires 'top radii' "
+                               "because no previous layer was accepted.\n", nl);
                 }
                 else {
                     err=0;
@@ -284,7 +291,7 @@ extern "C" {
 
                 int err1 = layer->getInput("bottom radii",rbot);
                 if (err1) {
-                    egsWarning("createGeometry(EGS_ConeStack): missing 'bottom radii' input for layer %d\n",nl);
+                    egsWarning("egs_conical_shell: missing 'bottom radii' input for layer %d\n",nl);
                 }
                 if (err || err1) {
                     egsWarning("  --> layer ignored\n");
@@ -317,9 +324,13 @@ extern "C" {
                 }
             }
             delete layer;
-            ++nl;
         }
 
+        if (!result->hasLayers()) {
+            egsWarning("egs_conical_shell: no valid layers in the shape.\n");
+            delete result;
+            return 0;
+        }
         return result;
     }
 

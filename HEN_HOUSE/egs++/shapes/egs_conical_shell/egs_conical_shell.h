@@ -212,6 +212,7 @@ public:
     EGS_ConicalShellStackShape(const EGS_Vector &Xo, const string &Name = "", EGS_ObjectFactory *f=0);
 
     ~EGS_ConicalShellStackShape() {
+        delete layer_sampler;
         for (size_t i = 0; i < layers.size(); i++) {
             delete layers[i];
         }
@@ -219,6 +220,10 @@ public:
 
     /*! \brief Returns a random point within the conical shell. */
     EGS_Vector getPoint(EGS_RandomGenerator *rndm);
+
+    bool hasLayers() const {
+        return !layers.empty();
+    }
 
     bool supportsDirectionMethod() const {
         return false;
