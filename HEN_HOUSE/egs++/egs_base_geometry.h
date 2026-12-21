@@ -748,6 +748,26 @@ public:
         return boundaryTolerance;
     };
 
+    /*! \brief One placement of a child with a contiguous block of regions. */
+    struct RegionPlacement {
+        EGS_BaseGeometry *geometry; //!< Borrowed child, owned by the geometry tree
+        int offset;                 //!< First region in the immediate parent
+    };
+
+    /*! \brief Enumerate direct child placements in region order.
+
+        For each entry, the child's region i maps to offset + i in this
+        geometry. Add offsets along a path to obtain simulation region
+        numbers. A child may occur more than once. The result can have gaps
+        (padding or unassigned regions) and does not include components
+        without a contiguous mapping, such as the dimensions of a product.
+        The default implementation reports no placements. Query after
+        construction, while the parent and its children are alive.
+    */
+    virtual vector<RegionPlacement> getRegionPlacements() const {
+        return {};
+    }
+
     /*! \brief Get the global region number for the first region in the geometry */
     virtual int getGlobalRegionOffset(const string geomName);
 

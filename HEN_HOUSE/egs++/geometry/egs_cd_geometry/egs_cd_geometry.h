@@ -896,6 +896,16 @@ do_checks:
                bg->getBScaling(ibase);
     };
 
+    vector<RegionPlacement> getRegionPlacements() const override {
+        vector<RegionPlacement> result;
+        for (int i=0; i<nbase; ++i) {
+            if (g[i]) {
+                result.push_back({g[i], regionStart(i)});
+            }
+        }
+        return result;
+    }
+
     virtual int getGlobalRegionOffset(const string geomName);
     virtual void getLabelRegions(const string &str, vector<int> &regs, bool sanitize=true);
 

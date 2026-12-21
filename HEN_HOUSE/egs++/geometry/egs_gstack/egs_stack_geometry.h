@@ -372,6 +372,15 @@ public:
         }
     };
 
+    vector<RegionPlacement> getRegionPlacements() const override {
+        vector<RegionPlacement> result;
+        result.reserve(ng);
+        for (int i=0; i<ng; ++i) {
+            result.push_back({g[i], i*nmax});
+        }
+        return result;
+    }
+
     virtual int getGlobalRegionOffset(const string geomName);
     virtual void getLabelRegions(const string &str, vector<int> &regs, bool sanitize=true);
 

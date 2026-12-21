@@ -361,6 +361,10 @@ public:
 
     ~EGS_AEnvelope();
 
+    vector<RegionPlacement> getRegionPlacements() const override {
+        return placements;
+    }
+
     int getGlobalRegFromLocalReg(EGS_BaseGeometry *g, int local_reg);
 
     int getGlobalRegFromLocal(const volcor::GeomRegPairT local) const;
@@ -455,6 +459,7 @@ public:
 
 protected:
 
+    vector<RegionPlacement> placements; //!< Base and original geometries, one per transformation
     EGS_BaseGeometry *base_geom;           //!< The envelope geometry
     vector<EGS_BaseGeometry *> inscribed_geoms; //!< The inscribed geometries
     vector<EGS_AffineTransform *> transforms; //!< The inscribed geometries

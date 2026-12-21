@@ -627,6 +627,16 @@ public:
         return geometries[jg]->getBScaling(ireg - regionStart(jg));
     };
 
+    vector<RegionPlacement> getRegionPlacements() const override {
+        vector<RegionPlacement> result;
+        result.reserve(n_in + 1);
+        result.push_back({g, 0});
+        for (int i=0; i<n_in; ++i) {
+            result.push_back({geometries[i], regionStart(i)});
+        }
+        return result;
+    }
+
     virtual int getGlobalRegionOffset(const string geomName);
     virtual void getLabelRegions(const string &str, vector<int> &regs, bool sanitize=true);
 
