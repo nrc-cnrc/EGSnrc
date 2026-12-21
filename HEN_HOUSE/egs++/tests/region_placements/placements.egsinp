@@ -1,0 +1,137 @@
+:start geometry definition:
+    :start geometry:
+        library = egs_planes
+        type = EGS_Zplanes
+        name = slabs
+        positions = -2 -1 0 1 2
+        :start media input:
+            media = BASE
+            set relative density = 1 0.75
+            set B scaling = 1 0.5
+        :stop media input:
+    :stop geometry:
+
+    :start geometry:
+        library = egs_spheres
+        name = small
+        midpoint = 0 0 -1.5
+        radii = 0.25
+        :start media input:
+            media = SMALL
+        :stop media input:
+    :stop geometry:
+
+    :start geometry:
+        library = egs_spheres
+        name = shells
+        midpoint = 0 0 0.5
+        radii = 0.2 0.4
+        :start media input:
+            media = INNER OUTER
+            set medium = 1 1
+            set relative density = 0 1.25
+            set relative density = 1 1.5
+            set B scaling = 0 1.75
+            set B scaling = 1 2.5
+        :stop media input:
+    :stop geometry:
+
+    :start geometry:
+        library = egs_spheres
+        name = ball
+        radii = 3
+    :stop geometry:
+
+    :start geometry:
+        library = egs_cdgeometry
+        name = cd
+        base geometry = slabs
+        set geometry = 0 small
+        set geometry = 2 4 small
+        set geometry = 2 shells
+    :stop geometry:
+
+    :start geometry:
+        library = egs_cdgeometry
+        name = compact_cd
+        base geometry = slabs
+        new indexing style = 1
+        set geometry = 3 small
+        set geometry = 2 shells
+        set geometry = 0 small
+    :stop geometry:
+
+    :start geometry:
+        library = egs_genvelope
+        name = envelope
+        base geometry = ball
+        inscribed geometries = small shells
+    :stop geometry:
+
+    :start geometry:
+        library = egs_genvelope
+        name = compact_envelope
+        base geometry = ball
+        new indexing style = 1
+        inscribed geometries = small shells
+    :stop geometry:
+
+    :start geometry:
+        library = egs_gtransformed
+        name = copy
+        my geometry = shells
+        :start transformation:
+            translation = 0 0 1
+        :stop transformation:
+    :stop geometry:
+
+    :start geometry:
+        library = egs_gunion
+        name = priority
+        geometries = ball shells small
+        priorities = 1 3 2
+    :stop geometry:
+
+    :start geometry:
+        library = egs_gstack
+        name = stack
+        geometries = small shells
+    :stop geometry:
+
+    :start geometry:
+        library = egs_genvelope
+        name = nested
+        base geometry = ball
+        inscribed geometries = compact_cd
+    :stop geometry:
+
+    :start geometry:
+        library = egs_autoenvelope
+        name = copies
+        base geometry = ball
+        :start inscribed geometry:
+            inscribed geometry name = shells
+            :start transformations:
+                :start transformation:
+                    translation = -1 0 0
+                :stop transformation:
+                :start transformation:
+                    translation = 1 0 0
+                :stop transformation:
+            :stop transformations:
+            :start region discovery:
+                action = discover
+                density of random points (cm^-3) = 1E4
+                :start shape:
+                    type = box
+                    box size = 1 1 1
+                    :start transformation:
+                        translation = 0 0 0.5
+                    :stop transformation:
+                :stop shape:
+            :stop region discovery:
+        :stop inscribed geometry:
+    :stop geometry:
+
+    simulation geometry = nested
+:stop geometry definition:
