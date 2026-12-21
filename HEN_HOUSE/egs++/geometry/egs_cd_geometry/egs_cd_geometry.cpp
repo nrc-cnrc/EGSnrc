@@ -303,28 +303,18 @@ extern "C" {
         // Look for the named geometry in the set geometries
         for (int i=0; i<nbase; i++) {
             if (g[i] && g[i]->getName() == geomName) {
-                int shift = 0;
-                if (new_indexing) {
-                    shift = local_start[i];
-                }
-                else {
-                    shift = i*nmax;
-                }
-                return shift;
+                return regionStart(i);
             }
         }
 
-        // If it's not found above, search through the set geometries in case they are composite geometries
+        // Empty base regions have no child to search.
         for (int i=0; i<nbase; i++) {
+            if (!g[i]) {
+                continue;
+            }
             int shift = g[i]->getGlobalRegionOffset(geomName);
             if (shift >= 0) {
-                if (new_indexing) {
-                    shift += local_start[i];
-                }
-                else {
-                    shift += i*nmax;
-                }
-                return shift;
+                return regionStart(i) + shift;
             }
         }
 
