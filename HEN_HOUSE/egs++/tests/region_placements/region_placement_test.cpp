@@ -95,6 +95,7 @@ int main() {
     placements("copies", {{"ball", 0}, {"shells", 1}, {"shells", 3}});
     check(geometry("copies")->isWhere(EGS_Vector(-1, 0, 0.5)) == 1, "first copy");
     check(geometry("copies")->isWhere(EGS_Vector(1, 0, 0.5)) == 3, "second copy");
+    placements("smart", {{"slabs", 0}, {"shells", 4}, {"small", 6}});
     placements("priority", {{"shells", 0}, {"small", 2}, {"ball", 4}});
     check(geometry("priority")->isWhere(EGS_Vector(0, 0, 0.5)) == 0, "highest priority wins");
 
@@ -103,6 +104,7 @@ int main() {
     properties("envelope", 3);
     properties("compact_envelope", 2);
     properties("nested", 3);
+    properties("smart", 4);
     EGS_BaseGeometry *cd = geometry("compact_cd");
     check(cd->getRelativeRho(1) == 0.75 && cd->getBScaling(1) == 0.5, "unassigned base region");
     check(cd->getGlobalRegionOffset("absent") == -1, "search past empty slot");

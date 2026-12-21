@@ -99,6 +99,14 @@
     :stop geometry:
 
     :start geometry:
+        library = egs_smart_envelope
+        name = smart
+        base geometry = slabs
+        inscribe geometry = shells 2
+        inscribe geometry = small 0
+    :stop geometry:
+
+    :start geometry:
         library = egs_genvelope
         name = nested
         base geometry = ball
