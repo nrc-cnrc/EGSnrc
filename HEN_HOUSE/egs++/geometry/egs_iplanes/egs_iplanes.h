@@ -477,6 +477,16 @@ public:
     void printInfo() const;
 
     void setRLabels(EGS_Input *input);
+
+    vector<RegionPlacement> getRegionPlacements() const override {
+        vector<RegionPlacement> result;
+        result.reserve(nrep);
+        for (int i=0; i<nrep; ++i) {
+            result.push_back({g, i*ng});
+        }
+        return result;
+    }
+
     virtual void getLabelRegions(const string &str, vector<int> &regs, bool sanitize=true);
 
 protected:

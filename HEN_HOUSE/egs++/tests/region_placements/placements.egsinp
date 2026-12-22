@@ -141,5 +141,110 @@
         :stop inscribed geometry:
     :stop geometry:
 
+    :start geometry:
+        library = egs_spheres
+        name = beads
+        radii = 0.2 0.4
+        :start media input:
+            media = INNER OUTER
+            set medium = 1 1
+        :stop media input:
+    :stop geometry:
+
+    :start geometry:
+        library = egs_gtransformed
+        name = off_axis_beads
+        my geometry = beads
+        :start transformation:
+            translation = 2 0 0
+        :stop transformation:
+    :stop geometry:
+
+    :start geometry:
+        library = egs_dynamic_geometry
+        name = moving
+        base geometry = shells
+        :start motion:
+            control point = 0 0 0 0 0 0 0
+            control point = 1 1 0 0 0 0 0
+        :stop motion:
+    :stop geometry:
+
+    :start geometry:
+        library = egs_ndgeometry
+        type = EGS_XYZRepeater
+        name = xyz_repeater
+        medium = SMALL
+        repeated geometry = beads
+        repeat x = 0 3 3
+        repeat y = 0 2 2
+        repeat z = 0 1 1
+    :stop geometry:
+
+    :start geometry:
+        library = egs_iplanes
+        type = EGS_RadialRepeater
+        name = radial_repeater
+        medium = SMALL
+        repeated geometry = off_axis_beads
+        axis = 0 0 0  0 0 1
+        number of repetitions = 4
+    :stop geometry:
+
+    :start geometry:
+        library = egs_lattice
+        name = lattice
+        base geometry = slabs
+        subgeometry = beads
+        subgeometry index = 2
+        spacing = 1
+    :stop geometry:
+
+    :start geometry:
+        library = egs_lattice
+        type = hexagonal
+        name = hexagonal_lattice
+        base geometry = ball
+        subgeometry = beads
+        subgeometry index = 0
+        spacing = 1
+    :stop geometry:
+
+    # a repeated composite geometry: a radial repeater of an envelope
+    :start geometry:
+        library = egs_spheres
+        name = shield
+        radii = 0.6
+        :start media input:
+            media = BASE
+        :stop media input:
+    :stop geometry:
+
+    :start geometry:
+        library = egs_genvelope
+        name = shielded_beads
+        base geometry = shield
+        inscribed geometries = beads
+    :stop geometry:
+
+    :start geometry:
+        library = egs_gtransformed
+        name = off_axis_shielded_beads
+        my geometry = shielded_beads
+        :start transformation:
+            translation = 2 0 0
+        :stop transformation:
+    :stop geometry:
+
+    :start geometry:
+        library = egs_iplanes
+        type = EGS_RadialRepeater
+        name = composite_repeater
+        medium = SMALL
+        repeated geometry = off_axis_shielded_beads
+        axis = 0 0 0  0 0 1
+        number of repetitions = 4
+    :stop geometry:
+
     simulation geometry = nested
 :stop geometry definition:

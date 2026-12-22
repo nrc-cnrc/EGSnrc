@@ -1959,6 +1959,15 @@ public:
         xyz->setXYZLabels(input);
     }
 
+    vector<RegionPlacement> getRegionPlacements() const override {
+        vector<RegionPlacement> result;
+        result.reserve(nxyz);
+        for (int i=0; i<nxyz; ++i) {
+            result.push_back({g, i*ng});
+        }
+        return result;
+    }
+
     virtual void getLabelRegions(const string &str, vector<int> &regs, bool sanitize=true);
 
 protected:

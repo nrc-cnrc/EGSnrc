@@ -77,6 +77,33 @@ static void properties(const string &name, int first) {
     check(g->getBScaling(-1) == 1, name + " negative index");
 }
 
+// Query the parent in both regions of a copy of the beads that
+// is placed at center, and compare with the regions of its placement.
+static void copy(const string &name, size_t index, const EGS_Vector &center) {
+    EGS_BaseGeometry *g = geometry(name);
+    const auto children = g->getRegionPlacements();
+    if (index >= children.size()) {
+        check(false, name + " copy index");
+        return;
+    }
+    for (int i=0; i<2; ++i) {
+        int region = g->isWhere(center + EGS_Vector(0, 0, i ? 0.3 : 0.1));
+        check(region == children[index].offset + i, name + " isWhere in copy");
+        check(region >= 0 && g->medium(region) == geometry("beads")->medium(i), name + " medium in copy");
+    }
+}
+
+// The first region in g of each placement of the geometry target, at any depth.
+static void find(EGS_BaseGeometry *g, const EGS_BaseGeometry *target, int start, vector<int> &found) {
+    if (g == target) {
+        found.push_back(start);
+        return;
+    }
+    for (const auto &child : g->getRegionPlacements()) {
+        find(child.geometry, target, start + child.offset, found);
+    }
+}
+
 int main() {
     EGS_Input input;
     if (input.setContentFromFile("placements.egsinp") || !EGS_BaseGeometry::createGeometry(&input)) {
@@ -99,12 +126,37 @@ int main() {
     placements("priority", {{"shells", 0}, {"small", 2}, {"ball", 4}});
     check(geometry("priority")->isWhere(EGS_Vector(0, 0, 0.5)) == 0, "highest priority wins");
 
+    placements("moving", {{"shells", 0}});
+    placements("xyz_repeater", {{"beads", 0}, {"beads", 2}, {"beads", 4}, {"beads", 6}, {"beads", 8}, {"beads", 10}});
+    for (int i=0; i<6; ++i) {
+        copy("xyz_repeater", i, EGS_Vector(0.5 + i%3, 0.5 + i/3, 0.5));
+    }
+    check(geometry("xyz_repeater")->isWhere(EGS_Vector(0.01, 0.01, 0.01)) == 12, "space around the xyz copies");
+    placements("radial_repeater", {{"off_axis_beads", 0}, {"off_axis_beads", 2}, {"off_axis_beads", 4}, {"off_axis_beads", 6}});
+    copy("radial_repeater", 0, EGS_Vector(2, 0, 0));
+    copy("radial_repeater", 1, EGS_Vector(0, 2, 0));
+    copy("radial_repeater", 2, EGS_Vector(-2, 0, 0));
+    copy("radial_repeater", 3, EGS_Vector(0, -2, 0));
+    check(geometry("radial_repeater")->isWhere(EGS_Vector(0, 0, 0)) == 8, "space around the radial copies");
+    vector<int> found;
+    find(geometry("composite_repeater"), geometry("beads"), 0, found);
+    check(found == vector<int>({1, 4, 7, 10}), "beads in a repeated envelope");
+    check(geometry("composite_repeater")->isWhere(EGS_Vector(-2, 0, 0.3)) == 8, "shell in a repeated envelope");
+    placements("lattice", {{"slabs", 0}, {"beads", 4}});
+    placements("hexagonal_lattice", {{"ball", 0}, {"beads", 1}});
+    for (const char *name : {"lattice", "hexagonal_lattice"}) {
+        // two copies of the subgeometry, with the same regions
+        copy(name, 1, EGS_Vector(0, 0, 0));
+        copy(name, 1, EGS_Vector(1, 0, 0));
+    }
+
     properties("cd", 4);
     properties("compact_cd", 2);
     properties("envelope", 3);
     properties("compact_envelope", 2);
     properties("nested", 3);
     properties("smart", 4);
+    properties("moving", 0);
     EGS_BaseGeometry *cd = geometry("compact_cd");
     check(cd->getRelativeRho(1) == 0.75 && cd->getBScaling(1) == 0.5, "unassigned base region");
     check(cd->getGlobalRegionOffset("absent") == -1, "search past empty slot");

@@ -522,6 +522,12 @@ public:
         base->finishInitialization();
     };
 
+    // All copies share one block of regions. sub is internal to the lattice, so
+    // report the geometry it transforms.
+    vector<RegionPlacement> getRegionPlacements() const override {
+        return {{base, 0}, {sub->getRegionPlacements().front().geometry, base->regions()}};
+    }
+
     virtual void getLabelRegions(const string &str, vector<int> &regs, bool sanitize=true);
 
 protected:
@@ -957,6 +963,12 @@ public:
         }
         return sub->getBScaling(ireg - base->regions()); // then check sub regions
     };
+
+    // All copies share one block of regions. sub is internal to the lattice, so
+    // report the geometry it transforms.
+    vector<RegionPlacement> getRegionPlacements() const override {
+        return {{base, 0}, {sub->getRegionPlacements().front().geometry, base->regions()}};
+    }
 
     virtual void getLabelRegions(const string &str, vector<int> &regs, bool sanitize=true);
 

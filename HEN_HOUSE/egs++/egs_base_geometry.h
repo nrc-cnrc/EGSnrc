@@ -759,8 +759,16 @@ public:
         For each entry, the child's region i maps to offset + i in this
         geometry. Add offsets along a path to obtain simulation region
         numbers. A child may occur more than once. The result can have gaps
-        (padding or unassigned regions) and does not include components
-        without a contiguous mapping, such as the dimensions of a product.
+        (padding, unassigned regions, or the space around the copies in a
+        repeater) and does not include components without a contiguous
+        mapping, such as the dimensions of a product. A lattice reports its
+        subgeometry once, because all copies in the lattice share the same
+        regions: a quantity scored there is the sum over the copies.
+
+        A placement gives region numbers, not a position. The child uses its
+        own coordinates, which differ from those of this geometry when it is
+        transformed, repeated, or in a lattice or a dynamic geometry.
+
         The default implementation reports no placements, so an empty
         result does not tell a geometry without children from a composite
         geometry that does not report them: an N-dimensional geometry,
@@ -777,7 +785,8 @@ public:
         This searches the children by name and returns the first match it
         finds, which is not always the first placement in region order. It
         returns -1 for a geometry it does not search, e.g. the base geometry
-        of an envelope. Use getRegionPlacements() to find every placement.
+        of an envelope, or the geometry in a repeater or a lattice. Use
+        getRegionPlacements() to find every placement.
     */
     virtual int getGlobalRegionOffset(const string geomName);
 
