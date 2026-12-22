@@ -21,7 +21,6 @@
 ###############################################################################
 */
 
-/*! \file iplanes_hownear_test.cpp
 /*! \file union_faces_test.cpp
  *  \brief Check that particles are not lost at a face that two geometries of a
  *         union share.
