@@ -218,6 +218,8 @@ EGS_RadialRepeater::EGS_RadialRepeater(const EGS_Vector &Xo,
     nrep = np;
     ng = g->regions();
     nreg = nrep*ng + 1;
+    has_rho_scaling = g->hasRhoScaling();
+    has_B_scaling = g->hasBScaling();
     //EGS_Float dphi = 2*M_PI/np;
     R = new EGS_RotationMatrix [nrep];
     EGS_RotationMatrix Ro(A);
