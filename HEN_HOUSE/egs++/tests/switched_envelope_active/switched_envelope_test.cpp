@@ -21,7 +21,6 @@
 ###############################################################################
 */
 
-/*! \file iplanes_hownear_test.cpp
 /*! \file switched_envelope_test.cpp
  *  \brief Check that EGS_ASwitchedEnvelope finds every active geometry, in
  *         whatever order the geometries were activated.
