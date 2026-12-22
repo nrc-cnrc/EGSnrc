@@ -907,7 +907,7 @@ void EGS_ASwitchedEnvelope::setActiveGeometries(vector<int> geom_indexes) {
         if (idx < 0 || idx >= ninscribed) {
             egsFatal("EGS_ASwitchedEnvelope:: %d is not a valid geometry index\n", idx);
         }
-        active_inscribed.push_back(inscribed_geoms[i]);
+        active_inscribed.push_back(inscribed_geoms[idx]);
     }
 
     cur_ptr = geom_indexes[0];

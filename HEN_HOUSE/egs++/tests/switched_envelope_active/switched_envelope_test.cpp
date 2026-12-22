@@ -38,6 +38,9 @@
  * every sphere must be in an inscribed geometry. With one geometry active,
  * only the centre of that sphere must be.
  *
+ * It also activates two geometries by a list of their indexes and checks that
+ * these two are active.
+ *
  * Exit status 0 if every check passes.
  */
 
@@ -164,6 +167,19 @@ int main() {
         }
     }
     ok = check("one active at a time", alone, nplaces) && ok;
+
+    // the geometries of a list of indexes, not as many from the first one on
+    vector<int> two;
+    two.push_back(5);
+    two.push_back(2);
+    envelope->setActiveGeometries(two);
+    bool listed = found(envelope, nbase) == 2;
+    for (int i = 0; i < 2; i++) {
+        listed = listed && envelope->isWhere(EGS_Vector(two[i] + 0.5, 0, 0)) >= nbase;
+    }
+    printf("%s active by a list of indexes: places 5 and 2 %s\n",
+           listed ? "PASS" : "FAIL", listed ? "found" : "expected");
+    ok = listed && ok;
 
     return ok ? 0 : 1;
 }
