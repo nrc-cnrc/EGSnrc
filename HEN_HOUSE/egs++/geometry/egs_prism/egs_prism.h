@@ -217,10 +217,8 @@ public:
             else if (up < -boundaryTolerance) {
                 tt = (d1 - d)/up;
             }
-            else {
-                tt = 0;
-            }
-            if (tt <= t) {
+            // parallel to the end planes: they are never reached
+            if (tt <= t && tt < veryFar) {
                 if (tt > 0) {
                     t = tt+boundaryTolerance;
                 }
