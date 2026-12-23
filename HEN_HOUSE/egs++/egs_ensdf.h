@@ -496,6 +496,15 @@ would be used.
 221FR T        13.877-15.639                     XLB
 221FR T        16.752-17.799                     XLG
 \endverbatim
+For a range of energies, the middle of the range is used. A range can also be
+split over two lines without an intensity. In the case below, both lines would
+be used with an energy of 4.8815 keV. If only one end of a range is given, the
+energy of that end is used.
+\verbatim
+137BA T        3.954-5.809        0.90     5     XL (total)
+137BA T        3.954                             XLL
+137BA T         -5.809                           XLG
+\endverbatim
 
 The ensdf class has been tested on radionuclide data from
 <a href="http://www.nucleide.org/DDEP_WG/DDEPdata.htm">LNHB DDEP</a>.
