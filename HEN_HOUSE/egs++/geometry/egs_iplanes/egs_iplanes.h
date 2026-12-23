@@ -450,20 +450,34 @@ public:
 
     EGS_Float hownear(int ireg, const EGS_Vector &x) {
         if (ireg < 0) {
-            egsFatal("EGS_RadialRepeater::hownear: position can not"
-                     " be outside\n");
-            return 0;
+            // The repeater fills all space. A CD geometry asks with -1 for a
+            // position outside of the base region that holds the repeater.
+            ireg = isWhere(x);
         }
         if (ireg < nreg-1) {  // in the repeated geometry
             int ir = ireg/ng;
             int il = ireg - ir*ng;
-            EGS_Vector xp = x*R[ir];
+            EGS_Vector xp = (x-xo)*R[ir];
             return g->hownear(il,xp);
         }
         // outside of the replicas
         int ir = iplanes->isWhere(x);
-        EGS_Vector xp = x*R[ir];
-        return g->hownear(-1,xp);
+        EGS_Vector xp = (x-xo)*R[ir];
+        EGS_Float t = g->hownear(-1,xp);
+        if (t <= iplanes->hownear(ir,x)) {
+            return t;
+        }
+        // The replica of a sector next to this one can be closer. Those of
+        // the other sectors cannot: they are the same replica, rotated
+        // further away.
+        for (int j=ir+nrep-1; j<=ir+nrep+1; j+=2) {
+            EGS_Vector xj = (x-xo)*R[j%nrep];
+            EGS_Float tj = g->hownear(-1,xj);
+            if (tj < t) {
+                t = tj;
+            }
+        }
+        return t;
     };
 
     int getMaxStep() const {
@@ -475,6 +489,44 @@ public:
     };
 
     void printInfo() const;
+
+    bool isRealRegion(int ireg) const {
+        if (ireg < 0 || ireg >= nreg) {
+            return false;
+        }
+        return ireg == nreg-1 || g->isRealRegion(ireg%ng);
+    };
+
+    // The last region is the space around the copies. The other regions have
+    // the properties of the repeated geometry.
+    bool hasBooleanProperty(int ireg, EGS_BPType prop) const {
+        if (ireg >= 0 && ireg < nreg-1 && g->hasBooleanProperty(ireg%ng,prop)) {
+            return true;
+        }
+        return EGS_BaseGeometry::hasBooleanProperty(ireg,prop);
+    };
+
+    bool hasRhoScaling() override {
+        return has_rho_scaling || g->hasRhoScaling();
+    };
+
+    EGS_Float getRelativeRho(int ireg) const {
+        if (ireg >= 0 && ireg < nreg-1) {
+            return g->getRelativeRho(ireg%ng);
+        }
+        return EGS_BaseGeometry::getRelativeRho(ireg);
+    };
+
+    EGS_Float getBScaling(int ireg) const {
+        if (ireg >= 0 && ireg < nreg-1) {
+            return g->getBScaling(ireg%ng);
+        }
+        return 1;
+    };
+
+    void finishInitialization() override {
+        g->finishInitialization();
+    };
 
     void setRLabels(EGS_Input *input);
     virtual void getLabelRegions(const string &str, vector<int> &regs, bool sanitize=true);

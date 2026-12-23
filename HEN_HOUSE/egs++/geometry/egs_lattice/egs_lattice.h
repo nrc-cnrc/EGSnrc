@@ -843,63 +843,22 @@ public:
             dist=(temp<dist)?temp:dist;
         }
         else if (ireg == ind) {
-            // Check all nearby geometries, making use of the 4 Bravais lattice substructure of the geometry
-            EGS_Float i,j,k;
-            EGS_Float r3a = 2.0*gap, hgap = gap/2.0, ha = a/2.0;
-            EGS_Vector x0[8];
-
-            // Calculate the edge of an oblique rhombic prism formed around x
-            i = a*(floor(x.x/a));
-            j = r3a*(round(x.y/r3a));
-            k = r3a*(round(x.z/r3a));
-
-            // One of the following 4 trigonal trapezohedrons must enclose x, they all share an edge defined
-            // as (i,j,k) to (i+a,j,k) and can recurse through all space
-            if (x.y<=j && x.z<=k)
-                EGS_Vector x0[8] = {EGS_Vector(i,j,k),
-                                    EGS_Vector(i-ha,j-gap,k),
-                                    EGS_Vector(i,j-gap-hgap,k-gap),
-                                    EGS_Vector(i+ha,j-hgap,k-gap),
-                                    EGS_Vector(i+a,j,k),
-                                    EGS_Vector(i+ha,j-gap,k),
-                                    EGS_Vector(i+a,j-gap-hgap,k-gap),
-                                    EGS_Vector(i+a+ha,j-hgap,k-gap)
-                                   };
-            else if (x.y>j && x.z<=k)
-                EGS_Vector x0[8] = {EGS_Vector(i,j,k),
-                                    EGS_Vector(i+ha,j+gap,k),
-                                    EGS_Vector(i+a,j+hgap,k-gap),
-                                    EGS_Vector(i+ha,j-hgap,k-gap),
-                                    EGS_Vector(i+a,j,k),
-                                    EGS_Vector(i+a+ha,j+gap,k),
-                                    EGS_Vector(i+a+a,j+hgap,k-gap),
-                                    EGS_Vector(i+a+ha,j-hgap,k-gap)
-                                   };
-            else if (x.y<j && x.z>k)
-                EGS_Vector x0[8] = {EGS_Vector(i,j,k),
-                                    EGS_Vector(i+ha,j-gap,k),
-                                    EGS_Vector(i,j-gap-hgap,k+gap),
-                                    EGS_Vector(i-ha,j-hgap,k+gap),
-                                    EGS_Vector(i+a,j,k),
-                                    EGS_Vector(i+a+ha,j-gap,k),
-                                    EGS_Vector(i+a,j-gap-hgap,k+gap),
-                                    EGS_Vector(i+ha,j-hgap,k+gap)
-                                   };
-            else //(x.y>j && x.z>k)
-                EGS_Vector x0[8] = {EGS_Vector(i,j,k),
-                                    EGS_Vector(i-ha,j+gap,k),
-                                    EGS_Vector(i-a,j+hgap,k+gap),
-                                    EGS_Vector(i-ha,j-hgap,k+gap),
-                                    EGS_Vector(i+a,j,k),
-                                    EGS_Vector(i+ha,j+gap,k),
-                                    EGS_Vector(i,j+hgap,k+gap),
-                                    EGS_Vector(i+ha,j-hgap,k+gap)
-                                   };
-            for (int i = 0; i < 8; i++) {
-                sub->setTransformation(x0[i]);
-                temp = sub->hownear(-1,x);
-                if (temp < dist) {
-                    dist = temp;
+            // The copies form four rectangular lattices with spacings of a, r3a
+            // and r3a. In each one, check the 8 copies around x, as in
+            // EGS_Lattice. These are the positions that closestPoint() uses.
+            const EGS_Float r3a = 2.0*gap;
+            const EGS_Float shift[4][3] = {{0,0,0}, {0.5,0.5,0}, {0,0.25,0.5}, {0.5,-0.25,0.5}};
+            for (int l = 0; l < 4; l++) {
+                EGS_Float i = floor(x.x/a - shift[l][0]) + shift[l][0];
+                EGS_Float j = floor(x.y/r3a - shift[l][1]) + shift[l][1];
+                EGS_Float k = floor(x.z/r3a - shift[l][2]) + shift[l][2];
+                for (int c = 0; c < 8; c++) {
+                    EGS_Vector p(a*(i + (c&1)), r3a*(j + ((c>>1)&1)), r3a*(k + (c>>2)));
+                    sub->setTransformation(p);
+                    temp = sub->hownear(-1,x);
+                    if (temp < dist) {
+                        dist = temp;
+                    }
                 }
             }
         }
@@ -938,6 +897,28 @@ public:
     };
     void addBooleanProperty(int bit, int start, int end, int step=1) {
         base->addBooleanProperty(bit,start,end,step);
+    };
+
+    bool hasRhoScaling() override {
+        if (has_rho_scaling) {
+            return has_rho_scaling;
+        }
+
+        bool hasRS = sub->hasRhoScaling();
+        if (hasRS) {
+            has_rho_scaling = hasRS;
+            return has_rho_scaling;
+        }
+        else {
+            hasRS = base->hasRhoScaling();
+            has_rho_scaling = hasRS;
+            return has_rho_scaling;
+        }
+    };
+
+    void finishInitialization() override {
+        sub->finishInitialization();
+        base->finishInitialization();
     };
 
     EGS_Float getRelativeRho(int ireg) const {

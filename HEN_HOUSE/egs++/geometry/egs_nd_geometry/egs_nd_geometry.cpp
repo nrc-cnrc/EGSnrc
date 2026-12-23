@@ -1111,6 +1111,8 @@ EGS_XYZRepeater::EGS_XYZRepeater(EGS_Float xmin, EGS_Float xmax,
     nxyz = nx*ny*nz;
     ng = g->regions();
     nreg = nxyz*ng + 1;
+    has_rho_scaling = g->hasRhoScaling();
+    has_B_scaling = g->hasBScaling();
     translation = new EGS_Vector [nxyz];
     for (int ix=0; ix<nx; ix++)
         for (int iy=0; iy<ny; iy++)

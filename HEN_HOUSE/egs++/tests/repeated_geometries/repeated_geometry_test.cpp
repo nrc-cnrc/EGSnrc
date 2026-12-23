@@ -1,0 +1,171 @@
+/*
+###############################################################################
+#
+#  Test of the properties and hownear of repeaters and lattices
+#
+#  This file is part of EGSnrc.
+#
+#  EGSnrc is free software: you can redistribute it and/or modify it under
+#  the terms of the GNU Affero General Public License as published by the
+#  Free Software Foundation, either version 3 of the License, or (at your
+#  option) any later version.
+#
+#  EGSnrc is distributed in the hope that it will be useful, but WITHOUT ANY
+#  WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+#  FOR A PARTICULAR PURPOSE.  See the GNU Affero General Public License for
+#  more details.
+#
+#  You should have received a copy of the GNU Affero General Public License
+#  along with EGSnrc. If not, see <http://www.gnu.org/licenses/>.
+#
+###############################################################################
+*/
+
+#include "egs_base_geometry.h"
+#include "egs_input.h"
+#include <cmath>
+#include <iostream>
+#include <random>
+
+using namespace std;
+
+static int failures = 0;
+
+static void check(bool ok, const string &what) {
+    if (!ok) {
+        cerr << "FAIL " << what << endl;
+        ++failures;
+    }
+}
+
+static EGS_BaseGeometry *geometry(const string &name) {
+    EGS_BaseGeometry *g = EGS_BaseGeometry::getGeometry(name);
+    if (!g) {
+        egsFatal("Missing geometry %s\n", name.c_str());
+    }
+    return g;
+}
+
+// The density and field scaling of the shells in the copy around center, and
+// of the space around the copies at the point outside.
+static void properties(const string &name, const EGS_Vector &center, const EGS_Vector &outside) {
+    EGS_BaseGeometry *g = geometry(name);
+    check(g->hasRhoScaling(), name + " has density scaling");
+    check(g->hasBScaling(), name + " has field scaling");
+    for (int i=0; i<2; ++i) {
+        int region = g->isWhere(center + EGS_Vector(0, 0, i ? 0.3 : 0.1));
+        check(g->getRelativeRho(region) == (i ? 1.5 : 1.25), name + " density");
+        check(g->getBScaling(region) == (i ? 2.5 : 1.75), name + " field scaling");
+        check(g->hasBooleanProperty(region, 1) == (i == 1), name + " flag");
+    }
+    int region = g->isWhere(outside);
+    check(g->getRelativeRho(region) == 1, name + " density around the copies");
+    check(g->getBScaling(region) == 1, name + " field scaling around the copies");
+    check(!g->hasBooleanProperty(region, 1), name + " flag around the copies");
+}
+
+// hownear must not be larger than the distance to a boundary in any direction.
+// Sample points in a cube around center and directions, and compare hownear
+// with the shortest howfar.
+static void nearest(const string &name, const EGS_Vector &center, double half) {
+    EGS_BaseGeometry *g = geometry(name);
+    mt19937 rndm(1);
+    uniform_real_distribution<double> uniform(-1, 1);
+    int points = 0, too_long = 0;
+    for (int i=0; i<1000; ++i) {
+        double px = uniform(rndm), py = uniform(rndm), pz = uniform(rndm);
+        EGS_Vector x = center + EGS_Vector(px, py, pz)*half;
+        int region = g->isWhere(x);
+        if (region < 0) {
+            continue;
+        }
+        ++points;
+        EGS_Float shortest = 1e30;
+        for (int j=0; j<500; ++j) {
+            double w = uniform(rndm), phi = M_PI*uniform(rndm), s = sqrt(1 - w*w);
+            EGS_Float t = 1e30;
+            if (g->howfar(region, x, EGS_Vector(s*cos(phi), s*sin(phi), w), t) != region && t < shortest) {
+                shortest = t;
+            }
+        }
+        EGS_Float t = g->hownear(region, x);
+        if (t < -1e-6 || t > shortest + 1e-6) {
+            ++too_long;
+        }
+    }
+    cout << name << ": hownear wrong at " << too_long << " of " << points << " points" << endl;
+    check(points > 900 && !too_long, name + " hownear");
+}
+
+// Densities from a file are read by finishInitialization. The voxels have the
+// regions first and first+1. Their density relative to the medium is not known
+// here, because the densities of the media are not, but it changes from 1.
+static void voxels(const string &name, int first) {
+    EGS_BaseGeometry *g = geometry(name);
+    g->finishInitialization();
+    check(g->hasRhoScaling(), name + " has density scaling");
+    check(g->getRelativeRho(first) != 1 && g->getRelativeRho(first+1) != 1, name + " density");
+}
+
+int main() {
+    EGS_Input input;
+    if (input.setContentFromFile("repeated.egsinp") || !EGS_BaseGeometry::createGeometry(&input)) {
+        return 1;
+    }
+    geometry("shells")->setBooleanProperty(1, 1, 1);
+
+    properties("radial", EGS_Vector(0, 2, 0), EGS_Vector(0, 0, 0));
+    properties("radial_moved_axis", EGS_Vector(10, 2, 0), EGS_Vector(10, 0, 0));
+    properties("xyz", EGS_Vector(1, 0, -1), EGS_Vector(0.5, 0.5, 0.5));
+    properties("cubic", EGS_Vector(1, 0, -1), EGS_Vector(0.5, 0.5, 0.5));
+    properties("hexagonal", EGS_Vector(1, 0, 0), EGS_Vector(0.5, 0, 0));
+
+    properties("cubic_in_shell", EGS_Vector(2, 0, 0), EGS_Vector(2.5, 0.5, 0.5));
+    properties("hexagonal_in_shell", EGS_Vector(2, 0, 0), EGS_Vector(1.5, 0, 0));
+
+    // the copies of a geometry with an unused region
+    EGS_BaseGeometry *shells = geometry("sleeved_shells");
+    int n = shells->regions();
+    check(n == 6 && !shells->isRealRegion(5), "unused region of a CD geometry");
+    for (const char *name : {"xyz_cd", "radial_cd"}) {
+        EGS_BaseGeometry *g = geometry(name);
+        int last = g->regions() - 1;
+        for (int i=0; i<last; ++i) {
+            check(g->isRealRegion(i) == shells->isRealRegion(i%n), string(name) + " real regions");
+        }
+        check(g->isRealRegion(last), string(name) + " region around the copies");
+        check(!g->isRealRegion(last+1) && !g->isRealRegion(-1), string(name) + " no other regions");
+    }
+
+    // empty base regions of a repeated CD geometry
+    geometry("xyz_empty")->finishInitialization();
+    check(!geometry("xyz_empty")->hasRhoScaling(), "xyz_empty has no density scaling");
+
+    // A CD geometry asks for hownear with region -1 when the particle is on
+    // its surface.
+    EGS_Vector surface(3, 0.5, 0.5);
+    EGS_BaseGeometry *many = geometry("radial_many");
+    check(many->hownear(-1, surface) == many->hownear(many->isWhere(surface), surface), "radial hownear from outside");
+    geometry("radial_in_box")->hownear(-1, surface);
+
+    voxels("xyz_voxels", 0);
+    voxels("radial_voxels", 0);
+    voxels("cubic_voxels", 1);
+    voxels("hexagonal_voxels", 1);
+
+    nearest("radial", EGS_Vector(0, 0, 0), 3);
+    nearest("radial_moved_axis", EGS_Vector(10, 0, 0), 3);
+    nearest("radial_off_center", EGS_Vector(0, 0, 0), 3);
+    nearest("radial_other_side", EGS_Vector(0, 0, 0), 3);
+    nearest("radial_cd", EGS_Vector(0, 0, 0), 3);
+    nearest("radial_in_box", EGS_Vector(0, 0, 0), 3);
+    nearest("xyz", EGS_Vector(0, 0, 0), 1.5);
+    nearest("xyz_bars", EGS_Vector(0, 0, 0), 1.5);
+    nearest("xyz_cd", EGS_Vector(0, 0, 0), 1.5);
+    nearest("cubic", EGS_Vector(0, 0, 0), 3);
+    nearest("hexagonal", EGS_Vector(0, 0, 0), 3);
+    nearest("hexagonal_off_center", EGS_Vector(0, 0, 0), 3);
+
+    cout << "Repeated geometry failures: " << failures << endl;
+    return failures ? 1 : 0;
+}

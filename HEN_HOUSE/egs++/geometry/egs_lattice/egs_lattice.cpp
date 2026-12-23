@@ -83,7 +83,8 @@ EGS_Lattice::EGS_Lattice(EGS_BaseGeometry *B, EGS_BaseGeometry *S, int i, EGS_Fl
     type += " with a lattice of ";
     type += sub->getType();
     nreg            = base->regions() + sub->regions();
-    has_rho_scaling = base->hasRhoScaling();
+    has_rho_scaling = base->hasRhoScaling() || sub->hasRhoScaling();
+    has_B_scaling   = base->hasBScaling() || sub->hasBScaling();
     maxStep         = base->regions()+1000000*sub->regions(); // Arbitrary step-length because I can't
 };                                                            // think of an elegant way to do this
 
@@ -142,7 +143,8 @@ EGS_Hexagonal_Lattice::EGS_Hexagonal_Lattice(EGS_BaseGeometry *B, EGS_BaseGeomet
     type += sub->getType();
     gap             = a*sqrt(3.0)/2.0;
     nreg            = base->regions() + sub->regions();
-    has_rho_scaling = base->hasRhoScaling();
+    has_rho_scaling = base->hasRhoScaling() || sub->hasRhoScaling();
+    has_B_scaling   = base->hasBScaling() || sub->hasBScaling();
     maxStep         = base->regions()+1000000*sub->regions(); // Arbitrary step-length because I can't
 };                                                            // think of an elegant way to do this
 
