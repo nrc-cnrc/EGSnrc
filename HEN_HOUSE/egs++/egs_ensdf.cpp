@@ -1472,6 +1472,34 @@ void EGS_Ensdf::normalizeIntensities() {
     }
 }
 
+// Add one x-ray or Auger line with the mean energy and mean intensity of the
+// lines of a multi-line record, and clear these
+static void addMultilineRecord(vector<double> &lineEnergies, vector<double> &lineIntensities,
+                               vector<double> &energies, vector<double> &intensities) {
+    double energySum = 0;
+    double intensitySum = 0;
+    unsigned int numNonzeroE = 0;
+    unsigned int numNonzeroI = 0;
+    for (size_t i=0; i < lineEnergies.size(); ++i) {
+        if (lineEnergies[i] > 0) {
+            energySum += lineEnergies[i];
+            numNonzeroE++;
+        }
+    }
+    for (size_t i=0; i < lineIntensities.size(); ++i) {
+        if (lineIntensities[i] > epsilon) {
+            intensitySum += lineIntensities[i];
+            numNonzeroI++;
+        }
+    }
+    if (numNonzeroE > 0 && numNonzeroI > 0) {
+        energies.push_back(energySum / numNonzeroE);
+        intensities.push_back(intensitySum / numNonzeroI);
+    }
+    lineEnergies.clear();
+    lineIntensities.clear();
+}
+
 void EGS_Ensdf::getEmissionsFromComments() {
     if (verbose) {
         egsInformation("EGS_Ensdf::getEmissionsFromComments: Attempting to obtain x-ray and Auger emissions from the ENSDF comments. This assumes a particular comment format...\n");
@@ -1560,44 +1588,9 @@ void EGS_Ensdf::getEmissionsFromComments() {
                     if ((xrayContinues || augerContinues)
                             && multilineEnergies.size() > 0) {
 
-                        double energySum = 0;
-                        double intensitySum = 0;
-                        unsigned int numNonzeroE = 0;
-                        unsigned int numNonzeroI = 0;
-                        for (unsigned int i=0; i < multilineEnergies.size(); ++i) {
-                            if (multilineEnergies[i] > 0) {
-                                energySum += multilineEnergies[i];
-                                numNonzeroE++;
-                            }
-                        }
-                        for (unsigned int i=0; i < multilineIntensities.size(); ++i) {
-                            if (multilineIntensities[i] > epsilon) {
-                                intensitySum += multilineIntensities[i];
-                                numNonzeroI++;
-                            }
-                        }
-                        double energy;
-                        if (numNonzeroE > 0) {
-                            energy = energySum / numNonzeroE;
-                        }
-                        double intensity;
-                        if (numNonzeroI > 0) {
-                            intensity = intensitySum / numNonzeroI;
-                        }
-
-                        if (numNonzeroE > 0 && numNonzeroI > 0) {
-                            if (xrayContinues) {
-                                xrayEnergies.push_back(energy);
-                                xrayIntensities.push_back(intensity);
-                            }
-                            else {
-                                augerEnergies.push_back(energy);
-                                augerIntensities.push_back(intensity);
-                            }
-                        }
-
-                        multilineEnergies.clear();
-                        multilineIntensities.clear();
+                        addMultilineRecord(multilineEnergies, multilineIntensities,
+                                           xrayContinues ? xrayEnergies : augerEnergies,
+                                           xrayContinues ? xrayIntensities : augerIntensities);
                     }
 
                     xrayContinues = false;
@@ -1696,6 +1689,13 @@ void EGS_Ensdf::getEmissionsFromComments() {
                     }
                 }
             }
+        }
+
+        // No line follows if the last comments end with a multi-line record
+        if (comment + 1 == myCommentRecords.end() && (xrayContinues || augerContinues)) {
+            addMultilineRecord(multilineEnergies, multilineIntensities,
+                               xrayContinues ? xrayEnergies : augerEnergies,
+                               xrayContinues ? xrayIntensities : augerIntensities);
         }
     }
 }
