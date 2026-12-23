@@ -109,6 +109,7 @@ A polygon shape is defined using
 \endverbatim
 and delivers points uniformely distributed
 within a polygon in the xy-plane at z=0.
+The sides of the polygon must not cross or touch each other.
 When 3 2D points are given, the actual shape being
 constructed will be EGS_TriangleShape.
 For polygons in other planes, attach an \link EGS_AffineTransform affine
@@ -122,7 +123,7 @@ public:
                      EGS_ObjectFactory *f=0);
     ~EGS_PolygonShape() {
         if (n > 0) {
-            for (int j=0; j<n-2; j++) {
+            for (int j=0; j<n; j++) {
                 delete triangle[j];
             }
             delete [] triangle;
