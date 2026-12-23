@@ -164,7 +164,12 @@ void EGS_ConfigurationPage::selectConfigurationFile() {
 #endif
   QString start_dir;
   if( le_configuration->text().isEmpty() ) {
-    if( le_henhouse->text().isEmpty() )
+    // config files are kept next to $EGS_CONFIG (the user's EGSnrc profile),
+    // or in HEN_HOUSE/specs for older installations
+    QString env_conf = QString::fromLocal8Bit( qgetenv("EGS_CONFIG") );
+    if( !env_conf.isEmpty() )
+      start_dir = QFileInfo(env_conf).absolutePath();
+    else if( le_henhouse->text().isEmpty() )
       start_dir = QDir::homePath();
     else
       start_dir = le_henhouse->text() + QDir::separator() + "specs";

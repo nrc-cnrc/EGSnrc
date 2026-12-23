@@ -150,7 +150,38 @@ else
 EOF
 fi
 
-ofile=${hen_house}specs/egspp_${my_machine}.conf
+ofile=$(dirname "$egs_config")/egspp_${my_machine}.conf
+
+# Makefiles include $(SPEC_DIR)egspp_$(my_machine).conf. When the config file
+# is kept outside of HEN_HOUSE/specs/ (in the user's XDG profile), leave a stub
+# under that name in HEN_HOUSE/specs/ which forwards to the real file through
+# USER_SPEC_DIR (defined in the config file).
+#
+stub=${hen_house}specs/egspp_${my_machine}.conf
+if test "$(cd "$(dirname "$egs_config")" && pwd)" != "$(cd "${hen_house}specs" && pwd)"; then
+    if test -f $stub && ! grep -q "EGSnrc C++ config stub" $stub; then
+        echo "Keeping the existing $stub as $stub.orig" >&2
+        mv -f $stub $stub.orig
+    fi
+    cat >$stub <<EOF
+###############################################################################
+#
+#  EGSnrc C++ config stub
+#
+#  Created by $my_name on $(date)
+#
+#  The C++ config for the machine config named '$my_machine' is stored next to
+#  that config file, in the directory USER_SPEC_DIR of the active EGS_CONFIG
+#  (in the user's EGSnrc profile, see \$XDG_CONFIG_HOME/EGSnrc/). This stub
+#  lets Makefiles keep including \$(SPEC_DIR)egspp_\$(my_machine).conf.
+#
+###############################################################################
+
+ifneq (\$(USER_SPEC_DIR),\$(SPEC_DIR))
+include \$(USER_SPEC_DIR)egspp_\$(my_machine).conf
+endif
+EOF
+fi
 
 while true; do
 
@@ -168,7 +199,7 @@ fi
 if test $create_config=yes; then
 
 memory_model="-mcmodel=medium"
-system_name=$(uname -s | sed ":/:_:g" | tr '[:upper:]' '[:lower:]')
+system_name=$(uname -s | sed 's:/:_:g' | tr '[:upper:]' '[:lower:]')
 if test "x$system_name" = xdarwin; then
     memory_model=""
 fi

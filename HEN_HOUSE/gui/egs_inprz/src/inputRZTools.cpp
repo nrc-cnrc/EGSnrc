@@ -204,13 +204,18 @@ QString inputRZImpl::get_initial_usercode_area( QString* name )
 
 void inputRZImpl::updateConfiguration( const QString & conf ){
  QString confi = conf;
- // Get current config file directory
- if (!HEN_HOUSE.isEmpty()){
+ // Config files are looked up in the directory of the current config file:
+ // the user's EGSnrc profile ($XDG_CONFIG_HOME/EGSnrc/profiles/<name>/specs),
+ // or $HEN_HOUSE/specs for older installations.
+ QString confPath = ironIt(conf);
+ int lastSep = confPath.lastIndexOf( QDir::separator() );
+ if ( lastSep >= 0 ) {
+    CONFdir = confPath.left( lastSep + 1 );
+    confi   = confPath.mid( lastSep + 1 ); // the combo box shows the file name only
+ }
+ else if ( CONFdir.isEmpty() && !HEN_HOUSE.isEmpty() ) {
     CONFdir = ironIt( HEN_HOUSE     + QDir::separator() +
                    (QString)"specs" + QDir::separator());
-    // Here we remove any path to the config file.
-    // It is mandatory to have it in $HEN_HOUSE/specs !!!!
-    confi.remove(0, 1+ ironIt(confi).lastIndexOf( QDir::separator()) );
  }
 
  CONFcomboBox->setEditText( confi );
@@ -245,10 +250,6 @@ void inputRZImpl::updateConfiguration( const QString & conf ){
       (QString)"<br>Variable EGS_HOME not found in configuration file"
       + EGS_CONFIG + (QString)"<br>";
  }
-
- // Update config file directory
- CONFdir = ironIt( HEN_HOUSE        + QDir::separator() +
-                   QString("specs") + QDir::separator());
 
 //  //Update config file combo box if needed
 //  confi.remove(0, 1+ ironIt(confi).lastIndexOf( QDir::separator()) );
@@ -313,7 +314,8 @@ void inputRZImpl::SetInitialDir()
  SPECdir = ironIt( HEN_HOUSE +  SEP + "spectra" + SEP + "egsnrc");
  RDISTdir= ironIt( GetCurrentDir( usercodename   , EGS_HOME, HEN_HOUSE ) );
  PHSPdir = ironIt( GetCurrentDir( ""             , EGS_HOME, HEN_HOUSE ) );
- CONFdir = ironIt( HEN_HOUSE + SEP + "specs" +SEP );
+ if ( CONFdir.isEmpty() )
+     CONFdir = ironIt( HEN_HOUSE + SEP + "specs" +SEP );
 
  PEGSdir = GetPEGSDir( PEGSfileName,
            ironIt( HEN_HOUSE + SEP + "pegs4" + SEP + "data" + SEP ),
