@@ -368,11 +368,15 @@ extern "C" {
         setBaseGeometryInputs(false);
 
         geomBlockInput->getSingleInput("library")->setValues({"egs_genvelope"});
+        geomBlockInput->addSingleInput("boundary tolerance", false, "The distance, in cm, within which a particle is considered to be on a boundary of this geometry. Defaults to the egs++ distance epsilon.");
 
         // Format: name, isRequired, description, vector string of allowed values
         auto typePtr = geomBlockInput->addSingleInput("type", false, "The type of envelope", {"EGS_FastEnvelope"});
         geomBlockInput->addSingleInput("base geometry", true, "The name of a previously defined geometry");
-        geomBlockInput->addSingleInput("inscribed geometries", true, "A list of names of previously defined geometries, must be stictly inside the envelope");
+        auto inscribedPtr = geomBlockInput->addSingleInput("inscribed geometries", true, "A list of names of previously defined geometries, must be stictly inside the envelope");
+        auto inRegionsPtr = geomBlockInput->addSingleInput("inscribe in regions", false, "The name of a previously defined geometry to place inside the base geometry, followed by a list of the regions of the base geometry that it is inscribed in. Repeat this input for each inscribed geometry. If used, a fast envelope is created and the 'inscribed geometries' input is ignored.");
+        inscribedPtr->addDependency(inRegionsPtr, "", true);
+        geomBlockInput->addSingleInput("new indexing style", false, "Set to 1 to use the new indexing style for the regions of the inscribed geometries. Defaults to 0.", {"0", "1"});
     }
 
     EGS_ENVELOPEG_EXPORT string getExample() {

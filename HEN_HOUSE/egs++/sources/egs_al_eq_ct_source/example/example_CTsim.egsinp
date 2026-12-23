@@ -41,6 +41,7 @@
     :start source:
         library = egs_al_eq_ct_source
         name = my_al_equivalent_ct_source
+        charge = 0 # photons
         distance = 54.1 # Abstand Quelle-Isontrum in cm
         collimation = 4 # Kollimation in cm
         bowtie distribution = 201110_attenuationData_100kV_body.dat # Bowtie distribution
@@ -48,7 +49,6 @@
         :start spectrum:
             type = tabulated spectrum
             spectrum file = 201110_HVLDyn_spec_100kV_body.spectrum # base spectrum
-            charge = 0 # photons
         :stop spectrum:
 
     :stop source:
@@ -70,7 +70,7 @@
         name = tracks
         library = egs_track_scoring
         start scoring   = 0
-        stop  scoring   = 5000
+        stop scoring    = 5000
         buffer size     = 5000
     :stop ausgab object:
 

@@ -689,6 +689,7 @@ extern "C" {
         setBaseGeometryInputs();
 
         geomBlockInput->getSingleInput("library")->setValues({"egs_spheres"});
+        geomBlockInput->addSingleInput("boundary tolerance", false, "The distance, in cm, within which a particle is considered to be on a boundary of this geometry. Defaults to the egs++ distance epsilon.");
 
         // Format: name, isRequired, description, vector string of allowed values
         geomBlockInput->addSingleInput("radii", true, "A list of sphere radii, in increasing order.");

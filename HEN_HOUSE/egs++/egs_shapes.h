@@ -51,6 +51,7 @@ using std::string;
 class EGS_Input;
 
 inline void setShapeInputs(shared_ptr<EGS_BlockInput> shapePtr) {
+    shapePtr->addSingleInput("name", false, "The user-declared name of this shape.");
     auto libPtr = shapePtr->addSingleInput("library", false, "The type of shape, loaded by shared library in egs++/dso.");
     auto typePtr = shapePtr->addSingleInput("type", false, "The type of shape - this input includes only a small set of simple shapes. For more options, use the 'library' input instead.", {"point", "box", "sphere", "cylinder"});
 

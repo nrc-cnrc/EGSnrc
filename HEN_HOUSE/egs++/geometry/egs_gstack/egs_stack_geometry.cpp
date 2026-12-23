@@ -132,6 +132,7 @@ extern "C" {
         setBaseGeometryInputs(false);
 
         geomBlockInput->getSingleInput("library")->setValues({"egs_gstack"});
+        geomBlockInput->addSingleInput("boundary tolerance", false, "The distance, in cm, within which a particle is considered to be on a boundary of this geometry. Defaults to the egs++ distance epsilon.");
 
         // Format: name, isRequired, description, vector string of allowed values
         geomBlockInput->addSingleInput("geometries", true, "A list of names of previously defined geometries");
