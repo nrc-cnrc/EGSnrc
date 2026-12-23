@@ -161,6 +161,12 @@ public:
     /*! \brief Add an already defined input block to be nested inside this one. */
     shared_ptr<EGS_BlockInput> addBlockInput(shared_ptr<EGS_BlockInput> block);
 
+    /*! \brief Add the inputs and nested blocks of \a other to this block.
+
+    The inputs are shared with \a other, not copied. An input of \a other replaces an input of this block that has the same tag. The nested blocks of \a other are appended as they are: if both blocks have a nested block with the same title they are not combined, and a search by title finds the one of this block.
+    */
+    void mergeBlockInput(shared_ptr<EGS_BlockInput> other);
+
     /*! \brief Get a list of the inputs for this input block. */
     vector<shared_ptr<EGS_SingleInput>> getSingleInputs();
 
@@ -290,16 +296,28 @@ public:
     /*! \brief Get the list of input blocks. */
     vector<shared_ptr<EGS_BlockInput>> getBlockInputs();
 
-    /*! \brief Get the input block named \a title. */
+    /*! \brief Get the input block named \a title.
+
+    The first top-level block with this title is returned. If other ones have an application name set (an application adding its own inputs to a block that egs++ already defines, such as run control), a block that also holds their inputs is returned instead, see EGS_BlockInput::mergeBlockInput(). That block is a temporary copy, not the one stored in the input structure, so the block returned by this function is for looking up inputs: inputs added to it may be lost.
+    */
     shared_ptr<EGS_BlockInput> getBlockInput(string title, string parentTitle = "");
 
-    /*! \brief Get the input block \a blockTitle that contains the library \a libraryName. */
+    /*! \brief Get the input block \a blockTitle that contains the library \a libraryName.
+
+    If it is a top-level block (the block of a shape library), the inputs that an application adds to the top-level blocks with this title are included as in getBlockInput(), and the same restriction applies.
+    */
     shared_ptr<EGS_BlockInput> getLibraryBlock(string blockTitle, string libraryName);
 
     /*! \brief Get the possible values for the library tag for the block \a blockTitle. */
     vector<string> getLibraryOptions(string blockTitle);
 
 private:
+
+    /*! \brief Combine the top-level block \a block with the other top-level blocks that have the same title and an application name set.
+
+    Returns \a block itself if there are none, a copy with their inputs merged in otherwise.
+    */
+    shared_ptr<EGS_BlockInput> addAppInputs(shared_ptr<EGS_BlockInput> block);
 
     vector<shared_ptr<EGS_BlockInput>> blockInputs;
     vector<shared_ptr<EGS_BlockInput>> generalBlocks;
