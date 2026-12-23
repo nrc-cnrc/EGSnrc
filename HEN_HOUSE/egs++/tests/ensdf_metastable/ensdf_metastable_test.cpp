@@ -126,9 +126,11 @@ static void check(const string &name, const string &nuclide, const string &file,
 }
 
 // Records with the columns of the ENSDF files. The uncertainty is in units of the last digit.
-static string gamma(const string &energy, const string &intensity, const string &uncertainty) {
+static string gamma(const string &energy, const string &intensity, const string &uncertainty,
+                    const string &conversion = "", const string &conversionUncertainty = "") {
     char s[100];
-    snprintf(s, sizeof(s), "137BA  G %-10s  %-8s%2s%49s\n", energy.c_str(), intensity.c_str(), uncertainty.c_str(), "");
+    snprintf(s, sizeof(s), "137BA  G %-10s  %-8s%2s%24s%-7s%2s%16s\n", energy.c_str(), intensity.c_str(),
+             uncertainty.c_str(), "", conversion.c_str(), conversionUncertainty.c_str(), "");
     return s;
 }
 
@@ -188,6 +190,9 @@ int main() {
     checkRecords("beta decays and two gammas", middle + top + gamma("378.20", "10", "1") + gamma("661.655", "30", "3"), {
         {378.20, 10*(1 + 4/6./40), 1e-6}, {661.655, 30*(1 + 4/6./40), 1e-6}
     }, betaBranch);
+    // 10 +- 1 gammas with a conversion coefficient of 3.0 are 40 +- 4 decays
+    checkRecords("beta decays and a gamma with conversion", top + gamma("661.655", "10", "1", "3.0", "3"),
+    {{661.655, 10*(1 + 4/6./40), 1e-6}}, betaBranch);
 
     // The intensities are from the files, and the tolerances are about their uncertainties
     checkNuclide("Tc-99m", {{140.511, 88.5, 0.2}, {142.683, 0.023, 0.002}});
@@ -200,7 +205,7 @@ int main() {
     checkNuclide("Nb-95m", {{204.117, 2.28, 0.1}, {235.69, 25.1, 0.3}});
     checkNuclide("Xe-131m");
     checkNuclide("Pa-234m");
-    checkNuclide("Ag-110m");
+    checkNuclide("Ag-110m", {{116.48, 0.0080, 0.0003}});
 
     printf(nfail ? "Some cases FAILED\n" : "All cases passed\n");
     return nfail ? 1 : 0;

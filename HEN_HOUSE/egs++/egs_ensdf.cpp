@@ -941,10 +941,14 @@ void EGS_Ensdf::normalizeIntensities() {
         }
         return gammas;
     };
+    // The uncertainties of the conversion coefficients are not intensities, and
+    // the gamma intensity can itself be calculated from the coefficient. So only
+    // the uncertainties of the gamma intensities are used, scaled to the whole
+    // transition.
     auto metastableIntensityUnc = [&](const GammaRecord *metastable) {
         double unc = 0;
         for (const GammaRecord *gamma : gammasFromLevel(metastable)) {
-            unc += gamma->getGammaIntensityUnc() + gamma->getICIntensityUnc() + gamma->getIPIntensityUnc();
+            unc += gamma->getGammaIntensityUnc() * (1 + gamma->getICIntensity()) * (1 + gamma->getIPIntensity());
         }
         return unc;
     };
