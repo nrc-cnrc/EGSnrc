@@ -699,7 +699,7 @@ public:
                       const string &Name="",EGS_ObjectFactory *f=0) :
         EGS_BaseShape(Name,f), R(r), h(H), xo(Xo), a(A),
         phi_min(0), phi_max(2*M_PI), has_phi(false) {
-        EGS_RotationMatrix rmat(a);
+        EGS_RotationMatrix rmat(EGS_RotationMatrix::fromAxis(a));
         if (xo.length2() > epsilon || !rmat.isI()) {
             T = new EGS_AffineTransform(rmat.inverse(),xo);
         }

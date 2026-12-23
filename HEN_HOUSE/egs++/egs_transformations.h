@@ -59,7 +59,7 @@ class EGS_Input;
 inline void addTransformationBlock(shared_ptr<EGS_BlockInput> blockPtr) {
     shared_ptr<EGS_BlockInput> transBlock = blockPtr->addBlockInput("transformation");
     transBlock->addSingleInput("translation", false, "The x, y, z translation offsets in cm.");
-    auto vecPtr = transBlock->addSingleInput("rotation vector", false, "Defines a rotation which, when applied to the 3D vector defined by this input, transforms it into a vector along the positive z-axis.");
+    auto vecPtr = transBlock->addSingleInput("rotation vector", false, "Defines a rotation by a 3D vector x y z: the rotation transforms the vector (-x, -y, z) into a vector along the positive z-axis.");
     auto rotPtr = transBlock->addSingleInput("rotation", false, "2, 3 or 9 floating point numbers define a rotation. See the documentation for details.");
     vecPtr->addDependency(rotPtr, "", true);
     rotPtr->addDependency(vecPtr, "", true);
@@ -148,17 +148,17 @@ public:
         return true;
     };
 
-    // creates a matrix which, when applied to the vector v,
+    // creates a matrix which, when applied to the vector (-v.x, -v.y, v.z),
     // transforms it into a vector along the z-axis.
     // why z-axis?
     // well, it has to be one of the axis and in physics
     // things usually happen along the z-axis!
     /*! \brief Create a rotation matrix from the vector \a v.
 
-    This constructs a matrix which, when applied to the vector \a v,
-    transforms it into a vector along the z-axis. Why z-axis?
+    This constructs a matrix which, when applied to the vector
+    (-v.x, -v.y, v.z), transforms it into a vector along the z-axis. Why z-axis?
     Well, it has to be one of the axis and in physics things usually happen
-    along the z-axis!
+    along the z-axis! Use fromAxis() for a matrix that transforms \a v itself.
     */
     EGS_RotationMatrix(const EGS_Vector &v) {
         EGS_Float sinz = v.x*v.x + v.y*v.y;
@@ -352,6 +352,9 @@ public:
 
     /*! \brief Returns a rotation by the angle \a phi around the axis
       defined by the vector \a v.
+
+      This is only so if \a v is along or perpendicular to the z-axis. For other
+      directions, the axis is (-v.x, -v.y, v.z).
      */
     static EGS_RotationMatrix rotV(EGS_Float phi, const EGS_Vector &v) {
         return rotV(cos(phi),sin(phi),v);
@@ -362,6 +365,32 @@ public:
                                    const EGS_Vector &v) {
         EGS_RotationMatrix m(v);
         return (m.inverse())*(rotZ(cphi,sphi))*(m);
+    };
+
+    /*! \brief Returns a rotation that takes the line along \a v to the z-axis.
+
+    Use this for an object with an axis of any direction. The inverse of the
+    matrix takes the z-axis to the axis of the object, and the x-axis to the
+    direction where angles around the axis start:
+    - If \a v is within 45 degrees of the z-axis (up or down), it is taken to the
+      positive z-axis. Angles start in the direction perpendicular to \a v that
+      is furthest from the positive z-axis, or along x if \a v is along z.
+    - Otherwise, \a v is taken to the negative z-axis. Angles start in the
+      direction perpendicular to \a v that is closest to the positive z-axis.
+
+    For a vector along or perpendicular to the z-axis, this is the matrix that
+    the constructor from a vector gives, and close to these directions it is
+    close to it. For other directions, the constructor does not take \a v to the
+    z-axis.
+    */
+    static EGS_RotationMatrix fromAxis(const EGS_Vector &v) {
+        EGS_Float sinz2 = v.x*v.x + v.y*v.y;
+        if (sinz2 <= epsilon) {
+            return EGS_RotationMatrix(v);
+        }
+        EGS_Float sinz = sqrt(sinz2), norm = sqrt(sinz2 + v.z*v.z);
+        EGS_Float sign = v.z*v.z > sinz2 ? 1 : -1;
+        return rotY(sign*v.z/norm,sign*sinz/norm)*rotZ(v.x/sinz,v.y/sinz);
     };
 
     //! \brief Calculates and returns the determinant of the matrix
@@ -660,11 +689,11 @@ public:
     Note that rotations are always performed before translations.
 
     There are many different ways to define a rotation. The
-    <code> rotation vector </code> input defines a rotation which,
-    when applied to the 3D vector defined by the input, transforms it
-    into a vector along the positive z-axis. For instance, if one wanted
-    to have a rotation of +45 degrees around the y-axis, one would use
-    -1,0,1 as input to the <code> rotation vector </code> key.
+    <code> rotation vector </code> input x,y,z defines a rotation which
+    transforms the vector (-x,-y,z) into a vector along the positive z-axis.
+    For instance, the input 1,0,1 defines a rotation by 45 degrees around the
+    y-axis, which transforms the vector (-1,0,1) into a vector along the
+    z-axis.
     The input to the \c rotation key is interpreted as follows:
     - If followed by two floating point numbers, this input defines a rotation
       by the polar angle \f$\theta\f$ defined by the second input and the

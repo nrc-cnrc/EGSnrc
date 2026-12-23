@@ -94,10 +94,9 @@ circle, except that for a given particle, the possible target locations
 are on the surface of a circle rather than within a sphere.
 
 If you place a transformation block inside this shape, to perform
-an \link EGS_AffineTransform affine transformation \endlink, only
-the translation part of the transformation will be applied. Rotations
-will be un-done when the surface is rotated to be perpendicular
-to the source particle.
+an \link EGS_AffineTransform affine transformation \endlink, it moves
+the midpoint of the circle. The rotation has no other effect, since the
+surface is then rotated to be perpendicular to the source particle.
 
 If an inner radius is specified,
 the points will be within the ring between the <code>inner radius</code>
@@ -133,72 +132,28 @@ public:
     void getPointSourceDirection(const EGS_Vector &Xo,
                                  EGS_RandomGenerator *rndm, EGS_Vector &u, EGS_Float &wt) {
 
-        // Perform user requested transformations to a point on the source surface
-        // This is effectively the same as transforming the target position
-        // because we're just calculating the direction between the two
-        EGS_Vector xo = T ? Xo*(*T) : Xo;
+        // The source position in the frame of the shape
+        EGS_Vector xs = T ? Xo*(*T) : Xo;
 
-        // Get a point on the circle target surface
-        EGS_Vector x = getPoint(rndm);
+        // Vector from the source to the midpoint of the circle
+        EGS_Vector xm(xo, yo, 0);
+        EGS_Vector um = xm - xs;
+        EGS_Float dist = um.length();
 
-        // Vector from source to origin (where target circle lies in x-y plane)
-        u=-1*xo;
+        // Pick a point on the circle relative to its midpoint, then rotate the
+        // circle about its midpoint so that it is perpendicular to um. The
+        // matrix takes the line along um to the z-axis, so multiplying with it
+        // from the right takes the normal of the circle to that line.
+        EGS_Vector x = getPoint(rndm) - xm;
+        EGS_RotationMatrix rotation(EGS_RotationMatrix::fromAxis(um));
+        x = x*rotation;
 
-        // Unit vector
-        EGS_Float d2i = 1/u.length2(), di = sqrt(d2i);
+        // The weight is A*cos(theta)/d^2, with d the distance to the point and
+        // theta the angle between u and the normal, so cos(theta) = dist/d
+        u = um + x;
+        EGS_Float di = 1/u.length();
         u *= di;
-
-        // Assume  wt = A*fabs(u.z)*d2i is the correct expression
-        // (see egs_shapes.h), where u is the unit-vector from source to point
-        // x in target disk lying in x-y plane at origin, and d2i is the inverse
-        // squared distance between source and target point. Rotating the target
-        // disk to point towards the pt source is equivalent to leaving it
-        // unrotated in x-y plane and instead placing the point source along
-        // the +z axis at distance |xo|. A sampled point x in the disk then
-        // yields unormalized U = ( (x.X(), x.Y(), 0) - (0, 0, |xo|) )
-        // which we divide by U.length() to get unit-vector u. This means that
-        // fabs(u.z) is just fabs(U.z)/U.length() =  |xo|/U.length() .
-        // |xo| has just been calculated above - it is 1/di, which we save here:
-
-        EGS_Float mag_xo=1/di;
-
-        // U.length() is the same as u.length() calculated further down after
-        // rotating point x, so let's not recalculate it here.
-        // Finally, d2i is just 1/u.length2(). So we have:
-        //  wt = A*fabs(u.z)*d2i  = A*mag_xo/U.length()**3
-
-        // Calculate the angle between the normal to the circle surface
-        // and the u vector
-        EGS_Vector perpToCircle = EGS_Vector(0, 0, 1);
-        // This will do, since both u and perpToCircle are unit vectors:
-        // (could even just use u.z())
-        EGS_Float angleBetween = std::acos(u * perpToCircle);
-
-        // We will rotate about a vector perpendicular to u and the target
-        // surface normal
-        EGS_Vector rotateAbout;
-        if (fabs(fabs(u.z) - perpToCircle.z) < epsilon) {
-            rotateAbout = perpToCircle;
-        }
-        else {
-            rotateAbout = u.times(perpToCircle);
-        }
-        EGS_RotationMatrix rotation = EGS_RotationMatrix::rotV(-angleBetween, rotateAbout);
-        EGS_AffineTransform *transform = new EGS_AffineTransform(rotation);
-        if (transform) {
-            // Transform the point on the target surface by this rotation
-            transform->rotate(x);
-
-            // Calculate the new u vector
-            u = x - xo;
-        }
-        delete transform;
-
-
-        d2i = 1/u.length2();
-        di = sqrt(d2i);
-        u *= di;
-        wt = A*mag_xo*di*d2i; // See explanation above.
+        wt = A*dist*di*di*di;
 
         if (T) {
             T->rotate(u);
