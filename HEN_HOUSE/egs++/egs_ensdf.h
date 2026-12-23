@@ -484,10 +484,11 @@ intensity of 0.57 per 100 disintegrations.
 221FR T        97.474         |]  0.57     5     XKB1
 221FR T        98.069         |]                 XKB5II
 \endverbatim
-If an energy and intensity are given for the "total" of several lines, it is
-only used if the intensities of the individual lines are not provided.
-For example, in the case below a single line of energy 14.0895 keV
-would be used.
+If an intensity is given for the "total" of several lines, it is only used if
+the intensities of some of the individual lines are not provided. These lines get
+an equal share of what the other lines leave of the total.
+For example, in the case below each of the five individual lines would be used
+with an emission intensity of 3.74 per 100 disintegrations.
 \verbatim
 221FR T        10.38-17.799       18.7     9     XL (total)
 221FR T        10.38                             XLL
