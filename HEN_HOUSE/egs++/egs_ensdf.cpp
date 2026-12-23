@@ -926,6 +926,29 @@ void EGS_Ensdf::normalizeIntensities() {
     double totalDecayIntensityUnc = 0;
     double lastIntensity = 0;
 
+    // A metastable gamma record stands for all decays that start at its level.
+    // Its transition intensity is the sum over the gammas from that level, so
+    // its uncertainty has to be the sum as well.
+    auto gammasFromLevel = [this](const GammaRecord *metastable) {
+        vector<GammaRecord *> gammas;
+        for (vector<GammaRecord *>::iterator gamma = myGammaRecords.begin();
+                gamma != myGammaRecords.end(); gamma++) {
+
+            if ((*gamma)->getLevelRecord() == metastable->getLevelRecord() &&
+                    (*gamma)->getParentRecord() == metastable->getParentRecord()) {
+                gammas.push_back(*gamma);
+            }
+        }
+        return gammas;
+    };
+    auto metastableIntensityUnc = [&](const GammaRecord *metastable) {
+        double unc = 0;
+        for (const GammaRecord *gamma : gammasFromLevel(metastable)) {
+            unc += gamma->getGammaIntensityUnc() + gamma->getICIntensityUnc() + gamma->getIPIntensityUnc();
+        }
+        return unc;
+    };
+
     for (vector<BetaMinusRecord * >::iterator it = myBetaMinusRecords.begin();
             it!=myBetaMinusRecords.end(); it++) {
 
@@ -968,7 +991,7 @@ void EGS_Ensdf::normalizeIntensities() {
         }
 
         totalDecayIntensity += (*gamma)->getTransitionIntensity();
-        totalDecayIntensityUnc += (*gamma)->getGammaIntensityUnc() + (*gamma)->getICIntensityUnc() + (*gamma)->getIPIntensityUnc();
+        totalDecayIntensityUnc += metastableIntensityUnc(*gamma);
     }
 
     // Check that the branch probabilities add up to one
@@ -1062,25 +1085,16 @@ void EGS_Ensdf::normalizeIntensities() {
         for (vector<GammaRecord *>::iterator it = myMetastableGammaRecords.begin();
                 it != myMetastableGammaRecords.end(); it++) {
 
-            double icI = 0;
-            double ipI = 0;
-            if ((*it)->getICIntensity() > 0) {
-                icI = (*it)->getGammaIntensity()*(1+(*it)->getICIntensity()) - (*it)->getGammaIntensity();
-            }
-            if ((*it)->getIPIntensity() > 0) {
-                ipI = (*it)->getTransitionIntensity() - (*it)->getGammaIntensity() - ((*it)->getGammaIntensity()*(1+(*it)->getICIntensity()) - (*it)->getGammaIntensity());
-            }
+            double oldIntensity = (*it)->getTransitionIntensity();
+            double newIntensity = oldIntensity + metastableIntensityUnc(*it) / totalDecayIntensityUnc * decayDiscrepancy;
+            (*it)->setTransitionIntensity(newIntensity);
 
-            // We need to calculate the original intensities, adjust
-            // based on the uncertainty scaling, and normalize again
-            double newGammaIntensity = (*it)->getGammaIntensity() + (*it)->getGammaIntensityUnc() / totalDecayIntensityUnc * decayDiscrepancy;
-            double newICIntensity = icI + (*it)->getICIntensityUnc() / totalDecayIntensityUnc * decayDiscrepancy;
-            double newIPIntensity = ipI + (*it)->getIPIntensityUnc() / totalDecayIntensityUnc * decayDiscrepancy;
-
-            // Set the intensities for this decay based on the new values
-            (*it)->setTransitionIntensity(newGammaIntensity + newICIntensity + newIPIntensity);
-            (*it)->setGammaIntensity(newGammaIntensity);
-            (*it)->setICIntensity((newICIntensity+(*it)->getGammaIntensity()) / (*it)->getGammaIntensity() - 1);
+            // The gammas from this level are the decays, so they have to be
+            // adjusted too, by the same factor to keep the ratios between them
+            for (GammaRecord *gamma : gammasFromLevel(*it)) {
+                gamma->setTransitionIntensity(gamma->getTransitionIntensity() * newIntensity / oldIntensity);
+                gamma->setGammaIntensity(gamma->getGammaIntensity() * newIntensity / oldIntensity);
+            }
 
             // Add to the intensity toward this level
             (*it)->getLevelRecord()->cumulDisintegrationIntensity((*it)->getTransitionIntensity());
