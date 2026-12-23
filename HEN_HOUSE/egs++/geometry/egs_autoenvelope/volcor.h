@@ -369,7 +369,10 @@ protected:
             density = (EGS_Float)DEFAULT_RAND_POINT_DENSITY;
         }
 
-        npoints = max(1., density*bounds_volume);
+        // a whole number: the sampling loops throw one point more than the
+        // integer part of a fractional npoints, and the volumes are divided
+        // by npoints
+        npoints = max(1., ceil(density*bounds_volume));
     }
 
     /*! set user requested RNG or default to EGS_RandomGenerator::defaultRNG */
@@ -514,7 +517,7 @@ vector<EGS_Float> applyVolumeCorrections(VCOptions *opts, HitCounterT hit_counte
             continue;
         }
 
-        int hits = hi->second;
+        EGS_I64 hits = hi->second;
         EGS_Float corrected = uncorrected[base_reg] - bounds_vol*double(hits)/npoints;
         corrected_vols[base_reg] = zero ? 0 : corrected;
     }
@@ -603,7 +606,7 @@ VCResults findRegionsWithInscribed(VCOptions *opts, EGS_BaseGeometry *base,
         }
     }
 
-    results.inscribed_volume = opts->bounds_volume*(double)n_in_inscribed/(int)opts->npoints;
+    results.inscribed_volume = opts->bounds_volume*(double)n_in_inscribed/opts->npoints;
 
     if (opts->mode != DISCOVERY_ONLY) {
         results.corrected_volumes = applyVolumeCorrections(opts, hit_counter, results.uncorrected_volumes);

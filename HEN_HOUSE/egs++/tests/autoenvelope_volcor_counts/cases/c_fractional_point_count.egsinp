@@ -1,0 +1,51 @@
+# A fractional number of points: density 1.5 cm^-3 in a 1 cm^3 bounding box asks for 1.5 points.
+# Two points are thrown, and the volumes must be divided by 2, not by 1.5.
+# Base: one sphere of radius 5 cm. Inscribed: a sphere of radius 1 cm at the origin. The bounding
+# box, 1 cm on a side, lies inside the inscribed sphere, so every point is a hit and the volume
+# found is that of the box, 1 cm^3 (it used to come out as 1.333 cm^3).
+:start geometry definition:
+    :start geometry:
+        name = base
+        library = egs_spheres
+        radii = 5
+        :start media input:
+            media = WATER
+        :stop media input:
+    :stop geometry:
+    :start geometry:
+        name = ball
+        library = egs_spheres
+        radii = 1
+        :start media input:
+            media = BALL
+        :stop media input:
+    :stop geometry:
+    :start geometry:
+        name = final
+        library = egs_autoenvelope
+        base geometry = base
+        :start inscribed geometry:
+            inscribed geometry name = ball
+            :start region discovery:
+                action = discover and correct volume
+                density of random points (cm^-3) = 1.5
+                :start shape:
+                    type = box
+                    box size = 1
+                :stop shape:
+                :start rng definition:
+                    type = ranmar
+                    initial seeds = 11 22
+                :stop rng definition:
+            :stop region discovery:
+        :stop inscribed geometry:
+    :stop geometry:
+    simulation geometry = final
+:stop geometry definition:
+
+:start test:
+    base geometry = base
+    inscribed volume = 1
+    corrected volume = 522.598776
+    tolerance = 1e-6
+:stop test:
