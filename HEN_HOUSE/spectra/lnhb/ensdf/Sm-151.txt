@@ -1,9 +1,10 @@
 151EU    151SM B- DECAY (94.7 Y)                                                
 151EU  H TYP=FUL$AUT=M.-M.BE$CUT=30-NOV-2014$                                   
-151EU C  References:1950In01, 1952Ru10, 1952Ka26, 1955Me52, 1959Ac28, 1965Fl02, 
-151EU2C  1966Av05, 1968Re04, 1968Gr25, 1970Fo02, 1970An17, 1971Ca44, 1975La20,  
-151EU3C  1975Fr01, 1977Ve01, 1980La02, 1981Ar17, 1981Un02, 2008Ki07, 2009He22,  
-151EU4C  2012Wa38, 2015Be**                                                     
+151EU C  References:1950In01, 1952Ka26, 1952Ru10, 1955Me52, 1959Ac28, 1965Fl02, 
+151EU2C  1966Av05, 1968Re04, 1968Gr25, 1970An17, 1970Fo02, 1971Ca44, 1975La20,  
+151EU3C  1975Fr01, 1977Ve01, 1980La02, 1981Ar17, 1981Un02, 2000Sc47, 2008Ki07,  
+151EU4C  2009Si01, 2009He22, 2011Sh37, 2014MOU0, 2015Be23, 2016BEZX, 2019MO35,  
+151EU5C  2021Wa16, 2022Ko10                                                     
 151EU T  Auger electrons and X ray energies and emission intensities:           
 151EU T       {U Energy (keV)}   {U Intensity}  {U Line}                        
 151EU T                                                                         
@@ -18,26 +19,25 @@
 151EU T        48.386         |]                 XKB4                           
 151EU T        48.497         |]                 XKO23                          
 151EU T                                                                         
-151EU T        5.175-7.791        0.121    4     XL (total)                     
-151EU T        5.175              0.00140  7     XLL                            
-151EU T        5.815-5.846        0.0343  15     XLA                            
-151EU T        5.815              0.00074  4     XLC                            
-151EU T        6.436-6.839        0.0695  19     XLB                            
-151EU T        7.254-7.791        0.0154   4     XLG                            
+151EU T        5.1751-7.791       0.116    4     XL (total)                     
+151EU T        5.1751             0.00135  7     XLL                            
+151EU T        5.815-5.8461       0.0329  16     XLA                            
+151EU T        5.8149             0.00071  4     XLC                            
+151EU T        6.4365-6.9193      0.0668  20     XLB                            
+151EU T        7.2538-7.791       0.0148   5     XLG                            
 151EU T                                                                         
 151EU T        32.241-34.378  |]                 KLL AUGER                      
 151EU T        38.592-41.52   |]                 KLX AUGER                      
 151EU T        44.92-48.48    |]                 KXY AUGER                      
-151EU T        3.377-7.786        0.581   19     L AUGER                        
-151SM  P 0.0         5/2-              94.7 Y    6              76.4      5     
+151EU T        3.377-7.786        0.558   21     L AUGER                        
+151SM  P 0.0         5/2-              94.7 Y    6              76.43     7     
 151EU  N 1.0         1.0       1         1.0                                    
 151EU  L 0           5/2+               STABLE                                  
-151EU  B 76.4      5 99.07    4          9                                      
-151EUS B EAV=19.7 2                                                             
+151EU  B 76.43     7 99.11    4          7.6062                                 
+151EUS B EAV=19.453 19                                                          
 151EU  L 21.541    3 7/2+              9.6 NS    3                              
-151EU  B 54.9      5 0.93     4          7.5                                 1  
-151EUS B EAV=14.0 2                                                             
-151EU  G 21.541    3 0.0324  13M1+E2     0.029   2     27.6    5                
+151EU  B 54.89     7 0.89     4          9.216                               1  
+151EUS B EAV=13.819 18                                                          
+151EU  G 21.541    3 0.0311  15M1+E2     0.029   2     27.6    5                
 151EU2 G LC=21.7      4$MC=4.71      8$NC=1.074    18                           
 151EU3 G OC=0.168     3                                                         
-                                                                                

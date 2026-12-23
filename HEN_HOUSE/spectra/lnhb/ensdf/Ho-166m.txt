@@ -1,6 +1,7 @@
 166ER    166HO B- DECAY (1133 Y)                                                
 166ER  H TYP=UPD$AUT=M.-M.BE$CUT=01-JUN-2006$                                   
 166ER2 H TYP=FUL$AUT=E.SCHONFELD$CUT=01-JUN-1999$                               
+166ER C  References: 2012Ne05                                                   
 166ER T  Auger electrons and X ray energies and emission intensities:           
 166ER T       {U Energy (keV)}   {U Intensity}  {U Line}                        
 166ER T                                                                         
@@ -222,4 +223,5 @@
 166ER  G 1282.102  5 0.183    7E1(+M2)                 8.81E-426                
 166ER2 G KC=0.000752 23$LC=1.004E-4 30$MC=2.20E-5   7$NC=5.29E-6  16            
 166ER3 G OC=8.51E-7  26                                                         
+                                                                                
                                                                                 
