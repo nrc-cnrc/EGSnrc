@@ -52,26 +52,25 @@
 static bool EGS_CONICAL_SHELL_LOCAL inputSet = false;
 static shared_ptr<EGS_BlockInput> EGS_CONICAL_SHELL_LOCAL shapeBlockInput = make_shared<EGS_BlockInput>("shape");
 
-CSSSLayer::CSSSLayer(EGS_Float t, EGS_Float rit, EGS_Float rot, EGS_Float rib, EGS_Float rob, EGS_Float z):
+CSSSLayer::CSSSLayer(EGS_Float t, EGS_Float rit, EGS_Float rot, EGS_Float rib,
+                     EGS_Float rob, EGS_Float z, size_t layer_number):
     thick(t), ri_top(rit), ro_top(rot), ri_bot(rib), ro_bot(rob), zo(z) {
 
-    ro_max = max(ro_top, ro_bot);
-    ro_min = min(ro_top, ro_bot);
-
-    ri_max = max(ri_top, ri_bot);
-    ri_min = min(ri_top, ri_bot);
+    if (!(thick > 0 && ri_top >= 0 && ri_bot >= 0 && ro_top >= ri_top &&
+            ro_bot >= ri_bot && (ro_top > ri_top || ro_bot > ri_bot))) {
+        egsFatal("egs_conical_shell: invalid dimensions for layer %zu. "
+                 "Thickness = %g, top radii = %g %g, bottom radii = %g %g "
+                 "(inner then outer).\n",
+                 layer_number, thick, ri_top, ro_top, ri_bot, ro_bot);
+    }
 
     o_slope = (ro_bot - ro_top)/thick;
     i_slope = (ri_bot - ri_top)/thick;
 
-    const_width = ((ro_bot - ri_bot) - (ro_top - ri_top))  < 1E-5;
-
-    vout = M_PI/3.*(3*ro_max+thick*fabs(o_slope))*thick*thick*fabs(o_slope);
-    vout += M_PI*ro_min*ro_min*thick;
-
-    vin  = M_PI/3.*(3*ri_max+thick*fabs(i_slope))*thick*thick*fabs(i_slope);
-    vin += M_PI*ri_min*ri_min*thick;
-
+    // The direct method requires a cylinder, including a cylindrical annulus.
+    const_width = ro_top == ro_bot && ri_top == ri_bot;
+    vout = M_PI*thick*(ro_top*ro_top + ro_top*ro_bot + ro_bot*ro_bot)/3;
+    vin  = M_PI*thick*(ri_top*ri_top + ri_top*ri_bot + ri_bot*ri_bot)/3;
     volume = vout - vin;
 
 }
@@ -98,28 +97,23 @@ void CSSSLayer::getRZEqualWidth(EGS_RandomGenerator *rndm, EGS_Float &r, EGS_Flo
     z = thick*(rndm->getUniform());
     EGS_Float ri = getRiAtZ(z);
     EGS_Float ro = getRoAtZ(z);
-    r = ri+(ro-ri)*sqrt(rndm->getUniform());
+    r = sqrt(ri*ri + (ro-ri)*(ro+ri)*rndm->getUniform());
 }
 
 void CSSSLayer::getRZRejection(EGS_RandomGenerator *rndm, EGS_Float &r, EGS_Float &z) {
 
-    int count = 0;
-
-    while (1) {
-        z = thick*(rndm->getUniform());
-        r = ri_min+(ro_max-ri_min)*rndm->getUniform();
-
-        if (r <= getRoAtZ(z) && r >= getRiAtZ(z)) {
-            EGS_Vector point = getPointInCircleAtZ(rndm, r, z);
-            point.z += zo;
-            return;
-        }
-
-        if (count++ > 1000) {
-            egsWarning("egs_conical_shell: Less than .1%% of random points are being accepted");
-        }
-
-    }
+    // Both the width and sum of radii are linear in z. Their separate
+    // maxima bound the annular area divided by pi, even for a thin shell.
+    const EGS_Float bound = max(ro_top-ri_top, ro_bot-ri_bot) *
+                            max(ro_top+ri_top, ro_bot+ri_bot);
+    EGS_Float ri, ro, area;
+    do {
+        z = thick*rndm->getUniform();
+        ri = getRiAtZ(z);
+        ro = getRoAtZ(z);
+        area = (ro-ri)*(ro+ri);
+    } while (bound*rndm->getUniform() >= area);
+    r = sqrt(ri*ri + area*rndm->getUniform());
 
 }
 
@@ -152,7 +146,11 @@ EGS_ConicalShellStackShape::EGS_ConicalShellStackShape(const EGS_Vector &Xo, con
 /*! \brief Returns a random point within the conical shell. */
 EGS_Vector EGS_ConicalShellStackShape::getPoint(EGS_RandomGenerator *rndm) {
 
-    int lyr= layer_sampler->sample(rndm) ;
+    if (!layer_sampler) {
+        egsFatal("egs_conical_shell: cannot sample a stack with no layers.\n");
+        return EGS_Vector();
+    }
+    int lyr = layer_sampler->sample(rndm);
     CSSSLayer *layer = layers[lyr];
     EGS_Vector point = layer->getPoint(rndm);
     return xo + point;
@@ -162,7 +160,8 @@ EGS_Vector EGS_ConicalShellStackShape::getPoint(EGS_RandomGenerator *rndm) {
 void EGS_ConicalShellStackShape::addLayer(EGS_Float thick,
         EGS_Float ri_top, EGS_Float ro_top, EGS_Float ri_bot,EGS_Float ro_bot) {
 
-    CSSSLayer *layer = new CSSSLayer(thick, ri_top, ro_top, ri_bot, ro_bot, total_thick);
+    CSSSLayer *layer = new CSSSLayer(thick, ri_top, ro_top, ri_bot, ro_bot,
+                                     total_thick, layers.size()+1);
     layers.push_back(layer);
     total_thick += thick;
 
@@ -175,10 +174,11 @@ void EGS_ConicalShellStackShape::addLayer(EGS_Float thick,
 
 void EGS_ConicalShellStackShape::addLayer(EGS_Float thick, EGS_Float ri_bot,EGS_Float ro_bot) {
 
-    EGS_Float ri_top = layers[layers.size()-1]->ri_bot;
-    EGS_Float ro_top = layers[layers.size()-1]->ro_bot;
-
-    addLayer(thick, ri_top, ro_top, ri_bot, ro_bot);
+    if (layers.empty()) {
+        egsFatal("egs_conical_shell: the first layer requires 'top radii'.\n");
+        return;
+    }
+    addLayer(thick, layers.back()->ri_bot, layers.back()->ro_bot, ri_bot, ro_bot);
 
 }
 
@@ -204,8 +204,8 @@ extern "C" {
 
         auto blockPtr = shapeBlockInput->addBlockInput("layer");
         blockPtr->addSingleInput("thickness", true, "The thickness of the layer");
-        blockPtr->addSingleInput("top radii", false, "1 (outer radius, inner radius assumed to be 0) or 2 (outer and inner radius) inputs, only required for top layer");
-        blockPtr->addSingleInput("bottom radii", true, "1 (outer radius, inner radius assumed to be 0) or 2 (outer and inner radius) inputs");
+        blockPtr->addSingleInput("top radii", false, "Enter the outer radius alone (inner radius zero) or the inner and outer radius, in that order. If omitted after the first layer, use the previous bottom radii.");
+        blockPtr->addSingleInput("bottom radii", true, "Enter the outer radius alone (inner radius zero) or the inner and outer radius, in that order.");
     }
 
     EGS_CONICAL_SHELL_EXPORT string getExample() {
@@ -268,6 +268,7 @@ extern "C" {
         EGS_Input *layer;
         int nl = 0;
         while ((layer = input->takeInputItem("layer"))) {
+            ++nl;
             vector<EGS_Float> rtop, rbot;
             EGS_Float thick;
             err = layer->getInput("thickness", thick);
@@ -280,8 +281,9 @@ extern "C" {
             else {
 
                 err = layer->getInput("top radii",rtop);
-                if (err && nl==0) {
-                    egsWarning("createGeometry(EGS_ConeStack): missing 'top radii' input for 1st layer\n");
+                if (err && !result->hasLayers()) {
+                    egsWarning("egs_conical_shell: layer %d requires 'top radii' "
+                               "because no previous layer was accepted.\n", nl);
                 }
                 else {
                     err=0;
@@ -289,7 +291,7 @@ extern "C" {
 
                 int err1 = layer->getInput("bottom radii",rbot);
                 if (err1) {
-                    egsWarning("createGeometry(EGS_ConeStack): missing 'bottom radii' input for layer %d\n",nl);
+                    egsWarning("egs_conical_shell: missing 'bottom radii' input for layer %d\n",nl);
                 }
                 if (err || err1) {
                     egsWarning("  --> layer ignored\n");
@@ -322,9 +324,13 @@ extern "C" {
                 }
             }
             delete layer;
-            ++nl;
         }
 
+        if (!result->hasLayers()) {
+            egsWarning("egs_conical_shell: no valid layers in the shape.\n");
+            delete result;
+            return 0;
+        }
         return result;
     }
 

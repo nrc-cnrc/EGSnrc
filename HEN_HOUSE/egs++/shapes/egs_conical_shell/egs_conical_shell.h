@@ -181,13 +181,11 @@ public:
     EGS_Float ri_bot, ro_bot;
     EGS_Float zo;
     EGS_Float o_slope, i_slope;
-    EGS_Float volume, vout, vcyl, vin;
+    EGS_Float volume, vout, vin;
     bool const_width;
 
-    EGS_Float ri_min, ri_max, ro_min, ro_max;
-
-
-    CSSSLayer(EGS_Float t, EGS_Float rit, EGS_Float rot, EGS_Float rib, EGS_Float rob, EGS_Float z);
+    CSSSLayer(EGS_Float t, EGS_Float rit, EGS_Float rot, EGS_Float rib,
+              EGS_Float rob, EGS_Float z, size_t layer_number = 1);
 
     EGS_Vector getPoint(EGS_RandomGenerator *rndm);
 
@@ -214,6 +212,7 @@ public:
     EGS_ConicalShellStackShape(const EGS_Vector &Xo, const string &Name = "", EGS_ObjectFactory *f=0);
 
     ~EGS_ConicalShellStackShape() {
+        delete layer_sampler;
         for (size_t i = 0; i < layers.size(); i++) {
             delete layers[i];
         }
@@ -221,6 +220,10 @@ public:
 
     /*! \brief Returns a random point within the conical shell. */
     EGS_Vector getPoint(EGS_RandomGenerator *rndm);
+
+    bool hasLayers() const {
+        return !layers.empty();
+    }
 
     bool supportsDirectionMethod() const {
         return false;
