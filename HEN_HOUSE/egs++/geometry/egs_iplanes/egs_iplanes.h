@@ -83,6 +83,14 @@ angles in radian = same as above but in radians
 \endverbatim
 Note that the \c axis key requires 6 inputs: the three coordinates of
 a point on the axis and 3 direction cosines defining the axis direction.
+The direction of the angles depends on the axis:
+- axis along z: angles start at the x-axis and increase counter-clockwise, seen
+  with the axis pointing towards you
+- axis within 45 degrees of the z-axis: the same, but angles start in the
+  direction perpendicular to the axis that is furthest from the positive z-axis
+- other axis: angles start in the direction perpendicular to the axis that is
+  closest to the positive z-axis, and increase clockwise
+
 Also note that angles must be given in increasing order and that they
 must be between 0 and 180 degrees.
 

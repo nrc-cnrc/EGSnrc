@@ -62,7 +62,7 @@ EGS_IPlanes::EGS_IPlanes(const EGS_Vector &Xo, const EGS_Vector &A, int np,
     if (degree) {
         phi180 = 180;
     }
-    EGS_RotationMatrix R(axis);
+    EGS_RotationMatrix R(EGS_RotationMatrix::fromAxis(axis));
     for (j=0; j<nreg; j++) {
         EGS_Float phi;
         if (j < np) {
@@ -98,7 +98,7 @@ EGS_IPlanes::EGS_IPlanes(const EGS_Vector &Xo, const EGS_Vector &A,
     EGS_BaseGeometry(Name), xo(Xo), axis(A) {
     nreg = np;
     EGS_Float dphi = 2*M_PI/nreg;
-    EGS_RotationMatrix R(axis);
+    EGS_RotationMatrix R(EGS_RotationMatrix::fromAxis(axis));
     a = new EGS_Vector[nreg];
     d = new EGS_Float[nreg];
     for (int j=0; j<nreg; j++) {
@@ -220,7 +220,7 @@ EGS_RadialRepeater::EGS_RadialRepeater(const EGS_Vector &Xo,
     nreg = nrep*ng + 1;
     //EGS_Float dphi = 2*M_PI/np;
     R = new EGS_RotationMatrix [nrep];
-    EGS_RotationMatrix Ro(A);
+    EGS_RotationMatrix Ro(EGS_RotationMatrix::fromAxis(A));
     for (int j=0; j<nrep; j++) {
         //EGS_Float phi = first + dphi*(0.5+j);
         //EGS_Float phi = dphi*(0.5+j);
