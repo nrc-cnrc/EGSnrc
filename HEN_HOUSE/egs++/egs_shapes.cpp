@@ -103,6 +103,7 @@ EGS_Object *EGS_PointShape::createObject(EGS_Input *input) {
     }
     EGS_PointShape *res = new EGS_PointShape(EGS_Vector(pos[0],pos[1],pos[2]));
     res->setName(input);
+    res->setTransformation(input);
     return res;
 }
 
@@ -168,6 +169,7 @@ EGS_Object *EGS_SphereShape::createObject(EGS_Input *input) {
         result = new EGS_SphereShape(r);
     }
     result->setName(input);
+    result->setTransformation(input);
     return result;
 }
 

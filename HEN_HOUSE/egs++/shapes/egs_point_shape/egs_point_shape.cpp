@@ -84,6 +84,7 @@ extern "C" {
         }
         EGS_PointShape *shape = new EGS_PointShape(EGS_Vector(pos[0],pos[1],pos[2]));
         shape->setName(input);
+        shape->setTransformation(input);
         return shape;
     }
 }
