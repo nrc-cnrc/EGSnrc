@@ -1,5 +1,8 @@
- 79BR    79SE B- DECAY (3.56E5 Y)                                               
+ 79BR    79SE B- DECAY (3.34E5 Y)                                               
  79BR  H TYP=FUL$AUT=M.-M.BE$CUT=30-JAN-2006$                                   
+ 79BR C  References:1949PaZZ, 1951GlZW, 1993Si28, 1995Yu08, 1996Ji06, 1996Sc06, 
+ 79BR2C  1997Ji07, 1997Li44, 2000He19, 2001Ji04, 2002Ji07, 2002He19, 2007Bi01,  
+ 79BR3C  2010Jo09, 2014Do20, 2016Si14, 2021Wa16, 2023Mo21                       
  79BR T  Auger electrons and X ray energies and emission intensities:           
  79BR T       {U Energy (keV)}   {U Intensity}  {U Line}                        
  79BR T                                                                         
@@ -12,9 +15,13 @@
  79BR T                                                                         
  79BR T        13.4696        |]                 XKB2                           
  79BR T                                                                         
- 79SE  P 0.0         7/2+              3.56E5 Y  40             150.9     17    
+ 79BR T        1.2945                            XLL                            
+ 79BR T        1.48-1.481                        XLA                            
+ 79BR T        1.3409                            XLC                            
+ 79BR T        1.5263-1.713                      XLB                            
+ 79BR T        1.5821-1.7795                     XLG                            
+ 79SE  P 0.0         7/2+              3.34E5 Y  8              150.6     10    
  79BR  N 1.0         1.0       1         1.0                                    
  79BR  L 0           3/2-               STABLE                                  
- 79BR  B 150.9     17100                 10.81                               1U 
- 79BRS B EAV=52.9 6                                                             
-                                                                                
+ 79BR  B 150.6     10100                 10.793                              1U 
+ 79BRS B EAV=52.55 36                                                           
