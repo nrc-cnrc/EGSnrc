@@ -242,9 +242,8 @@ public:
     /* getNextShapePosition is the equivalent of getNextParticle but for a shape object. Its goal is to determine the next state of the geometry, either by synchronizing itself to the
      * source time parameter, or by sampling it's own time parameter and updating itself accordingly if the source has provided no time index.
      *
-     *This function has a non-empty implementation in 2 cases.
-     *1) it is re implemented in any composite shape, where it will call getNextShapePosition on all of its components
-     *2) it is re implemented in the dynamic shape class. This is where the code will find the current (non static) state of the shape. */
+     *This function has a non-empty implementation in the dynamic shape class. This is where the code will find the current (non static) state of the shape.
+     *The dynamic shape calls it for each random point or direction, so that composite shapes do not have to call it on their components. */
     virtual void getNextShapePosition(EGS_RandomGenerator *rndm) {
         (void)rndm;
     };

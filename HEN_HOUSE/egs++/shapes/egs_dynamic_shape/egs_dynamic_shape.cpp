@@ -54,7 +54,7 @@ extern "C" {
         setShapeInputs(shapePtr);
 
         shared_ptr<EGS_BlockInput> motionBlock = shapeBlockInput->addBlockInput("motion", true);
-        motionBlock->addSingleInput("control point", true, "Parameters to define motion: timeIndex xtrans ytrans ztrans xrot yrot zrot");
+        motionBlock->addSingleInput("control point", true, "Parameters to define motion: timeIndex xtrans ytrans ztrans xrot yrot zrot, or timeIndex xtrans ytrans ztrans xrot zrot");
     }
 
     EGS_DYNAMIC_SHAPE_EXPORT string getExample() {
@@ -121,6 +121,7 @@ extern "C" {
         if (dyninp) {
             EGS_DynamicShape *s = new EGS_DynamicShape(shape, dyninp, "", f);
             s->setName(input);
+            s->setTransformation(input);
             return s;
         }
         else {
@@ -174,10 +175,6 @@ extern "C" {
                 else {
                     ncpts++;
 
-                    if (ncpts ==1 && point[0] > 0.0) {
-                        egsWarning("EGS_DynamicShape: Time index of control point 1 > 0.0.  This will generate many warning messages.\n");
-                    }
-
                     vector<EGS_Float> T_vect;// Vector storing translation information
                     vector<EGS_Float> R_vect;// Vector storing rotation information
                     // Add translation coordinates to the translation vector
@@ -187,7 +184,7 @@ extern "C" {
                     // Add rotation coordinates to rotation vector (cases differentiate cpt formats, 6 is 2 rotation parameters, 7 is 3)
                     // In each case vector order is determined by format of EGS_rotationMatrix constructor (EGS_Float arguments)
                     if (point.size()==6) {
-                        R_vect.push_back(point[6]);//rotation about z
+                        R_vect.push_back(point[5]);//rotation about z
                         R_vect.push_back(point[4]);//rotation about x
                     }//2 number case
                     if (point.size()==7) {
@@ -224,51 +221,37 @@ extern "C" {
     };
 
     void EGS_DynamicShape::getNextShapePosition(EGS_RandomGenerator *rndm) {
-        int errg = 1;
         EGS_ControlPoint gipt;
 
         // Here get source from activeapplication in order to extract time
         EGS_Application *app = EGS_Application::activeApplication();
-        while (errg) {
-            // Gets time if it's already set (otherwise gives -1).
-            ptime = app->getTimeIndex();
 
-            if (ptime<0) {
-                // If no time is given by the source the shape will randomly sample from 0 to 1.
-                ptime = rndm->getUniform();
+        // Gets time if it's already set (otherwise gives -1).
+        ptime = app->getTimeIndex();
 
-                // Set randomly sampled time index for all objects in the simulation
-                app->setTimeIndex(ptime);
-            }
+        if (ptime<0) {
+            // If no time is given by the source the shape will randomly sample from 0 to 1.
+            ptime = rndm->getUniform();
 
-            // Now run the get coord method that will sample the cpt given to find the transformation that will be applied for the current history
-            errg = getCoord(ptime,gipt);
+            // Set randomly sampled time index for all objects in the simulation
+            app->setTimeIndex(ptime);
         }
 
-        // Create and set the current shape transformation using the sampled coordinates from getCoord. This is where overloaded EGS_AffineTransform is used
-        EGS_AffineTransform *tDG = EGS_AffineTransform::getTransformation(gipt.trnsl, gipt.rot);
-        shape->setTransformation(tDG);
-        delete tDG;
+        // Now run the get coord method that will sample the cpt given to find the transformation that will be applied for the current history
+        getCoord(ptime,gipt);
 
-        // Call getNextShapePosition on base shape in case there are lower level dynamic shapes
-        shape->getNextShapePosition(rndm);
+        // Create and set the current motion using the sampled coordinates from getCoord. This is where overloaded EGS_AffineTransform is used
+        EGS_AffineTransform *tDG = EGS_AffineTransform::getTransformation(gipt.trnsl, gipt.rot);
+        motion = *tDG;
+        delete tDG;
     };
 
     int EGS_DynamicShape::getCoord(EGS_Float rand, EGS_ControlPoint &gipt) {
-        int iindex=0;
-        int i;
 
-        // The following loop determines which 2 control points the current time index falls between
-        for (i=0; i<ncpts; i++) {
-            if (rand < cpts[i].time-epsilon) { // If the control point i time index is larger than the current time index, we know this is the upper bound control point (represented by iindex)
-                iindex = i;
-                break;
-            }
-        }
-
-        if (i==ncpts) {
-            egsWarning("EGS_DynamicShape: could not locate control point.\n");
-            return 1;
+        // The following loop determines which 2 control points the current time index falls between, iindex-1 (lower bound) and iindex (upper bound)
+        int iindex=1;
+        while (iindex<ncpts-1 && rand>cpts[iindex].time) {
+            iindex++;
         }
 
         // Below 3 vectors are defined, a vector containing the lower bound translation coordinates, a vector containing the upper bound translation coordinates, and a vector for the sampled translation coordinates
@@ -277,7 +260,14 @@ extern "C" {
         vector<EGS_Float> translation_samp;
 
         // The following is a factor (between 0 and 1) used for sampling. Essentially, it represents the fractional position within the interval
-        EGS_Float factor = (rand-cpts[iindex-1].time)/(cpts[iindex].time-cpts[iindex-1].time);
+        // It is 0 before the first control point and 1 after the last one. The two control points can have the same time index
+        EGS_Float factor = 1;
+        if (rand<cpts[iindex-1].time) {
+            factor = 0;
+        }
+        else if (rand<cpts[iindex].time) {
+            factor = (rand-cpts[iindex-1].time)/(cpts[iindex].time-cpts[iindex-1].time);
+        }
 
         // Translations are given as the lower bound plus the length of the interval multiplied by the fractional position factor. So its essentially lower bound + n% of the interval length
         translation_samp.push_back(translation_LB[0]+(translation_UB[0]-translation_LB[0])*factor);

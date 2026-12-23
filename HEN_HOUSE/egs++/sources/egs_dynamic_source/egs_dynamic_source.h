@@ -114,7 +114,7 @@ coordinate, P, where P is one of xiso, yiso, ziso, dsource, theta,
 phi, or phicol, using:
 P=P(i)+[P(i+1)-P(i)]/[timeIndex(i+1)-timeIndex(i)]*[R-timeIndex(i)]
 
-It is generally expected that the user provide timeIndex(1)=0.0. However, the geometry can function with timeIndex(1)>0.0, in the case where a user desires to eliminate particles associated with a range of timeIndex values, but there will be a lot of warning messages.
+It is generally expected that the user provide timeIndex(1)=0.0. If timeIndex(1)>0.0, particles of the base source with a time index below timeIndex(1) are left out, but still count in the fluence.
 
 A simple example is shown below.  This first defines a monoenergetic
 (1 MV) photon source in the Z-direction collimated to a 2x2 field
@@ -193,9 +193,6 @@ public:
             valid = false;
         }
         else {
-            if (cpts[0].time > 0.0) {
-                egsWarning("EGS_DynamicSource: time index of control point 1 > 0.0.  This will generate many warning messages.\n");
-            }
             int npts = cpts.size();
             for (int i=0; i<npts; i++) {
                 if (i>0 && cpts[i].time < cpts[i-1].time) {

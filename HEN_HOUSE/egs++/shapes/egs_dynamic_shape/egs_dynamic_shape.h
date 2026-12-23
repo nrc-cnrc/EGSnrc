@@ -91,16 +91,21 @@ is the value of time index for control point i. The timeIndex(i) are automatical
 normalized by timeIndex(N), where N is the number of control points.
 
 A translation from the starting position of the shape is applied according to
-xtrans, ytrans and ztrans. A rotation follows the same rotation technique as in
-EGS_AffineTransform, using the rotation input parameter for 2 or 3 values.
+xtrans, ytrans and ztrans, after the rotation. The rotation is
+\f$R_x({\rm xrot}) R_y({\rm yrot}) R_z({\rm zrot})\f$. If the control points
+have 6 values, these are timeIndex, xtrans, ytrans, ztrans, xrot and zrot, and
+the rotation is \f$R_z({\rm zrot}) R_x({\rm xrot})\f$, see EGS_RotationMatrix.
 Angles are in degrees and translations in cm.
+
+A transformation in the definition of the shape to be dynamic is applied before
+the motion, a transformation of the dynamic shape after it.
 
 Continuous, dynamic motion between control points is simulated by choosing a random
 number, R, on (0,1] and, for timeIndex(i)<R<=timeIndex(i+1), setting the translation or
 rotation parameter P by interpolation:
 P=P(i)+[P(i+1)-P(i)]/[timeIndex(i+1)-timeIndex(i)]*[R-timeIndex(i)]
 
-It is generally expected that the user provide timeIndex(1)=0.0. However, the geometry can function with timeIndex(1)>0.0, in the case where a user desires to eliminate particles associated with a range of timeIndex values, but there will be a lot of warning messages.
+It is generally expected that the user provide timeIndex(1)=0.0. If timeIndex(1)>0.0, the shape is at the position of control point 1 until then. If the source sets a time index above 1, the shape is at the position of control point N.
 
 */
 class EGS_DYNAMIC_SHAPE_EXPORT EGS_DynamicShape : public EGS_BaseShape {
@@ -132,9 +137,6 @@ public:
             egsWarning("DynamicShape: not enough or missing control points.\n");
         }
         else {
-            if (cpts[0].time > 0.0) {
-                egsWarning("DynamicShape: time index of control point 1 > 0.0.  This will generate many warning messages.\n");
-            }
             int npts = cpts.size();
             for (int i=0; i<npts; i++) {
                 if (i>0 && cpts[i].time < cpts[i-1].time-epsilon) {
@@ -161,23 +163,23 @@ public:
 
     /*!
      * \brief Get a random point from the dynamic shape
+     *
+     * The point is from the base shape, with its own transformation, moved to
+     * the position of the shape at the current time index.
+     *
      * \param rndm Random number generator
      * \return Random point as an EGS_Vector
      */
     EGS_Vector getPoint(EGS_RandomGenerator *rndm) {
-        EGS_Vector v(shape->getPoint(rndm));
-        return v;
+        getNextShapePosition(rndm);
+        return motion*shape->getRandomPoint(rndm);
     };
 
-    /*! \brief Returns a random 3D vector.
-     *
-     * Uses the function getPoint() to pick a random position and
-     * then applies the affine transformation attached to the shape before
-     * returning it.
+    /*!
+     * \brief Get the area of the base shape
      */
-    EGS_Vector getRandomPoint(EGS_RandomGenerator *rndm) {
-        getNextShapePosition(rndm);
-        return shape->getRandomPoint(rndm);
+    EGS_Float area() const {
+        return shape->area();
     };
 
     /*!
@@ -200,13 +202,20 @@ public:
                                  EGS_RandomGenerator *rndm, EGS_Vector &u, EGS_Float &wt) {
         if (shape->supportsDirectionMethod()) {
             getNextShapePosition(rndm);
-            shape->getPointSourceDirection(Xo, rndm, u, wt);
+            EGS_Vector xo = T ? Xo*(*T) : Xo;
+            shape->getPointSourceDirection(xo*motion, rndm, u, wt);
+            motion.rotate(u);
+            if (T) {
+                T->rotate(u);
+            }
         }
     }
 
 protected:
 
     EGS_BaseShape  *shape;    //!< Base shape made dynamic
+
+    EGS_AffineTransform motion; //!< Motion of the base shape at the current time index
 
     vector<EGS_ControlPoint> cpts; //!< Control points
 
@@ -238,9 +247,12 @@ protected:
 
     /*!
      * \brief Extract coordinates for the next dynamic shape position
+     *
+     * A time index before the first control point gives the position of the first control point, a time index after the last one that of the last one.
+     *
      * \param rand Random number for time sampling
      * \param gipt EGS_ControlPoint structure to store the coordinates
-     * \return 0 if successful, otherwise 1
+     * \return 0
      */
     int getCoord(EGS_Float rand, EGS_ControlPoint &gipt);
 
