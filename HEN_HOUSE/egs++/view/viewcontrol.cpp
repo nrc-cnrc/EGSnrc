@@ -611,10 +611,12 @@ GeometryViewControl::GeometryViewControl(QWidget *parent, const char *name)
 
         // Check if the application has the getAppSpecificInputs, and only add it to the drop-down menu if it does
         EGS_Library *app_lib = new EGS_Library(libName.toLatin1().data(), lib_dir.c_str());
-        if (!existingApp) {
-            existingApp = app_lib;
-        }
         if (app_lib->load()) {
+            // The inputs common to all applications are taken from the
+            // first application library that loads
+            if (!existingApp) {
+                existingApp = app_lib;
+            }
             getAppInputsFunction getAppInputs = (getAppInputsFunction) app_lib->resolve("getAppSpecificInputs");
 
             if (getAppInputs) {
@@ -712,12 +714,16 @@ GeometryViewControl::GeometryViewControl(QWidget *parent, const char *name)
         }
 
         // Add the denstiy correction files
+        // The media definition block is missing if the library does not
+        // provide the common inputs
         shared_ptr<EGS_BlockInput> mediaBlockInput = inputStruct->getBlockInput("media definition");
-        shared_ptr<EGS_BlockInput> mediumBlock = mediaBlockInput->getBlockInput("myMediumName");
+        shared_ptr<EGS_BlockInput> mediumBlock = mediaBlockInput ? mediaBlockInput->getBlockInput("myMediumName") : nullptr;
 
-        vector<string> densityCorrectionFiles = findDensityCorrectionInputs(hen_house);
+        if (mediumBlock) {
+            vector<string> densityCorrectionFiles = findDensityCorrectionInputs(hen_house);
 
-        mediumBlock->addSingleInput("density correction file", false, "", densityCorrectionFiles);
+            mediumBlock->addSingleInput("density correction file", false, "", densityCorrectionFiles);
+        }
 
         delete existingApp;
         existingApp = nullptr;
