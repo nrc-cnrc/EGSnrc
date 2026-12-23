@@ -80,9 +80,10 @@ bool EGS_EXPORT egsGetI64(istream &data, EGS_I64 &n) {
     return true;
 }
 
-static FILE *egs_info_fp = stdout;
-static FILE *egs_warning_fp = stderr;
-static FILE *egs_error_fp = stderr;
+// The default output functions write to stdout and stderr directly, not
+// through static FILE pointers set to them: such pointers are set by dynamic
+// initialization, which can run after a global constructor of another file
+// has already called egsFatal (e.g. when HEN_HOUSE is not defined, #1530).
 
 static EGS_LOCAL char __egsf_write_buf[8192];
 
@@ -95,8 +96,8 @@ static void EGS_LOCAL __egs_default_information(const char *msg, ...) {
         a->appInformation(__egsf_write_buf);
     }
     else {
-        vfprintf(egs_info_fp, msg, ap);
-        fflush(egs_info_fp);
+        vfprintf(stdout, msg, ap);
+        fflush(stdout);
     }
     va_end(ap);
 }
@@ -111,8 +112,8 @@ static void EGS_LOCAL __egs_default_warning(const char *msg, ...) {
     }
     else {
 
-        vfprintf(egs_warning_fp, msg, ap);
-        fflush(egs_warning_fp);
+        vfprintf(stderr, msg, ap);
+        fflush(stderr);
     }
     va_end(ap);
 }
@@ -127,7 +128,7 @@ static void EGS_LOCAL __egs_default_error(const char *msg, ...) {
         a->appFatal(__egsf_write_buf);
     }
     else {
-        vfprintf(egs_error_fp, msg, ap);
+        vfprintf(stderr, msg, ap);
         fflush(stderr);
         va_end(ap);
         exit(1);
