@@ -1614,7 +1614,8 @@ void EGS_Ensdf::getEmissionsFromComments() {
                         continue;
                     }
 
-                    string eStr = egsTrimString(line.substr(13, 15));
+                    // The energy ends before the bar at 30
+                    string eStr = egsTrimString(line.substr(13, 17));
 
                     // If we have a range in energy (e.g. 0.1-0.3)
                     // Find the average
@@ -1637,8 +1638,8 @@ void EGS_Ensdf::getEmissionsFromComments() {
                     // Convert the energy from keV to MeV
                     energy /= 1000.;
 
-                    // Get the intensity
-                    string iStr = egsTrimString(line.substr(32, 9));
+                    // Get the intensity. The uncertainty starts at 42.
+                    string iStr = egsTrimString(line.substr(32, 10));
                     double intensity = atof(iStr.c_str());
 
                     // If this is a line coming after a "total" line,
