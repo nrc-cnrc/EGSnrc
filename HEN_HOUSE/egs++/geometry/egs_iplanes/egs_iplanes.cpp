@@ -184,8 +184,12 @@ int EGS_IPlanes::howfar(int ireg, const EGS_Vector &x,
 }
 
 EGS_Float EGS_IPlanes::hownear(int ireg, const EGS_Vector &x) {
+    // A plane set fills all space, so no point is outside it. Composite
+    // geometries still call hownear with ireg = -1: EGS_CDGeometry does so
+    // for the geometry inscribed in the base region that holds x. Use the
+    // sector that holds x.
     if (ireg < 0) {
-        egsFatal("EGS_IPlanes::hownear: ireg (%d) can not be negative\n",ireg);
+        ireg = isWhere(x);
     }
     EGS_Float t1 = a[ireg]*x - d[ireg];
     int j = ireg+1;
