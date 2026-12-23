@@ -38,6 +38,7 @@
  */
 
 #include "egs_base_source.h"
+#include "egs_application.h"
 #include "egs_input.h"
 
 EGS_BaseSimpleSource::EGS_BaseSimpleSource(EGS_Input *input,
@@ -56,10 +57,35 @@ static EGS_LOCAL EGS_TypedObjectFactory<EGS_BaseSource>
 source_creator(string("egs++/dso/")+CONFIG_NAME,"EGS_BaseSource");
 
 EGS_BaseSource *EGS_BaseSource::createSource(EGS_Input *i) {
-    //EGS_Object *o = source_creator.createSingleObject(i,"createSource",true);
-    EGS_Object *o = source_creator.createObjects(i,"source definition",
-                    "source","simulation source","createSource",true);
+    EGS_Object *o;
+    EGS_Input *definition = i ? i->getInputItem("source definition") : 0;
+    if (i && i->isA("source") && !definition) {
+        // the definition of a single source, inside of another source
+        o = source_creator.createSingleObject(i,"createSource",true);
+    }
+    else {
+        o = source_creator.createObjects(i,"source definition",
+                                         "source","simulation source","createSource",true);
+    }
+    delete definition;
     return dynamic_cast<EGS_BaseSource *>(o);
+}
+
+EGS_I64 EGS_BaseSource::getNextParticleFrom(EGS_BaseSource *s,
+        EGS_RandomGenerator *rndm, int &q, int &latch, EGS_Float &E,
+        EGS_Float &wt, EGS_Vector &x, EGS_Vector &u) {
+    EGS_Application *app = EGS_Application::activeApplication();
+    if (app) {
+        app->setTimeIndex(-1);
+    }
+    EGS_I64 c = s->getNextParticle(rndm,q,latch,E,wt,x,u);
+    EGS_Float time = s->getTimeIndex();
+    if (time < 0 && app) {
+        // a dynamic shape sets the time index of the simulation source
+        time = app->getTimeIndex();
+    }
+    setTimeIndex(time);
+    return c;
 }
 
 EGS_BaseSource *EGS_BaseSource::getSource(const string &Name) {

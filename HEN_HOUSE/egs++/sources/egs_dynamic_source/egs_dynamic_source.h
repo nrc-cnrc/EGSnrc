@@ -39,6 +39,7 @@
 #define EGS_DYNAMIC_SOURCE_
 
 #include "egs_vector.h"
+#include "egs_application.h"
 #include "egs_base_source.h"
 #include "egs_rndm.h"
 #include "egs_shapes.h"
@@ -115,6 +116,15 @@ phi, or phicol, using:
 P=P(i)+[P(i+1)-P(i)]/[timeIndex(i+1)-timeIndex(i)]*[R-timeIndex(i)]
 
 It is generally expected that the user provide timeIndex(1)=0.0. However, the geometry can function with timeIndex(1)>0.0, in the case where a user desires to eliminate particles associated with a range of timeIndex values, but there will be a lot of warning messages.
+
+If the source being made to move contains a dynamic shape or another dynamic
+source, all of them move together: they use the same random number R for a
+particle.  Without these, the motion of a radionuclide source is sampled for
+each particle and not for each decay.  To move all particles of a decay
+together, use the dynamic source as the base source of the radionuclide source.
+
+The source can also be defined inside of the dynamic source, in a "source"
+block, in place of the "base source" input.
 
 A simple example is shown below.  This first defines a monoenergetic
 (1 MV) photon source in the Z-direction collimated to a 2x2 field
@@ -228,7 +238,11 @@ public:
         int err = 1;
         EGS_ControlPoint ipt;
         EGS_I64 c;
+        EGS_Application *app = EGS_Application::activeApplication();
         while (err) {
+            if (app) {
+                app->setTimeIndex(-1);
+            }
             c = source->getNextParticle(rndm,q,latch,E,wt,x,u);
             if (sync) {
                 ptime = source->getTimeIndex();
@@ -239,7 +253,17 @@ public:
                 }
             }
             if (!sync) {
-                ptime = rndm->getUniform();
+                // A dynamic shape or another dynamic source in the base source
+                // has sampled the time index for all objects in the simulation.
+                // Time indices from a phase space or beam source are not used.
+                ptime = app ? app->getTimeIndex() : -1;
+                if (ptime<0) {
+                    ptime = rndm->getUniform();
+                }
+            }
+            if (app) {
+                // for a dynamic source around this one
+                app->setTimeIndex(ptime);
             }
             setTimeIndex(ptime); //this is added for the storing of time index in a single location. Technically stored as a basesource attribute not dynamic source
             err = getCoord(ptime,ipt);

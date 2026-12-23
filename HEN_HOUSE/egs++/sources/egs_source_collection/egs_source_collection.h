@@ -83,6 +83,8 @@ A source collection is defined using
     weights = list of weights for the sources
 :stop source:
 \endverbatim
+Sources can also be defined here, in \c source blocks. They come before the
+sources in <code>source names</code> in the list of weights.
 
 A simple example:
 \verbatim
@@ -160,7 +162,7 @@ public:
                             int &q, int &latch, EGS_Float &E, EGS_Float &wt,
                             EGS_Vector &x, EGS_Vector &u) {
         int j = table->sample(rndm);
-        EGS_I64 this_case = sources[j]->getNextParticle(rndm,q,latch,E,wt,x,u);
+        EGS_I64 this_case = getNextParticleFrom(sources[j],rndm,q,latch,E,wt,x,u);
         count += this_case - last_cases[j];
         last_cases[j] = this_case;
         for (int i=0; i<nsource; i++) {

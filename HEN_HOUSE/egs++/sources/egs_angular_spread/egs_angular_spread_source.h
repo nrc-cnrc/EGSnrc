@@ -84,7 +84,8 @@ This source is defined as follows:
 \endverbatim
 The angular spread can be specified either as the \c sigma (standard deviation)
 or the \c fwhm (full width at half maximum) of the Gaussian distribution, both
-in degrees. Only one of these inputs should be provided.
+in degrees. Only one of these inputs should be provided. The source can also be
+defined here, in a \c source block, in place of the <code>source name</code>.
 
 A simple example:
 \verbatim
@@ -131,7 +132,7 @@ public:
     EGS_I64 getNextParticle(EGS_RandomGenerator *rndm,
                             int &q, int &latch, EGS_Float &E, EGS_Float &wt,
                             EGS_Vector &x, EGS_Vector &u) {
-        EGS_I64 c = source->getNextParticle(rndm,q,latch,E,wt,x,u);
+        EGS_I64 c = getNextParticleFrom(source,rndm,q,latch,E,wt,x,u);
         //egsInformation("\nGot u=(%g,%g,%g)\n",u.x,u.y,u.z);
         if (sigma > 0) {
             EGS_Float cost;
@@ -168,6 +169,10 @@ public:
 
     bool isValid() const {
         return (source != 0);
+    };
+
+    void containsDynamic(bool &hasdynamic) {
+        source->containsDynamic(hasdynamic);
     };
 
 protected:

@@ -143,7 +143,7 @@ $(DSO1)egs_spectra.$(obje): egs_spectra.cpp egs_spectra.h egs_base_source.h $(co
     egs_input.h egs_math.h egs_ensdf.h
 
 $(DSO1)egs_base_source.$(obje): egs_base_source.cpp egs_base_source.h \
-    egs_vector.h $(config1h) egs_object_factory.h egs_input.h
+    egs_vector.h $(config1h) egs_object_factory.h egs_input.h egs_application.h
 
 $(DSO1)egs_ensdf.$(obje): egs_ensdf.cpp egs_ensdf.h \
     $(config1h) egs_math.h egs_alias_table.h egs_atomic_relaxations.h

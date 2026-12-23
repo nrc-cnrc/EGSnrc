@@ -60,8 +60,11 @@ EGS_DynamicSource::EGS_DynamicSource(EGS_Input *input,
         }
 
         source = EGS_BaseSource::getSource(sname);
-        if (!source) egsWarning("EGS_DynamicSource: base source %s"
-            " does not exist\n",sname.c_str());
+        if (!source) {
+            egsWarning("EGS_DynamicSource: base source %s"
+                       " does not exist\n",sname.c_str());
+            return;
+        }
     }
     //now read inputs relevant to dynamic source
     //see if user wants to synchronize source with time read from

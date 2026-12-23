@@ -378,6 +378,7 @@ EGS_I64 EGS_RadionuclideSource::getNextParticle(EGS_RandomGenerator *rndm, int
         // If the particle was emitted outside the
         // experiment time window, just set the energy to zero to discard
         E = 0;
+        setTimeIndex(-1);
         return ishower+1;
     }
 
@@ -402,15 +403,21 @@ EGS_I64 EGS_RadionuclideSource::getNextParticle(EGS_RandomGenerator *rndm, int
     q = decays[i]->getCharge();
     int qTemp(q), latchTemp(latch);
     EGS_Float ETemp(E);
-    baseSource->getNextParticle(rndm, qTemp, latchTemp, ETemp, wt, x, u);
+    getNextParticleFrom(baseSource, rndm, qTemp, latchTemp, ETemp, wt, x, u);
     sCount++;
     latch = 0;
 
     if (disintegrationOccurred) {
         xOfDisintegration = x;
+        timeIndexOfDisintegration = getTimeIndex();
+        appTimeIndexOfDisintegration = app->getTimeIndex();
     }
     else {
         x = xOfDisintegration;
+        // First the application, which sets the time index of the simulation
+        // source, because this can be the same source
+        app->setTimeIndex(appTimeIndexOfDisintegration);
+        setTimeIndex(timeIndexOfDisintegration);
     }
 
     // Now that we have the position of the particle, we can

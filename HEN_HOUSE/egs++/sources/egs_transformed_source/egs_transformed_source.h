@@ -85,7 +85,8 @@ A transformed source is defined as follows:
 :stop source:
 \endverbatim
 See EGS_AffineTransform::getTransformation() for details
-on the definition of an affine transformation.
+on the definition of an affine transformation. The source can also be defined
+here, in a \c source block, in place of the <code>source name</code>.
 
 A simple example:
 \verbatim
@@ -157,7 +158,7 @@ public:
     EGS_I64 getNextParticle(EGS_RandomGenerator *rndm,
                             int &q, int &latch, EGS_Float &E, EGS_Float &wt,
                             EGS_Vector &x, EGS_Vector &u) {
-        EGS_I64 c = source->getNextParticle(rndm,q,latch,E,wt,x,u);
+        EGS_I64 c = getNextParticleFrom(source,rndm,q,latch,E,wt,x,u);
         if (T) {
             T->rotate(u);
             T->transform(x);
@@ -185,6 +186,10 @@ public:
 
     bool isValid() const {
         return (source != 0);
+    };
+
+    void containsDynamic(bool &hasdynamic) {
+        source->containsDynamic(hasdynamic);
     };
 
     void setSimulationChunk(EGS_I64 nstart, EGS_I64 nrun, int npar, int nchunk) {

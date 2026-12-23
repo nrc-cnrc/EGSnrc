@@ -370,6 +370,11 @@ public:
      *   <code>simulation source</code> or \c null, if such source does
      *   not exist.
      *
+     * If \a inp is a single \c source property, for instance from the
+     * definition of a source that uses another source, only this source is
+     * created. The return value is then a pointer to it, or \c null if the
+     * input is not valid.
+     *
      */
     static EGS_BaseSource *createSource(EGS_Input *);
 
@@ -410,15 +415,9 @@ public:
      * has provided a time index before setting its own), they can call
      * getTimeIndex. In many cases, this method is indirectly called via the
      * getTimeIndex in the application class, which returns the results of
-     * getTimeIndex call on the simulation source. Note there are two cases
-     * which behave slightly differently and may need some modifications. While
-     * the dynamicSource time index implementation was completely absorbed into
-     * the basesource, this was not done for the beam source and the iaea_phsp
-     * source, as they had slightly more involved time index implementations
-     * that seemed best left alone. They do not have setTimeIndex methods, \
-     * and may not return the right thing if we set the time using the geometry,
-     * as calling get may try to get the beam or iaea_phsp time index and not
-     * the basesource index we set with the geometry. */
+     * getTimeIndex call on the simulation source. A source that gets its
+     * particles from another source also has to pass on the time index, see
+     * getNextParticleFrom. */
     EGS_Float getTimeIndex() {
         return time_index;
 
@@ -444,6 +443,18 @@ public:
 
 protected:
 
+    /*! \brief Get the next particle from the source \a s, with its time index.
+     *
+     * Sources that modify or select the particles of other sources should use
+     * this method instead of calling getNextParticle() of the other source.
+     * It sets the time index of this source to that of the particle, which is
+     * either set by \a s, or by a dynamic shape in \a s for all objects in the
+     * simulation. The time index is -1 if the particle has none.
+     */
+    EGS_I64 getNextParticleFrom(EGS_BaseSource *s, EGS_RandomGenerator *rndm,
+                                int &q, int &latch, EGS_Float &E, EGS_Float &wt,
+                                EGS_Vector &x, EGS_Vector &u);
+
     /*! \brief A short source description.
      *
      * Derived source classes should set this data member to a short
@@ -451,9 +462,8 @@ protected:
      */
     string description;
 
-    /*! \brief time index corresponding to a particle. This stores the current
-     * time index for all objects in the simulation (with the potential
-     * exception of beam and iaea_phsp source) */
+    /*! \brief time index corresponding to a particle. In the simulation source,
+     * this stores the current time index for all objects in the simulation */
     EGS_Float time_index;
 
 };

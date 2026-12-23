@@ -36,7 +36,7 @@ DEFS = $(DEF1) -DBUILD_DYNAMIC_SOURCE_DLL
 
 library = egs_dynamic_source
 lib_files = egs_dynamic_source
-my_deps = $(common_source_deps)
+my_deps = $(common_source_deps) egs_application.h
 extra_dep = $(addprefix $(DSOLIBS), $(my_deps))
 
 include $(SPEC_DIR)egspp_libs.spec

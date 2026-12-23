@@ -1070,6 +1070,10 @@ public:
         return baseSource;
     };
 
+    void containsDynamic(bool &hasdynamic) {
+        baseSource->containsDynamic(hasdynamic);
+    };
+
     /*! \brief Store the source state to the data stream \a data_out.
      *
      * Uses the \link EGS_BaseSpectrum::storeState() storeState() \endlink
@@ -1134,6 +1138,8 @@ private:
                         lastDisintTime; //!< The time of emission of the last disintegration
     EGS_I64             ishower; //!< The shower index (disintegration number) of the most recently generated particle
     EGS_Vector          xOfDisintegration; //!< The position of the last disintegration
+    EGS_Float           timeIndexOfDisintegration; //!< The time index of the base source for this position
+    EGS_Float           appTimeIndexOfDisintegration; //!< The time index of the application for this position
 
     unsigned int emissionType;
 };
