@@ -89,8 +89,10 @@ void EGS_ParallelBeam::setUp() {
     otype = "EGS_ParallelBeam";
     if (!isValid()) {
         description = "Invalid parallel beam";
+        shape = 0; // not used, so the destructor must not release it
     }
     else {
+        shape->ref();
         description = "Parallel beam from a shape of type ";
         description += shape->getObjectType();
         description += " with ";

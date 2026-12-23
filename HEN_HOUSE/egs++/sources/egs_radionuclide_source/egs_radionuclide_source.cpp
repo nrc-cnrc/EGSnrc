@@ -448,6 +448,7 @@ void EGS_RadionuclideSource::setUp() {
         description = "Invalid radionuclide source";
     }
     else {
+        baseSource->ref();
         description = "Radionuclide production in base source ";
         description += sName;
 
