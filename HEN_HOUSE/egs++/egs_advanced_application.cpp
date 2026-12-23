@@ -202,6 +202,19 @@ int EGS_AdvancedApplication::initEGSnrcBackEnd() {
     }
     the_egsio->is_batch = (int) batch_run;
     F77_OBJ_(egs_init1,EGS_INIT1)();
+    // egs_init1 has created the working directory. Its name is limited by
+    // the lengths of host_name and work_dir in the egs_io common block, so
+    // it is shorter than the name set in the EGS_Application constructor
+    // when the host name is long. Use the name of the directory that exists:
+    // otherwise the files written from the C++ side cannot be opened.
+    string work_dir(the_egsio->work_dir,sizeof(the_egsio->work_dir));
+    size_t work_dir_end = work_dir.find_last_not_of(' ');
+    if (work_dir_end != string::npos) {
+        if (work_dir[work_dir_end] == '/' || work_dir[work_dir_end] == '\\') {
+            work_dir_end--;
+        }
+        run_dir = work_dir.substr(0,work_dir_end+1);
+    }
     /*
     if( batch_run ) {
         egsSetInfoFunction(Information,__write_to_fortran_file);
