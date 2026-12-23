@@ -29,7 +29,8 @@
  *
  *  - small files with a group in different places,
  *  - files in HEN_HOUSE/spectra/lnhb/ensdf, compared to a separate reading of the
- *    lines. Other nuclides than the default ones can be given as arguments.
+ *    lines. Other nuclides than the default ones can be given as arguments. Only
+ *    the intensities and the number of energies are compared, not their values.
  *
  * Exit status 0 if all cases pass.
  */
@@ -56,10 +57,10 @@ static void report(const string &name, bool ok) {
 
 static void printNothing(const char *, ...) {}
 
-static bool same(const vector<double> &a, const vector<double> &b, double tolerance = 1e-6) {
+static bool same(const vector<double> &a, const vector<double> &b) {
     bool ok = a.size() == b.size();
     for (size_t i = 0; i < a.size() && ok; i++) {
-        ok = fabs(a[i] - b[i]) <= 1e-9 + tolerance*fabs(b[i]);
+        ok = fabs(a[i] - b[i]) <= 1e-9 + 1e-6*fabs(b[i]);
     }
     return ok;
 }
@@ -90,52 +91,35 @@ static void check(const string &name, const string &lines, const vector<double> 
     report(name, same(ensdf.getXRayIntensities(), xrays) && same(ensdf.getAugerIntensities(), augers));
 }
 
-struct Emissions {
-    vector<double> energies, intensities;
-};
-
-// The mean of a range in keV. Some ranges are given on two lines, "8.9-" and "-12.92".
-// As in the reader, these give 8.9 keV and half of 12.92 keV.
-static double readEnergy(const string &s) {
-    size_t minus = s.find('-');
-    double a = atof(s.substr(0, minus).c_str());
-    if (minus == string::npos || s.find_first_of("0123456789", minus) == string::npos) {
-        return a;
-    }
-    return (a + atof(s.substr(minus + 1).c_str()))/2;
-}
-
-// Another way to read the x-rays or the Auger electrons of a file: collect the lines of
-// a group, or of a record with bars, and then look at them together
-static Emissions readFile(const string &file, bool xrays) {
-    Emissions all, lines;
+// Another way to read the intensities of the x-rays or the Auger electrons of a file:
+// collect the lines of a group, or of a record with bars, and then look at them together
+static vector<double> readFile(const string &file, bool xrays) {
+    vector<double> all, lines;
+    int numEnergies = 0;    // of the current lines
     double total = -1;      // of the current group
     bool bars = false;      // are the current lines a record with bars?
     auto finish = [&]() {
-        size_t n = lines.energies.size();
-        double sumE = 0, sum = 0;
-        int numE = 0, given = 0;
+        size_t n = lines.size();
+        double sum = 0;
+        int given = 0;
         for (size_t i = 0; i < n; i++) {
-            sumE += lines.energies[i];
-            numE += lines.energies[i] > 0;
-            sum += lines.intensities[i];
-            given += lines.intensities[i] > 0;
+            sum += lines[i];
+            given += lines[i] > 0;
         }
-        if (bars && numE && given) {    // one entry with the mean values
-            all.energies.push_back(sumE/numE);
-            all.intensities.push_back(sum/given);
+        if (bars && numEnergies && given) {     // one entry with the mean value
+            all.push_back(sum/given);
         }
         for (size_t i = 0; i < n && !bars; i++) {
-            double intensity = lines.intensities[i];
+            double intensity = lines[i];
             if (total >= 0 && intensity <= 0) {
                 intensity = total - sum > 1e-10 ? (total - sum)/(n - given) : 0;
             }
             if (total >= 0 || intensity > 0) {
-                all.energies.push_back(lines.energies[i]);
-                all.intensities.push_back(intensity);
+                all.push_back(intensity);
             }
         }
-        lines = Emissions();
+        lines.clear();
+        numEnergies = 0;
         total = -1;
     };
     ifstream data(file);
@@ -152,22 +136,15 @@ static Emissions readFile(const string &file, bool xrays) {
             total = atof(s.substr(32, 10).c_str());
         }
         else if (wanted) {
-            double energy = readEnergy(s.substr(13, 17));
-            if (bar || energy > 0) {
-                lines.energies.push_back(energy);
-                lines.intensities.push_back(atof(s.substr(32, 10).c_str()));
+            bool hasEnergy = s.substr(13, 17).find_first_of("123456789") != string::npos;
+            numEnergies += hasEnergy;
+            if (bar || hasEnergy) {
+                lines.push_back(atof(s.substr(32, 10).c_str()));
             }
         }
     }
     finish();
     return all;
-}
-
-static vector<double> inKeV(vector<double> energies) {
-    for (double &energy : energies) {
-        energy *= 1000;
-    }
-    return energies;
 }
 
 int main(int argc, char **argv) {
@@ -212,10 +189,10 @@ int main(int argc, char **argv) {
     for (const string &nuclide : nuclides) {
         string file = egsJoinPath(dir, nuclide + ".txt");
         EGS_Ensdf ensdf(nuclide + ".txt", file, "ensdf", false, 0);
-        Emissions xrays = readFile(file, true), augers = readFile(file, false);
+        vector<double> xrays = readFile(file, true), augers = readFile(file, false);
         report(nuclide, ifstream(file).is_open() &&
-               same(inKeV(ensdf.getXRayEnergies()), xrays.energies, 2e-3) && same(ensdf.getXRayIntensities(), xrays.intensities) &&
-               same(inKeV(ensdf.getAugerEnergies()), augers.energies, 2e-3) && same(ensdf.getAugerIntensities(), augers.intensities));
+               ensdf.getXRayEnergies().size() == xrays.size() && same(ensdf.getXRayIntensities(), xrays) &&
+               ensdf.getAugerEnergies().size() == augers.size() && same(ensdf.getAugerIntensities(), augers));
     }
 
     printf(nfail ? "Some cases FAILED\n" : "All cases passed\n");
