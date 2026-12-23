@@ -118,9 +118,6 @@ EGS_DynamicSource::EGS_DynamicSource(EGS_Input *input,
                 }
                 else {
                     ncpts++;
-                    if (ncpts ==1 && point[7] > 0.0) {
-                        egsWarning("EGS_DynamicSource: time index of control point 1 > 0.0.  This will generate many warning messages.\n");
-                    }
                     //set cpt values
                     cpt.iso = EGS_Vector(point[0],point[1],point[2]);
                     cpt.dsource = point[3];
@@ -141,8 +138,12 @@ EGS_DynamicSource::EGS_DynamicSource(EGS_Input *input,
             egsWarning("EGS_DynamicSource: not enough or missing control points.\n");
             valid = false;
         }
-        if (cpts[ncpts-1].time == 0.0) {
+        else if (cpts[ncpts-1].time == 0.0) {
             egsWarning("EGS_DynamicSource: time index of last control point = 0.  Something's wrong.\n");
+            valid = false;
+        }
+        else if (cpts[0].time == cpts[ncpts-1].time) {
+            egsWarning("EGS_DynamicSource: all control points have the same time index.\n");
             valid = false;
         }
         else {
@@ -176,19 +177,22 @@ void EGS_DynamicSource::setUp() {
 
 //actually select the rotation coordinates for the incident particle
 int EGS_DynamicSource::getCoord(EGS_Float rand, EGS_ControlPoint &ipt) {
-    int iindex=0;
-    int i;
-    for (i=0; i<ncpts; i++) {
-        if (rand < cpts[i].time-epsilon) {
-            iindex =i;
-            break;
-        }
+    // particles before the first control point are left out
+    if (rand < cpts[0].time) {
+        return 1;
     }
-    if (i==ncpts) {
+    if (rand > cpts[ncpts-1].time+epsilon) {
         egsWarning("EGS_DynamicSource: could not locate control point.\n");
         return 1;
     }
-    EGS_Float factor = (rand-cpts[iindex-1].time)/(cpts[iindex].time-cpts[iindex-1].time);
+    // the time index is between control points iindex-1 and iindex
+    int iindex=1;
+    while (iindex<ncpts-1 && rand>cpts[iindex].time) {
+        iindex++;
+    }
+    // the two control points can have the same time index
+    EGS_Float interval = cpts[iindex].time-cpts[iindex-1].time;
+    EGS_Float factor = interval>0 ? (rand-cpts[iindex-1].time)/interval : 1;
     ipt.iso.x=cpts[iindex-1].iso.x+ (cpts[iindex].iso.x-cpts[iindex-1].iso.x)*factor;
     ipt.iso.y=cpts[iindex-1].iso.y+ (cpts[iindex].iso.y-cpts[iindex-1].iso.y)*factor;
     ipt.iso.z=cpts[iindex-1].iso.z+ (cpts[iindex].iso.z-cpts[iindex-1].iso.z)*factor;

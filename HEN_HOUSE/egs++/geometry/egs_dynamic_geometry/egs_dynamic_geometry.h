@@ -94,8 +94,10 @@ the value of time index for control point i. The timeIndex(i) are automatically 
 by timeIndex(N), where N is the number of control points.
 
 A translation from the starting position of the geometry is applied according to
-xtrans, ytrans and ztrans. A rotation follows the same rotation technique as in
-EGS_AffineTransform, using the rotation input parameter for 2 or 3 values.
+xtrans, ytrans and ztrans, after the rotation. The rotation is
+\f$R_x({\rm xrot}) R_y({\rm yrot}) R_z({\rm zrot})\f$. If the control points
+have 6 values, these are timeIndex, xtrans, ytrans, ztrans, xrot and zrot, and
+the rotation is \f$R_z({\rm zrot}) R_x({\rm xrot})\f$, see EGS_RotationMatrix.
 Angles are in degrees and translations in cm.
 
 Continuous, dynamic motion between control points is simulated by choosing a
@@ -103,7 +105,7 @@ random number, R, on (0,1] and, for timeIndex(i)<R<=timeIndex(i+1), setting the
 translation or rotation parameter P by interpolation:
 P=P(i)+[P(i+1)-P(i)]/[timeIndex(i+1)-timeIndex(i)]*[R-timeIndex(i)]
 
-It is generally expected that the user provide timeIndex(1)=0.0. However, the geometry can function with timeIndex(1)>0.0, in the case where a user desires to eliminate particles associated with a range of timeIndex values, but there will be a lot of warning messages.
+It is generally expected that the user provide timeIndex(1)=0.0. If timeIndex(1)>0.0, the geometry is at the position of control point 1 until then. If the source sets a time index above 1, the geometry is at the position of control point N.
 
 */
 
@@ -140,9 +142,6 @@ public:
             egsWarning("EGS_DynamicGeometry: not enough or missing control points.\n");
         }
         else {
-            if (cpts[0].time > 0.0) {
-                egsWarning("EGS_DynamicGeometry: time index of control point 1 > 0.0. This will generate many warning messages.\n");
-            }
             int npts = cpts.size();
             for (int i = 0; i < npts; i++) {
                 if (i > 0 && cpts[i].time < cpts[i - 1].time - epsilon) {
@@ -423,9 +422,12 @@ protected:
     /*!
      * \brief Extract coordinates for the next dynamic geometry position.
      *
+     * A time index before the first control point gives the position of the
+     * first control point, a time index after the last one that of the last one.
+     *
      * \param rand Random number for time sampling.
      * \param gipt EGS_ControlPoint structure to store the coordinates.
-     * \return 0 if successful, otherwise 1.
+     * \return 0.
      */
     int getCoordGeom(EGS_Float rand, EGS_ControlPoint &gipt);
 
