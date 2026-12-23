@@ -1248,7 +1248,7 @@ DO i=1,NMED[
    "see if we need anything from the material data file"
    IF(medfile_specified & (~elements_specified | ~rho_specified |
       ~iunrst_specified | ~iaprim_specified | ~gasp_specified |
-      ~stern_specified | ~densityfile_specified))[
+      ~stern_specified | ~densityfile_specified | ~ipot_specified))[
    "we assume at this point that the media file has been opened"
    "let us find the delimeters for this medium"
       rewind(i_medfile);
@@ -1445,6 +1445,26 @@ DO i=1,NMED[
          ]
         ]
 
+        "the I-value (in MeV, as in the .egsinp file), if it is not to be"
+        "calculated from the composition"
+        IF(~ipot_specified)[
+         ival=ival+1;
+         ival_ipot=ival;
+         values_sought(ival)='ivalue';
+         type(ival)=1;
+         nvalue(ival)=1;
+         value_min(ival)=0.;
+         value_max(ival)=1e15;
+         default(ival)=-2.0;
+         nmin=ival_ipot;nmax=ival_ipot;
+         CALL GET_INPUT_PLUS(i_medfile,delim_start,delim_end);
+         IF(error_flags(ival_ipot)=0)[
+            ipot_tmp=value(ival_ipot,1);
+            ipot_specified=.true.;
+            $WRITE_MEDERR(' I-value specified in material data file');
+         ]
+        ]
+
         IF(~densityfile_specified)[
          ival=ival+1;
          ival_densityfile=ival;
@@ -1463,6 +1483,17 @@ DO i=1,NMED[
         ]
       ]
 
+   ]
+
+   "an ivalue that is negative (replaced by the default of -2 when read)"
+   "or zero is an input error, wherever it was specified: without this"
+   "check ESTAR would quietly calculate the I-value instead"
+   IF(ipot_specified & ipot_tmp <= 0.)[
+     $WRITE_MEDERR(' Error: ivalue must be greater than zero (in MeV).',
+        '  Adjust value and try again.');
+     $egs_fatal('(a,a,a)',' Error: ivalue for medium ',
+        $cstring(medium_name),
+        ' must be greater than zero (in MeV).  Adjust value and try again.');
    ]
 
    "now, try to open the density correction file, if specified"
@@ -1636,6 +1667,16 @@ DO i=1,NMED[
               ' when using density correction file.  Will set GASP=0.');
            gasp_specified=.false.;
            gasp_tmp=0.;
+         ]
+
+         IF(ipot_specified)[
+           "the I-value is only passed to ESTAR, which is not called"
+           "when a dcf is used: the I-value in the dcf header is used"
+           $WRITE_MEDERR(' Warning: ivalue input ignored when using',
+              ' density correction file.');
+           $WRITE_MEDERR(
+           ' Will use I-value as specified in the density correction file.');
+           ipot_specified=.false.;
          ]
 
          "close the density file"
