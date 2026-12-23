@@ -67,78 +67,110 @@ EGS_TriangleShape::EGS_TriangleShape(const EGS_Float *points,
     A = 0.5*fabs(ax*by-ay*bx);
 }
 
+// Twice the area of the triangle a, b, c. Positive if the points are in
+// counter-clockwise order, zero if they are on a line within the rounding error
+// of the coordinates, which are not larger than size.
+static EGS_Float getArea2(const EGS_2DVector &a, const EGS_2DVector &b,
+                          const EGS_2DVector &c, EGS_Float size) {
+    EGS_2DVector u(b-a), v(c-a);
+    EGS_Float area2 = u%v;
+    return fabs(area2) > epsilon*size*(u.length()+v.length()) ? area2 : 0;
+}
+
 EGS_PolygonShape::EGS_PolygonShape(const vector<EGS_Float> &points,
                                    const string &Name, EGS_ObjectFactory *f) : EGS_SurfaceShape(Name,f) {
-    int np = points.size();
-    n = np/2;
-    EGS_Float auxx = points[np-2] - points[0];
-    EGS_Float auxy = points[np-1] - points[1];
-    EGS_Float *xc, *yc;
-    if (auxx*auxx + auxy*auxy > epsilon) {
-        n++;
+    // The corners, without the last one if it repeats the first one
+    int np = points.size()/2;
+    EGS_Float auxx = points[2*np-2] - points[0];
+    EGS_Float auxy = points[2*np-1] - points[1];
+    if (np > 3 && auxx*auxx + auxy*auxy <= epsilon) {
+        np--;
     }
-    xc = new EGS_Float [n];
-    yc = new EGS_Float [n];
-    vector<EGS_2DVector> p1;
-    for (int j=0; j<np/2; j++) {
-        xc[j] = points[2*j];
-        yc[j] = points[2*j+1];
-        p1.push_back(EGS_2DVector(xc[j],yc[j]));
+    vector<EGS_2DVector> p;
+    EGS_Float sum = 0, size = 0;
+    for (int j=0; j<np; j++) {
+        int j1 = (j+1)%np;
+        p.push_back(EGS_2DVector(points[2*j],points[2*j+1]));
+        // relative to the first point, for less rounding
+        sum += (points[2*j]-points[0])*(points[2*j1+1]-points[1]) -
+               (points[2*j1]-points[0])*(points[2*j+1]-points[1]);
+        size = max(size,max(fabs(points[2*j]),fabs(points[2*j+1])));
     }
-    if (n > np/2) {
-        xc[n-1] = points[0];
-        yc[n-1] = points[1];
-        p1.push_back(EGS_2DVector(xc[n-1],yc[n-1]));
-    }
-    EGS_2DPolygon pol(p1);
-    int ntr = 0;
-    triangle = new EGS_TriangleShape* [n-2];
-    np = n;
-    EGS_Float p_tmp[6];
-    while (np > 3) {
-        for (int i=0; i<np-2; i++) {
-            EGS_2DVector aux(0.5*(xc[i+2]+xc[i]),0.5*(yc[i+2]+yc[i]));
-            if (pol.isInside(aux)) {
-                bool is_ok = true;
-                vector<EGS_2DVector> p2;
-                for (int k=0; k<3; k++) {
-                    p_tmp[2*k] = xc[i+k];
-                    p_tmp[2*k+1] = yc[i+k];
-                    p2.push_back(EGS_2DVector(xc[i+k],yc[i+k]));
-                }
-                EGS_2DPolygon tri(p2);
-                for (int j=0; j<np-1; j++) {
-                    if (j < i || j > i+2) {
-                        EGS_2DVector tmp(xc[j],yc[j]);
-                        if (tri.isInside(tmp)) {
-                            is_ok = false;
-                            break;
-                        }
-                    }
-                }
-                if (is_ok) {
-                    EGS_TriangleShape *t = new EGS_TriangleShape(p_tmp);
-                    triangle[ntr++] = t;
-                    for (int j=i+1; j<np-1; j++) {
-                        xc[j] = xc[j+1];
-                        yc[j] = yc[j+1];
-                    }
-                }
-                np--;
+
+    // Is there a side that crosses another one?
+    for (int i=0; i<np; i++) {
+        const EGS_2DVector &a = p[i], &b = p[(i+1)%np];
+        for (int j=i+2; j<np; j++) {
+            const EGS_2DVector &c = p[j], &d = p[(j+1)%np];
+            if (getArea2(a,b,c,size)*getArea2(a,b,d,size) < 0 &&
+                    getArea2(c,d,a,size)*getArea2(c,d,b,size) < 0) {
+                egsFatal("EGS_PolygonShape: the side from (%g,%g) to (%g,%g) "
+                         "crosses the side from (%g,%g) to (%g,%g).\n",
+                         a.x,a.y,b.x,b.y,c.x,c.y,d.x,d.y);
             }
         }
     }
-    for (int k=0; k<3; k++) {
-        p_tmp[2*k] = xc[k];
-        p_tmp[2*k+1] = yc[k];
+
+    // Split the polygon into triangles by cutting off one corner at a time. A
+    // corner can be cut off if it points outwards and no other corner is inside
+    // or on the triangle that it forms with its two neighbours. A corner on the
+    // line between its neighbours can always be cut off. A polygon always has a
+    // corner to cut off if its sides do not cross or touch.
+    EGS_Float sgn = sum < 0 ? -1 : 1;
+    n = 0;
+    triangle = new EGS_TriangleShape* [np-2];
+    EGS_Float p_tmp[6];
+    while (p.size() > 3) {
+        int nc = p.size(), icut = -1;
+        for (int i=0; i<nc && icut<0; i++) {
+            const EGS_2DVector &a = p[(i+nc-1)%nc], &b = p[i], &c = p[(i+1)%nc];
+            EGS_Float area2 = sgn*getArea2(a,b,c,size);
+            if (area2 < 0 || (area2 == 0 && (a-b)*(c-b) > 0)) {
+                continue;
+            }
+            icut = i;
+            for (int j=2; j<nc-1 && area2>0; j++) {
+                const EGS_2DVector &q = p[(i+j)%nc];
+                if ((q-a).length2() > 0 && (q-c).length2() > 0 &&
+                        sgn*getArea2(a,b,q,size) >= 0 &&
+                        sgn*getArea2(b,c,q,size) >= 0 &&
+                        sgn*getArea2(c,a,q,size) >= 0) {
+                    icut = -1;
+                    break;
+                }
+            }
+        }
+        if (icut < 0) {
+            egsFatal("EGS_PolygonShape: the polygon can not be split into "
+                     "triangles. Some of its sides cross or touch.\n");
+        }
+        for (int k=0; k<3; k++) {
+            const EGS_2DVector &q = p[(icut+nc-1+k)%nc];
+            p_tmp[2*k] = q.x;
+            p_tmp[2*k+1] = q.y;
+        }
+        triangle[n++] = new EGS_TriangleShape(p_tmp);
+        p.erase(p.begin()+icut);
     }
-    triangle[ntr++] = new EGS_TriangleShape(p_tmp);
+    if (sgn*getArea2(p[0],p[1],p[2],size) < 0) {
+        egsFatal("EGS_PolygonShape: the polygon can not be split into "
+                 "triangles. Some of its sides cross or touch.\n");
+    }
+    for (int k=0; k<3; k++) {
+        p_tmp[2*k] = p[k].x;
+        p_tmp[2*k+1] = p[k].y;
+    }
+    triangle[n++] = new EGS_TriangleShape(p_tmp);
+
+    // Pick the triangles according to their areas
+    EGS_Float *xc = new EGS_Float [n], *yc = new EGS_Float [n];
     A = 0;
-    for (int i=0; i<ntr; i++) {
+    for (int i=0; i<n; i++) {
+        xc[i] = i;
         yc[i] = triangle[i]->area();
         A += yc[i];
     }
-    table = new EGS_AliasTable(ntr,xc,yc,0);
+    table = new EGS_AliasTable(n,xc,yc,0);
     delete [] xc;
     delete [] yc;
 }

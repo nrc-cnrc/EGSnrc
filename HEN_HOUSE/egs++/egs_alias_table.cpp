@@ -176,7 +176,10 @@ void EGS_AliasTable::make() {
             }
         }
         if (low_bin < 0) {
-            egsWarning("EGS_AliasTable::make(): found a high bin, but no low bin; this is abnormal.");
+            // a bin can be above the average because of rounding
+            if (fcum[high_bin] > sum*(1+10*np*epsilon)) {
+                egsWarning("EGS_AliasTable::make(): found a high bin, but no low bin; this is abnormal.");
+            }
             break;
         }
 

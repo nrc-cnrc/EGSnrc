@@ -39,7 +39,8 @@
 bool EGS_2DPolygon::checkCCW(const vector<EGS_2DVector> &points) {
     double A = 0;
     for (int j=0; j<points.size()-1; j++) {
-        A += (points[j].x*points[j+1].y - points[j+1].x*points[j].y);
+        // relative to the first point, for less rounding
+        A += (points[j]-points[0])%(points[j+1]-points[0]);
     }
     if (A > 0) {
         return true;
@@ -89,11 +90,15 @@ EGS_2DPolygon::EGS_2DPolygon(vector<EGS_2DVector> &points, bool Open) {
     for (j=0; j<n-2; j++) {
         EGS_2DVector aa(pp[j+1]-pp[j]), bb(pp[j+2]-pp[j]);
         if (fabs(aa%bb) < epsilon) {
-            pp[j+1] = pp[j+2];
-            for (int i=j+2; i<n; i++) {
-                pp[i] = pp[i+1];
+            // If the side goes there and back, both of its ends are removed.
+            int nrem = n > 5 && bb.length2() <= epsilon ? 2 : 1;
+            for (int i=j+1; i<n-nrem; i++) {
+                pp[i] = pp[i+nrem];
             }
-            n--;
+            n -= nrem;
+            if (nrem == 2) {
+                j = max(j-2,-1);   // now the previous point can be on a line
+            }
         }
     }
     np = n;
@@ -163,36 +168,28 @@ EGS_2DPolygon::EGS_2DPolygon(vector<EGS_2DVector> &points, bool Open) {
         return;
     }
 
-    // find a point that is part of the convex hull of this polygon
-    for (j=0; j<np-1; j++) {
-        bool is_ok = true;
-        for (int i=0; i<np; i++) {
-            if (i < j || i > j+1) if (!inside(j,p[i])) {
-                    is_ok=false;
-                    break;
-                }
-        }
-        if (is_ok) {  // found the point
-            pp = new EGS_2DVector [np];
-            int jj=0;
-            int i;
-            for (i=j; i<np-1; i++) {
-                pp[jj++] = p[i];
-            }
-            for (i=0; i<=j; i++) {
-                pp[jj++] = p[i];
-            }
-            break;
+    // Start from a point that is part of the convex hull of this polygon. The
+    // leftmost point is, and the lowest one of these if there are several.
+    int jstart = 0;
+    for (j=1; j<np-1; j++) {
+        if (p[j].x < p[jstart].x || (p[j].x == p[jstart].x && p[j].y < p[jstart].y)) {
+            jstart = j;
         }
     }
+    pp = new EGS_2DVector [np];
+    for (j=0; j<np; j++) {
+        pp[j] = p[(jstart+j)%(np-1)];
+    }
+
+    // the largest coordinate, for the rounding error of the points
+    EGS_Float size = max(max(fabs(xmin),fabs(xmax)),max(fabs(ymin),fabs(ymax)));
 
     vector<EGS_2DVector> chull;
     vector<EGS_2DVector> ipol;
     vector<EGS_2DPolygon *> tmp_pol;
     chull.push_back(pp[0]);
-    chull.push_back(pp[1]);
-    int nc=2;
-    j=2;
+    int nc=1;
+    j=1;
     bool doing_chull=true;
     for (EGS_I64 loopCount=0; loopCount<=loopMax; ++loopCount) {
         if (loopCount == loopMax) {
@@ -204,10 +201,12 @@ EGS_2DPolygon::EGS_2DPolygon(vector<EGS_2DVector> &points, bool Open) {
         if (!ccw) {
             sperp *= (-1.);
         }
-        EGS_Float ds = sperp*chull[nc-1];
+        EGS_Float slen = s.length();
         bool all_inside=true;
         for (int i=j+1; i<n; i++) {
-            if (sperp*pp[i] < ds) {
+            // points on the line may be outside of it by rounding
+            EGS_2DVector v(pp[i]-chull[nc-1]);
+            if (sperp*v < -epsilon*size*(slen+v.length())) {
                 all_inside=false;
                 break;
             }
@@ -215,6 +214,11 @@ EGS_2DPolygon::EGS_2DPolygon(vector<EGS_2DVector> &points, bool Open) {
         if (all_inside) {
             if (!doing_chull) {
                 ipol.push_back(pp[j]);
+                // The hull has 3 points or more, unless sides cross.
+                if ((int)ipol.size() >= np-1) {
+                    egsFatal("EGS_2DPolygon::EGS_2DPolygon: some sides of the "
+                             "polygon cross each other.\n");
+                }
                 EGS_2DPolygon *newp = new EGS_2DPolygon(ipol);
                 tmp_pol.push_back(newp);
                 ipol.clear();
@@ -234,6 +238,16 @@ EGS_2DPolygon::EGS_2DPolygon(vector<EGS_2DVector> &points, bool Open) {
         if (j >= n) {
             break;
         }
+    }
+    if (tmp_pol.empty()) {
+        // All points are on the convex hull, so the polygon is convex and only
+        // looks concave because of rounding.
+        is_convex = true;
+        for (j=0; j<np-1; j++) {
+            pc[j] = true;
+        }
+        delete [] pp;
+        return;
     }
     cpol = new EGS_2DPolygon(chull);
     ncut = tmp_pol.size();
