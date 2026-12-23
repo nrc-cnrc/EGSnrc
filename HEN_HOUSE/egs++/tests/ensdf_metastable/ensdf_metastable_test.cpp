@@ -192,6 +192,7 @@ int main() {
     // The intensities are from the files, and the tolerances are about their uncertainties
     checkNuclide("Tc-99m", {{140.511, 88.5, 0.2}, {142.683, 0.023, 0.002}});
     checkNuclide("Y-90m", {{202.53, 97.1, 1.4}, {479.51, 90.97, 0.24}, {682.04, 0.322, 0.022}});
+    checkNuclide("Ba-137m", {{283.46, 1.91e-5, 2e-6}, {378.20, 1.06e-5, 9e-7}, {661.6553, 89.90, 0.14}});
     checkNuclide("Te-123m", {{88.46, 0.0909, 0.0027}, {158.97, 83.99, 0.1}});
 
     // One gamma from the metastable level, some with other decays

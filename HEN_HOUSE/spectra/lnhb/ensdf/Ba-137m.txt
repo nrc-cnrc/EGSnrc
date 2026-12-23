@@ -1,30 +1,42 @@
-137BA    137BA IT DECAY (2.552 M)                                               
+137BA    137BA IT DECAY (2.5545 M)                                              
+137BA C  References:1965ME03, 1967MI11, 1966MA28, 1973LEZJ, 1996SC06, 1998SCZM, 
+137BA2C  1999SCZX, 2000SC47, 2007BR23, 2008DUZX, 2008KI07, 2014MO32             
 137BA T  Auger electrons and X ray energies and emission intensities:           
 137BA T       {U Energy (keV)}   {U Intensity}  {U Line}                        
 137BA T                                                                         
-137BA T        31.8174            2.06     4     XKA2                           
-137BA T        32.1939            3.80     7     XKA1                           
+137BA T        31.8174            2.10     4     XKA2                           
+137BA T        32.1939            3.87     6     XKA1                           
 137BA T                                                                         
 137BA T        36.3045        |]                 XKB3                           
-137BA T        36.3786        |]  1.12     2     XKB1                           
+137BA T        36.3786        |]  1.139   22     XKB1                           
 137BA T        36.654         |]                 XKB5II                         
 137BA T                                                                         
 137BA T        37.258         |]                 XKB2                           
-137BA T        37.312         |]  0.28     1     XKB4                           
+137BA T        37.312         |]  0.287    8     XKB4                           
 137BA T        37.425         |]                 XKO23                          
 137BA T                                                                         
-137BA T        3.954-5.809        0.95     5     XL (total)                     
-137BA T        3.954                             XLL                            
-137BA T         -5.809                           XLG                            
+137BA T        3.9544-5.8104      0.972   17     XL (total)                     
+137BA T        3.9544             0.0186   5     XLL                            
+137BA T        4.4515-4.4666      0.480   12     XLA                            
+137BA T        4.3307             0.00708 20     XLC                            
+137BA T        4.8278-5.207       0.404    8     XLB                            
+137BA T        5.3715-5.8104      0.0637  13     XLG                            
 137BA T                                                                         
-137BA T        25.31-26.79    |]                 KLL AUGER                      
-137BA T        30.09-31.36    |]  0.8      1     KLX AUGER                      
-137BA T        34.84-37.41    |]                 KXY AUGER                      
-137BA T        2.6-5.9            7.7      1     L AUGER                        
-137BA  P 661.659   3 11/2-             2.552 M   1                              
+137BA T        25.314-26.786  |]                 KLL AUGER                      
+137BA T        30.095-32.179  |]  0.82     4     KLX AUGER                      
+137BA T        34.86-37.41    |]                 KXY AUGER                      
+137BA T        2.6614-5.8064      7.81     5     L AUGER                        
+137BA  P 661.657   3 11/2-             2.5545 M  13                             
 137BA  N 1.0         1.0       1                                                
 137BA  L 0           3/2+               STABLE                                  
-137BA  L 661.659   3 11/2-             2.552 M   1                              
-137BA  G 661.657   3 90.07   20M4                      0.1102 19                
-137BA2 G KC=0.0896   15$LC=0.0167    5                                          
-                                                                                
+137BA  L 283.46    7 1/2+                                                       
+137BA  G 283.46    7 1.91E-5 20M1+E2     1             0.0552  8                
+137BA2 G KC=0.0461    7$LC=0.00726  11$MC=0.001516 22$NC=0.000324  5            
+137BA3 G OC=4.77E-5   7                                                         
+137BA  L 661.657   3 11/2-             2.552 M   1                              
+137BA  G 378.20    7 1.06E-5  9E5                      0.904  13                
+137BA2 G KC=0.463     7$LC=0.344     5$MC=0.0787   11$NC=0.01644  23            
+137BA3 G OC=0.00217   3                                                         
+137BA  G 661.6553  3089.90   13M4                      0.1124 16                
+137BA2 G KC=0.0915   13$LC=0.01648  23$MC=0.00352   5$NC=0.000759 11            
+137BA3 G OC=1.134E-4 16                                                         
