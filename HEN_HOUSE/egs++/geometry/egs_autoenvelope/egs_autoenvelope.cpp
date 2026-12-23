@@ -862,18 +862,18 @@ EGS_ASwitchedEnvelope::EGS_ASwitchedEnvelope(EGS_BaseGeometry *base_geom,
 };
 
 
-//TODO: this gets called a lot and is probably quite slow.  Instead of doing a
-//set intersection on every call we can probably do it once when activated
-//geometries change and cache it
 vector<EGS_BaseGeometry *> EGS_ASwitchedEnvelope::getGeomsInRegion(int ireg) {
-    // find which geometries are present AND active in this region
+    // find which geometries are present AND active in this region. The active
+    // geometries are in no particular order: a set_intersection would need
+    // both lists sorted by address, and skips geometries when they are not.
     vector<EGS_BaseGeometry *> active_in_reg;
     if ((0 <= ireg) && (ireg < nregbase)) {
-        set_intersection(
-            geoms_in_region[ireg].begin(), geoms_in_region[ireg].end(),
-            active_inscribed.begin(), active_inscribed.end(),
-            back_inserter(active_in_reg)
-        );
+        for (size_t i=0; i < geoms_in_region[ireg].size(); i++) {
+            EGS_BaseGeometry *geom = geoms_in_region[ireg][i];
+            if (find(active_inscribed.begin(), active_inscribed.end(), geom) != active_inscribed.end()) {
+                active_in_reg.push_back(geom);
+            }
+        }
     }
 
     return active_in_reg;
@@ -907,7 +907,7 @@ void EGS_ASwitchedEnvelope::setActiveGeometries(vector<int> geom_indexes) {
         if (idx < 0 || idx >= ninscribed) {
             egsFatal("EGS_ASwitchedEnvelope:: %d is not a valid geometry index\n", idx);
         }
-        active_inscribed.push_back(inscribed_geoms[i]);
+        active_inscribed.push_back(inscribed_geoms[idx]);
     }
 
     cur_ptr = geom_indexes[0];
