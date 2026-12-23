@@ -1487,12 +1487,21 @@ void EGS_Ensdf::getEmissionsFromComments() {
     unsigned int countNumAfterTotal = 0;
     int lineTotalType;
 
+    // The lower end of a range of energies that can continue on the next line,
+    // and the energies that its line was added to
+    double rangeStart = 0;
+    vector<double> *rangeEnergies = NULL;
+
     for (vector<CommentRecord *>::iterator comment = myCommentRecords.begin();
             comment != myCommentRecords.end(); comment++) {
 
         auto commentSet = (*comment)->getComments();
         for (auto c = commentSet.begin(); c != commentSet.end(); ++c) {
             string line = *c;
+
+            // A range only continues on the line directly after it
+            double previousStart = rangeStart;
+            rangeStart = 0;
 
             // Search for this line to ensure emissions will follow the right format
             if (line.find("{U Energy (keV)}   {U Intensity}  {U Line}") != std::string::npos) {
@@ -1618,9 +1627,14 @@ void EGS_Ensdf::getEmissionsFromComments() {
 
                     // If we have a range in energy (e.g. 0.1-0.3)
                     // Find the average
+                    // If only one end is given (e.g. 0.1- or -0.3), use that
                     size_t eDash = eStr.find('-');
+                    bool onlyUpperEnd = eDash == 0 && eStr.length() > 1;
                     double energy;
-                    if (eDash!=std::string::npos) {
+                    if (onlyUpperEnd) {
+                        energy = atof(eStr.substr(1).c_str());
+                    }
+                    else if (eDash!=std::string::npos) {
                         if (eStr.length() > eDash+1) {
                             double e1 = atof(eStr.substr(0, eDash).c_str());
                             double e2 = atof(eStr.substr(eDash+1).c_str());
@@ -1662,6 +1676,23 @@ void EGS_Ensdf::getEmissionsFromComments() {
                             lineTotalType = 0;
                         }
                         continue;
+                    }
+
+                    // A range can be split over two lines without an intensity:
+                    //     3.954     XLL
+                    //      -5.809   XLG
+                    // They share the total intensity, and we use the middle of
+                    // the range for both.
+                    if (gotTotal && energy > epsilon && intensity <= epsilon && line.at(30) != '|') {
+                        vector<double> &energies = emissionLine.at(0) == 'X' ? xrayEnergies : augerEnergies;
+                        if (!onlyUpperEnd) {
+                            rangeStart = atof(eStr.c_str()) / 1000.;
+                            rangeEnergies = &energies;
+                        }
+                        else if (previousStart > 0 && rangeEnergies == &energies) {
+                            energy = (previousStart + energy) / 2;
+                            energies.back() = energy;
+                        }
                     }
 
                     // Multi-line records have a bar '|' at 30
