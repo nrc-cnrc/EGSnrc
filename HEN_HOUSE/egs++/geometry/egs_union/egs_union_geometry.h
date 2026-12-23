@@ -198,10 +198,20 @@ public:
             //   - if the particle exits the current geometry, then
             //     we must also check jg+1...ng-1
             for (int j=0; j<jg; j++) {
-                int ii = g[j]->howfar(-1,x,u,t,newmed,normal);
-                if (ii >= 0) {
+                EGS_Float tj = t;
+                EGS_Vector nj;
+                int ii = g[j]->howfar(-1,x,u,tj,0,normal ? &nj : 0);
+                // A particle that has just come from geometry j through a
+                // face shared with the current one can still be short of that
+                // face by round-off. It then seems to enter j again, but
+                // would leave it at once.
+                if (ii >= 0 && !(tj <= boundaryTolerance && leavesAtOnce(j,ii,x+u*tj,u))) {
                     jgnew = j;
                     inew = ii;
+                    t = tj;
+                    if (normal) {
+                        *normal = nj;
+                    }
                 }
             }
             if (inew < 0) {
@@ -209,9 +219,19 @@ public:
                 // geometries but exits the current one.
                 // => we need to check if the particle is in one
                 // of the lower priority geometries at the exit point.
+                // If the exit point is on a face that the current geometry
+                // shares with another one, round-off decides if that geometry
+                // is found, also for the higher priority geometries above.
+                // See entersNow().
                 EGS_Vector xnew(x+u*t);
-                for (int j=jg+1; j<ng; j++) {
-                    int ii = g[j]->isWhere(xnew);
+                for (int j=0; j<ng; j++) {
+                    if (j == jg) {
+                        continue;
+                    }
+                    int ii = j > jg ? g[j]->isWhere(xnew) : -1;
+                    if (ii < 0) {
+                        ii = entersNow(j,xnew,u);
+                    }
                     if (ii >= 0) {
                         // when exiting jg, particle is in region ii of geometry j
                         // we don't need to check other geometries because they
@@ -373,6 +393,47 @@ public:
     virtual void getLabelRegions(const string &str, vector<int> &regs, bool sanitize);
 
 protected:
+
+    /*! \brief Does a particle at \a x in region \a ij of geometry \a j, moving
+     * along \a u, leave geometry \a j within boundaryTolerance?
+     *
+     * The particle is followed across the internal boundaries of the geometry. */
+    bool leavesAtOnce(int j, int ij, const EGS_Vector &x, const EGS_Vector &u) {
+        EGS_Vector xl(x);
+        EGS_Float left = boundaryTolerance;
+        // a region thinner than the tolerance is not a sensible geometry; the
+        // limit only guards against a run of zero-length steps.
+        for (int n=0; n<8; n++) {
+            EGS_Float tl = left;
+            int inew = g[j]->howfar(ij,xl,u,tl);
+            if (inew < 0) {
+                return true;
+            }
+            if (inew == ij) {
+                return false;
+            }
+            xl += u*tl;
+            left -= tl;
+            ij = inew;
+        }
+        return false;
+    };
+
+    /*! \brief The region of geometry \a j that a particle on its surface at
+     * \a x, moving along \a u, is entering, or -1.
+     *
+     * The answer of isWhere() for a point on the surface is decided by
+     * round-off. Here the direction of motion decides: the particle enters
+     * geometry \a j if it is inside or gets inside within boundaryTolerance, and
+     * does not leave it again within boundaryTolerance. */
+    int entersNow(int j, const EGS_Vector &x, const EGS_Vector &u) {
+        int ij = g[j]->isWhere(x);
+        if (ij < 0) {
+            EGS_Float tin = boundaryTolerance;
+            ij = g[j]->howfar(-1,x,u,tin);
+        }
+        return ij >= 0 && !leavesAtOnce(j,ij,x,u) ? ij : -1;
+    };
 
     EGS_BaseGeometry **g;     //!< the geometries that form the union.
     int              ng;      //!< number of geometries.
