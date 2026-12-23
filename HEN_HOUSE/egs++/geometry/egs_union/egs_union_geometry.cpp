@@ -116,35 +116,18 @@ EGS_UnionGeometry::EGS_UnionGeometry(const vector<EGS_BaseGeometry *> &geoms,
             order[j] = j;
         }
     }
+    // order[j] is the input index at priority rank j.
     has_rho_scaling = false;
-    // now put the geometries into the array of geometries in
-    // decreasing priority order.
-    for (j=0; j<ng; j++) {
-        int i = order[j];
-        g[i] = geoms[j];
-        g[i]->ref();
-        int n = g[i]->regions();
-        if (n > nmax) {
-            nmax = n;
-        }
-        if (!has_rho_scaling) {
-            has_rho_scaling = g[i]->hasRhoScaling();
-        }
-    }
     has_B_scaling = false;
-    // now put the geometries into the array of geometries in
-    // decreasing priority order.
     for (j=0; j<ng; j++) {
-        int i = order[j];
-        g[i] = geoms[j];
-        g[i]->ref();
-        int n = g[i]->regions();
+        g[j] = geoms[order[j]];
+        g[j]->ref();
+        int n = g[j]->regions();
         if (n > nmax) {
             nmax = n;
         }
-        if (!has_B_scaling) {
-            has_B_scaling = g[i]->hasBScaling();
-        }
+        has_rho_scaling = has_rho_scaling || g[j]->hasRhoScaling();
+        has_B_scaling = has_B_scaling || g[j]->hasBScaling();
     }
     delete [] order;
     if (!nmax) egsFatal("EGS_UnionGeometry::EGS_UnionGeometry: all geometries"
