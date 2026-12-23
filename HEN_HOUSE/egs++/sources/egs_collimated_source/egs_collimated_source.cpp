@@ -99,8 +99,13 @@ void EGS_CollimatedSource::setUp() {
     otype = "EGS_CollimatedSource";
     if (!isValid()) {
         description = "Invalid collimated source";
+        // not used, so the destructor must not release them
+        source_shape = 0;
+        target_shape = 0;
     }
     else {
+        source_shape->ref();
+        target_shape->ref();
         description = "Collimated source from a shape of type ";
         description += source_shape->getObjectType();
         description += " onto a shape of type ";

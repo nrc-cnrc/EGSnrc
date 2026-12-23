@@ -155,8 +155,12 @@ void EGS_IsotropicSource::setUp() {
     otype = "EGS_IsotropicSource";
     if (!isValid()) {
         description = "Invalid isotropic source";
+        // not used, so the destructor must not release them
+        shape = 0;
+        geom = 0;
     }
     else {
+        shape->ref();
         description = "Isotropic source from a shape of type ";
         description += shape->getObjectType();
         description += " with ";

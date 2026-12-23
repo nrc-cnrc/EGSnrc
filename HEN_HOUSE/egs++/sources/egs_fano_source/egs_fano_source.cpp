@@ -117,8 +117,12 @@ void EGS_FanoSource::setUp() {
     otype = "EGS_FanoSource";
     if (!isValid()) {
         description = "Invalid Fano source";
+        // not used, so the destructor must not release them
+        shape = 0;
+        geom = 0;
     }
     else {
+        shape->ref();
         description = "Fano source from a shape of type ";
         description += shape->getObjectType();
         description += " with ";

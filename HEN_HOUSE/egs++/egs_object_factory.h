@@ -225,9 +225,10 @@ public:
 
       The destructor calls EGS_Object::deleteObject() for all known
       objects added using addKnownObject() and added to the factory
-      via addObject() or createSingleObject(). It also unloads all
-      DSOs that may have been loaded in order to create objects
-      by deleting their EGS_Library instances.
+      via addObject() or createSingleObject(). The added objects are deleted
+      in reverse order, because an object can use those added before it.
+      The destructor also unloads all DSOs that may have been loaded in order
+      to create objects by deleting their EGS_Library instances.
     */
     virtual ~EGS_ObjectFactory();
 

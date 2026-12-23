@@ -164,8 +164,10 @@ void EGS_DynamicSource::setUp() {
     otype="EGS_DynamicSource";
     if (!isValid()) {
         description = "Invalid dynamic source";
+        source = 0; // not used, so the destructor must not release it
     }
     else {
+        source->ref();
         description = "Dynamic source based on\n";
         description += source->getSourceDescription();
         if (sync) {

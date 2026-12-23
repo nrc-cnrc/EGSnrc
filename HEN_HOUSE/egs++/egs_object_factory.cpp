@@ -127,8 +127,11 @@ EGS_ObjectFactory::~EGS_ObjectFactory() {
     }
     //egsWarning("  - destructing added objects, objects size is %d\n",
     //        objects.size());
-    for (j=0; j<objects.size(); j++) {
-        EGS_Object *o = objects[j];
+    // Objects are created after the objects that they use, so go backwards.
+    // Deleting an object can also delete and remove the objects that it uses.
+    while (objects.size() > 0) {
+        EGS_Object *o = objects.back();
+        objects.pop_back();
         //egsWarning("Deleting object at 0x%x of type %s with name %s\n",
         //        o,o->getObjectType().c_str(),o->getObjectName().c_str());
         EGS_Object::deleteObject(o);
