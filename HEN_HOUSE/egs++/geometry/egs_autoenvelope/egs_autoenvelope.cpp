@@ -112,6 +112,8 @@ EGS_AEnvelope::EGS_AEnvelope(EGS_BaseGeometry *base_geom,
     nreg = nregbase;
 
     // create a transformed copy of the inscribed geometry
+    placements.reserve(ninscribed + 1);
+    placements.push_back({base_geom, 0});
     int global = nreg;
     for (int geom_idx=0; geom_idx < ninscribed; geom_idx++) {
 
@@ -120,6 +122,8 @@ EGS_AEnvelope::EGS_AEnvelope(EGS_BaseGeometry *base_geom,
         VCOptions *vcopt = inscribed[geom_idx].vcopts;
         EGS_TransformedGeometry *transformed = new EGS_TransformedGeometry(inscribed_geom, *transform);
 
+        // Record the named geometry at the same offset as its internal copy.
+        placements.push_back({inscribed_geom, global});
         inscribed_geoms.push_back(transformed);
         transforms.push_back(transform);
         opts.push_back(vcopt);

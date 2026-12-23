@@ -244,15 +244,8 @@ public:
         if (ireg < nbase) {
             return g->isRealRegion(ireg);
         }
-        int jg, ilocal;
-        if (new_indexing) {
-            jg = reg_to_inscr[ireg-nbase];
-            ilocal = ireg - local_start[jg];
-        }
-        else {
-            jg = (ireg - nbase)/nmax;
-            ilocal = ireg - nbase - jg*nmax;
-        }
+        int jg = inscribedIndex(ireg);
+        int ilocal = ireg - regionStart(jg);
         return geometries[jg]->isRealRegion(ilocal);
     };
 
@@ -267,8 +260,7 @@ public:
         }
         for (int j=0; j<n_in; j++) {
             int i = geometries[j]->isWhere(x);
-            if (i >= 0) return new_indexing ? local_start[j] + i :
-                                   nbase + nmax*j + i;
+            if (i >= 0) return regionStart(j) + i;
         }
         return ireg;
     };
@@ -281,15 +273,8 @@ public:
         if (ireg < nbase) {
             return g->medium(ireg);
         }
-        int jg, ilocal;
-        if (new_indexing) {
-            jg = reg_to_inscr[ireg-nbase];
-            ilocal = ireg - local_start[jg];
-        }
-        else {
-            jg = (ireg - nbase)/nmax;
-            ilocal = ireg - nbase - jg*nmax;
-        }
+        int jg = inscribedIndex(ireg);
+        int ilocal = ireg - regionStart(jg);
         return geometries[jg]->medium(ilocal);
     };
 
@@ -449,15 +434,8 @@ public:
             }
             // if here, we are in an inscribed geometry.
             // calculate its index (jg) and its local region (ilocal).
-            int jg, ilocal;
-            if (new_indexing) {
-                jg = reg_to_inscr[ireg-nbase];
-                ilocal = ireg-local_start[jg];
-            }
-            else {
-                jg = (ireg - nbase)/nmax;
-                ilocal = ireg - nbase - jg*nmax;
-            }
+            int jg = inscribedIndex(ireg);
+            int ilocal = ireg - regionStart(jg);
             // and then check if we will hit a boundary in this geometry.
             int inew = geometries[jg]->howfar(ilocal,x,u,t,newmed,normal);
             if (inew >= 0) {
@@ -510,15 +488,8 @@ public:
                 }
                 return tmin;
             }
-            int jg, ilocal;
-            if (new_indexing) {
-                jg = reg_to_inscr[ireg-nbase];
-                ilocal = ireg-local_start[jg];
-            }
-            else {
-                jg = (ireg - nbase)/nmax;
-                ilocal = ireg - nbase - jg*nmax;
-            }
+            int jg = inscribedIndex(ireg);
+            int ilocal = ireg - regionStart(jg);
             return geometries[jg]->hownear(ilocal,x);
         }
         return g->hownear(ireg,x);
@@ -600,8 +571,8 @@ public:
             if (ireg < nbase) {
                 return g->hasBooleanProperty(ireg,prop);
             }
-            int jg = (ireg - nbase)/nmax;
-            int ilocal = ireg - nbase - jg*nmax;
+            int jg = inscribedIndex(ireg);
+            int ilocal = ireg - regionStart(jg);
             return geometries[jg]->hasBooleanProperty(ilocal,prop);
         }
         return false;
@@ -639,8 +610,8 @@ public:
         if (ireg < nbase) {
             return g->getRelativeRho(ireg);
         }
-        int jg = (ireg - nbase)/nmax;
-        return geometries[jg]->getRelativeRho(ireg - nbase - jg*nmax);
+        int jg = inscribedIndex(ireg);
+        return geometries[jg]->getRelativeRho(ireg - regionStart(jg));
     };
 
     void setBScaling(int start, int end, EGS_Float bf);
@@ -652,14 +623,32 @@ public:
         if (ireg < nbase) {
             return g->getBScaling(ireg);
         }
-        int jg = (ireg - nbase)/nmax;
-        return geometries[jg]->getBScaling(ireg - nbase - jg*nmax);
+        int jg = inscribedIndex(ireg);
+        return geometries[jg]->getBScaling(ireg - regionStart(jg));
     };
+
+    vector<RegionPlacement> getRegionPlacements() const override {
+        vector<RegionPlacement> result;
+        result.reserve(n_in + 1);
+        result.push_back({g, 0});
+        for (int i=0; i<n_in; ++i) {
+            result.push_back({geometries[i], regionStart(i)});
+        }
+        return result;
+    }
 
     virtual int getGlobalRegionOffset(const string geomName);
     virtual void getLabelRegions(const string &str, vector<int> &regs, bool sanitize=true);
 
 protected:
+
+    int inscribedIndex(int ireg) const {
+        return new_indexing ? reg_to_inscr[ireg-nbase] : (ireg - nbase)/nmax;
+    }
+
+    int regionStart(int index) const {
+        return new_indexing ? local_start[index] : nbase + index*nmax;
+    }
 
     EGS_BaseGeometry *g;           //!< The envelope geometry
     EGS_BaseGeometry **geometries; //!< The inscribed geometries

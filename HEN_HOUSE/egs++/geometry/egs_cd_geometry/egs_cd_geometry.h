@@ -358,20 +358,8 @@ public:
     };
 
     int medium(int ireg) const {
-        /*
-        int ibase = ireg/nmax;
-        if( g[ibase] ) return g[ibase]->medium(ireg-ibase*nmax);
-        return bg->medium(ibase);
-        */
-        int ibase, ilocal;
-        if (new_indexing) {
-            ibase = reg_to_base[ireg];
-            ilocal = ireg - local_start[ibase];
-        }
-        else {
-            ibase = ireg/nmax;
-            ilocal = ireg-ibase*nmax;
-        }
+        int ibase = baseRegion(ireg);
+        int ilocal = ireg - regionStart(ibase);
         return g[ibase] ? g[ibase]->medium(ilocal) : bg->medium(ibase);
     };
 
@@ -379,15 +367,8 @@ public:
         if (ireg < 0 || ireg >= nreg) {
             return false;
         }
-        int ibase, icd;
-        if (new_indexing) {
-            ibase = reg_to_base[ireg];
-            icd = ireg-local_start[ibase];
-        }
-        else {
-            ibase = ireg/nmax;
-            icd = ireg - ibase*nmax;
-        }
+        int ibase = baseRegion(ireg);
+        int icd = ireg - regionStart(ibase);
         return g[ibase] ? g[ibase]->isRealRegion(icd) :
                bg->isRealRegion(ibase);
     };
@@ -415,7 +396,7 @@ public:
                 return ir;
             }
         }
-        return new_indexing ? local_start[ibase] + ir : ibase*nmax + ir;
+        return regionStart(ibase) + ir;
     };
 
     int inside(const EGS_Vector &x) {
@@ -429,15 +410,8 @@ public:
             // *** We are inside and ibase is the current base geometry
             //     region and icd the local region of the geometry inscribed
             //     in ibase (if any)
-            int ibase, icd;
-            if (new_indexing) {
-                ibase = reg_to_base[ireg];
-                icd = ireg-local_start[ibase];
-            }
-            else {
-                ibase = ireg/nmax;
-                icd = ireg - ibase*nmax;
-            }
+            int ibase = baseRegion(ireg);
+            int icd = ireg - regionStart(ibase);
             //
             // *** See if we will hit a boundary in the base geometry.
             //     If we do, newmed and normal will get set accordingly.
@@ -777,15 +751,8 @@ do_checks:
 
     EGS_Float hownear(int ireg, const EGS_Vector &x) {
         if (ireg >= 0) {
-            int ibase, icd;
-            if (new_indexing) {
-                ibase = reg_to_base[ireg];
-                icd = ireg - local_start[ibase];
-            }
-            else {
-                ibase = ireg/nmax;
-                icd = ireg - ibase*nmax;
-            }
+            int ibase = baseRegion(ireg);
+            int icd = ireg - regionStart(ibase);
             EGS_Float t = bg->hownear(ibase,x);
             if (!g[ibase] || t <= 0) {
                 return t;
@@ -883,9 +850,9 @@ do_checks:
 
     bool hasBooleanProperty(int ireg, EGS_BPType prop) const {
         if (ireg >= 0 && ireg < nreg) {
-            int ibase = ireg/nmax;
+            int ibase = baseRegion(ireg);
             return g[ibase] ?
-                   g[ibase]->hasBooleanProperty(ireg - ibase*nmax,prop) :
+                   g[ibase]->hasBooleanProperty(ireg - regionStart(ibase),prop) :
                    bg->hasBooleanProperty(ibase,prop);
         }
         return false;
@@ -910,29 +877,47 @@ do_checks:
     void  setRelativeRho(int start, int end, EGS_Float rho);
     void  setRelativeRho(EGS_Input *);
     EGS_Float getRelativeRho(int ireg) const {
-        if (ireg < 0 || ireg >= nbase*nmax) {
+        if (ireg < 0 || ireg >= nreg) {
             return 1;
         }
-        int ibase = ireg/nmax;
-        return g[ibase] ? g[ibase]->getRelativeRho(ireg-ibase*nmax) :
+        int ibase = baseRegion(ireg);
+        return g[ibase] ? g[ibase]->getRelativeRho(ireg - regionStart(ibase)) :
                bg->getRelativeRho(ibase);
     };
 
     void  setBScaling(int start, int end, EGS_Float bf);
     void  setBScaling(EGS_Input *);
     EGS_Float getBScaling(int ireg) const {
-        if (ireg < 0 || ireg >= nbase*nmax) {
+        if (ireg < 0 || ireg >= nreg) {
             return 1;
         }
-        int ibase = ireg/nmax;
-        return g[ibase] ? g[ibase]->getBScaling(ireg-ibase*nmax) :
+        int ibase = baseRegion(ireg);
+        return g[ibase] ? g[ibase]->getBScaling(ireg - regionStart(ibase)) :
                bg->getBScaling(ibase);
     };
+
+    vector<RegionPlacement> getRegionPlacements() const override {
+        vector<RegionPlacement> result;
+        for (int i=0; i<nbase; ++i) {
+            if (g[i]) {
+                result.push_back({g[i], regionStart(i)});
+            }
+        }
+        return result;
+    }
 
     virtual int getGlobalRegionOffset(const string geomName);
     virtual void getLabelRegions(const string &str, vector<int> &regs, bool sanitize=true);
 
 protected:
+
+    int baseRegion(int ireg) const {
+        return new_indexing ? reg_to_base[ireg] : ireg/nmax;
+    }
+
+    int regionStart(int ibase) const {
+        return new_indexing ? local_start[ibase] : ibase*nmax;
+    }
 
     EGS_BaseGeometry *bg;
     EGS_BaseGeometry **g;

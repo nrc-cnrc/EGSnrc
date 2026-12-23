@@ -298,6 +298,10 @@ public:
 
     void setBScaling(EGS_Input *);
 
+    vector<RegionPlacement> getRegionPlacements() const override {
+        return {{g, 0}};
+    }
+
     virtual int getGlobalRegionOffset(const string geomName);
     virtual void getLabelRegions(const string &str, vector<int> &regs, bool sanitize=true);
 

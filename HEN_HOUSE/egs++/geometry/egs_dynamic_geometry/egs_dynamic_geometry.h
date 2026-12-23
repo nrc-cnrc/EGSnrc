@@ -364,6 +364,13 @@ public:
     void setBScaling(EGS_Input *);
 
     /*!
+     * \brief Report the original geometry, which has the same region numbers
+     */
+    vector<RegionPlacement> getRegionPlacements() const override {
+        return {{g, 0}};
+    }
+
+    /*!
      * \brief Pass along getGlobalRegionOffset calls to the original geometry
      *
      * \param geomName The name of the geometry being queried.

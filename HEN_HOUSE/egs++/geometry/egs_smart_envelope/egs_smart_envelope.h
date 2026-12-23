@@ -372,6 +372,16 @@ public:
         g->finishInitialization();
     };
 
+    vector<RegionPlacement> getRegionPlacements() const override {
+        vector<RegionPlacement> result;
+        result.reserve(n_in + 1);
+        result.push_back({g, 0});
+        for (int j=0; j<n_in; ++j) {
+            result.push_back({geometries[j], local_start[j]});
+        }
+        return result;
+    }
+
     int getMaxStep() const {
         int nstep = g->getMaxStep() + n_in;
         for (int j=0; j<n_in; ++j) {
