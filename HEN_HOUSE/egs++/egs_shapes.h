@@ -617,6 +617,9 @@ public:
         EGS_Float di = 1/u.length();
         u *= di;
         wt = u*x*4*M_PI*R*di*di;
+        if (T) {
+            T->rotate(u);
+        }
     };
     /*! \brief Returns the sphere surface area.*/
     EGS_Float area() const {

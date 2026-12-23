@@ -89,6 +89,7 @@ extern "C" {
             shape = new EGS_SphereShape(r);
         }
         shape->setName(input);
+        shape->setTransformation(input);
         return shape;
     }
 }

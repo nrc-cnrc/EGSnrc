@@ -82,6 +82,8 @@ using
     extension = z1 z2
 :stop shape:
 \endverbatim
+A transformation in the definition of the shape to be extended is applied before
+\f$\Delta z\f$ is added, a transformation of the extended shape after that.
 
 */
 class EGS_EXTENDED_SHAPE_EXPORT EGS_ExtendedShape : public EGS_BaseShape {
@@ -104,7 +106,7 @@ public:
         EGS_Object::deleteObject(shape);
     };
     EGS_Vector getPoint(EGS_RandomGenerator *rndm) {
-        EGS_Vector v(shape->getPoint(rndm));
+        EGS_Vector v(shape->getRandomPoint(rndm));
         v.z += h1 + dh*rndm->getUniform();
         return v;
     };

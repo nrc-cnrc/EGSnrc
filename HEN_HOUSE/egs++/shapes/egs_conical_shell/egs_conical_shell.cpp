@@ -264,6 +264,7 @@ extern "C" {
 
         EGS_ConicalShellStackShape *result = new EGS_ConicalShellStackShape(EGS_Vector(xo[0],xo[1],xo[2]));
         result->setName(input);
+        result->setTransformation(input);
 
         EGS_Input *layer;
         int nl = 0;

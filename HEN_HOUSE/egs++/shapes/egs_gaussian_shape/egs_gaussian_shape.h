@@ -82,7 +82,9 @@ and \f$\sigma_z\f$. A Gaussian shape is defined via
 \endverbatim
 If a single input is found for the \c sigma key, then
 \f$\sigma_y = \sigma_z = 0\f$, if two inputs are found, then
-\f$\sigma_z = 0\f$.
+\f$\sigma_z = 0\f$. A transformation in the definition of the shape to be
+smeared is applied before \f$\Delta \vec{x}\f$ is added, a transformation of the
+Gaussian shape after that.
 
 */
 class EGS_GAUSSIAN_SHAPE_EXPORT EGS_GaussianShape : public EGS_BaseShape {
@@ -114,7 +116,7 @@ public:
         EGS_Object::deleteObject(shape);
     };
     EGS_Vector getPoint(EGS_RandomGenerator *rndm) {
-        EGS_Vector v(shape->getPoint(rndm));
+        EGS_Vector v(shape->getRandomPoint(rndm));
         if (sig_x > 0) {
             v.x += sig_x*rndm->getGaussian();
         }
