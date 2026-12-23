@@ -93,7 +93,9 @@ public:
                      const string &Name="",EGS_ObjectFactory *f=0) :
         EGS_SurfaceShape(Name,f), xo(Xo), yo(Yo), a(A), b(B) {
         otype = "ellipse";
-        A = M_PI*a*b;
+        // The constructor argument A hides the inherited area A, so name the
+        // member explicitly. Otherwise area() stays at the default value 1.
+        this->A = M_PI*a*b;
     };
     ~EGS_EllipseShape() {};
     EGS_Vector getPoint(EGS_RandomGenerator *rndm) {
