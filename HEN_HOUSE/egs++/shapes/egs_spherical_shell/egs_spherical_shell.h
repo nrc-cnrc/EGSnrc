@@ -119,7 +119,12 @@ public:
     };
 
     /*! \brief Sets the direction \a u by picking a random point uniformely
-     * on the sphere surface.
+     * on the surface of the outer sphere.
+     *
+     * If the shell is limited to a hemisphere or to a half angle of up to 90
+     * degrees, the point is on the surface of this part of the outer sphere,
+     * including the cone (or the disk) where it ends if a direction can leave
+     * the shell there. The weight is zero if the direction misses the shell.
      * \sa EGS_BaseShape::getPointSourceDirection()
      */
     void getPointSourceDirection(const EGS_Vector &Xo,
@@ -134,6 +139,16 @@ protected:
     int hemisphere;
     EGS_Float  half_angle;     //!< Half angle of conical section
     EGS_Vector xo;    //!< The sphere midpoint
+
+    /*! \brief Does the ray from \a x along \a u hit the part of the shell
+     * within the hemisphere or the half angle? The position is relative to the
+     * midpoint. */
+    bool hitsShell(const EGS_Vector &x, const EGS_Vector &u) const;
+
+    /*! \brief Is any point of the ray between the distances \a t0 and \a t1
+     * within the hemisphere or the half angle? */
+    bool entersCone(const EGS_Vector &x, const EGS_Vector &u, EGS_Float t0,
+                    EGS_Float t1) const;
 
 };
 

@@ -54,10 +54,15 @@ EGS_ShapeCollection::EGS_ShapeCollection(const vector<EGS_BaseShape *> &Shapes,
     nshape = n1;
     shapes = new EGS_BaseShape* [nshape];
     EGS_Float *p = new EGS_Float [nshape];
+    EGS_Float sum = 0;
     for (int j=0; j<nshape; j++) {
         shapes[j] = Shapes[j];
         shapes[j]->ref();
         p[j] = Probs[j];
+        sum += p[j];
+    }
+    for (int j=0; j<nshape; j++) {
+        probs.push_back(p[j]/sum);
     }
     table = new EGS_SimpleAliasTable(nshape,p);
     delete [] p;
@@ -148,7 +153,8 @@ extern "C" {
         }
         if (shapes.size() != probs.size()) {
             egsWarning("createShape(shape collection): the number of shapes (%d)"
-            " is not the same as the number of input probabilities (%d)\n");
+            " is not the same as the number of input probabilities (%d)\n",
+            (int)shapes.size(),(int)probs.size());
             ok = false;
         }
         for (unsigned int i=0; i<probs.size(); i++) {

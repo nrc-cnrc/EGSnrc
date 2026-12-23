@@ -97,8 +97,10 @@ as a target shape in a collimated source are
 \link EGS_EllipseShape ellipses, \endlink
 \link EGS_RectangleShape rectangles \endlink or
 \link EGS_RectangularRing "rectangular rings", \endlink
-\link EGS_PolygonShape polygons \endlink and
-\link EGS_TriangleShape triangles \endlink.
+\link EGS_PolygonShape polygons, \endlink
+\link EGS_TriangleShape triangles, \endlink
+\link EGS_SphericalShellShape spherical shells \endlink and
+\link EGS_ShapeCollection collections \endlink of these shapes.
 
 The fluence calculated by getFluence() is determined as \f$N/d^2\f$,
 where \c N is the number of source particles and \c d is provided by

@@ -103,27 +103,119 @@ EGS_Vector EGS_SphericalShellShape::getPoint(EGS_RandomGenerator *rndm) {
 };
 
 
+bool EGS_SphericalShellShape::entersCone(const EGS_Vector &x,
+        const EGS_Vector &u, EGS_Float t0, EGS_Float t1) const {
+
+    // A point p is within the cone if s*p.z > c*|p|. The tip of the cone does not
+    // count, also with rounding errors.
+    EGS_Float tol = epsilon*r_outer;
+    EGS_Float s = hemisphere ? hemisphere : sgn;
+    EGS_Float c = hemisphere ? 0 : cos(half_angle);
+
+    EGS_Vector p0(x+u*t0), p1(x+u*t1);
+    if (s*p0.z > c*p0.length()+tol || s*p1.z > c*p1.length()+tol) {
+        return true;
+    }
+    if (c <= 0) {
+        return false; // the outside of the cone is convex
+    }
+
+    // Both ends are outside. Does the ray cross the cone in between?
+    EGS_Float A = u.z*u.z - c*c, B = x.z*u.z - c*c*(x*u),
+              C = x.z*x.z - c*c*x.length2(), D = B*B - A*C;
+    if (D <= 0 || A == 0) {
+        return false;
+    }
+    D = sqrt(D);
+    EGS_Float t[2] = {(-B-D)/A,(-B+D)/A};
+    for (int j=0; j<2; j++) {
+        if (t[j] > t0 && t[j] < t1 && s*(x.z+u.z*t[j]) > 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool EGS_SphericalShellShape::hitsShell(const EGS_Vector &x,
+                                        const EGS_Vector &u) const {
+
+    // the part of the ray in the outer sphere
+    EGS_Float B = x*u, C = x.length2(), D = B*B - C + r_outer*r_outer;
+    if (D <= 0) {
+        return false;
+    }
+    D = sqrt(D);
+    EGS_Float t0 = max((EGS_Float)0,-B-D), t1 = -B+D;
+    if (t1 <= t0) {
+        return false;
+    }
+
+    // without the part in the inner sphere
+    D = B*B - C + r_inner*r_inner;
+    if (D <= 0) {
+        return entersCone(x,u,t0,t1);
+    }
+    D = sqrt(D);
+    EGS_Float ti0 = -B-D, ti1 = max((EGS_Float)0,-B+D);
+    return (ti0 >= t0 && entersCone(x,u,t0,ti0)) || entersCone(x,u,ti1,t1);
+}
+
 void EGS_SphericalShellShape::getPointSourceDirection(const EGS_Vector &Xo,
         EGS_RandomGenerator *rndm, EGS_Vector &u, EGS_Float &wt) {
-    EGS_Vector xo = T ? Xo*(*T) : Xo;
-    EGS_Float cost = 2*rndm->getUniform()-1;
-    EGS_Float sint = 1-cost*cost;
-    EGS_Vector x;
-    if (sint > 1e-10) {
-        EGS_Float cphi, sphi;
-        rndm->getAzimuth(cphi,sphi);
-        sint = r_outer*sqrt(sint);
-        x.x = sint*cphi;
-        x.y = sint*sphi;
-        x.z = r_outer*cost;
+    // position with respect to the midpoint
+    EGS_Vector xo = (T ? Xo*(*T) : Xo) - this->xo;
+    // getPoint() takes a smaller half angle as no limit
+    bool is_limited = hemisphere != 0 || half_angle >= 1E-4;
+    EGS_Float cos_min = hemisphere ? 0 : cos(half_angle);
+    // the part within the hemisphere or the half angle is convex
+    bool is_convex = is_limited && cos_min >= 0;
+    if (!is_convex) {
+        cos_min = -1;
+    }
+    EGS_Float sin_max = is_convex ? sqrt(1-cos_min*cos_min) : 0;
+    bool is_down = is_limited && (hemisphere ? hemisphere : sgn) < 0;
+    // Areas of the sphere and of the cone where it ends, over pi*r_outer^2. The
+    // cone is left out if a direction from xo can not leave the shell there.
+    EGS_Float a_sphere = 2*(1-cos_min), a_cone = 0;
+    if (cos_min*sqrt(xo.x*xo.x+xo.y*xo.y)+sin_max*(is_down ? -xo.z : xo.z) >
+            epsilon*r_outer) {
+        a_cone = sin_max;
+    }
+
+    EGS_Vector x, n;  // point with respect to the midpoint, normal
+    EGS_Float cphi, sphi;
+    if (a_cone == 0 || rndm->getUniform()*(a_sphere+a_cone) < a_sphere) {
+        EGS_Float cost = cos_min + (1-cos_min)*rndm->getUniform();
+        EGS_Float sint = 1-cost*cost;
+        if (sint > 1e-10) {
+            rndm->getAzimuth(cphi,sphi);
+            sint = sqrt(sint);
+            n.x = sint*cphi;
+            n.y = sint*sphi;
+        }
+        n.z = cost;
+        x = n*r_outer;
     }
     else {
-        x.z = r_outer*cost;
+        EGS_Float r = r_outer*sqrt(rndm->getUniform());
+        rndm->getAzimuth(cphi,sphi);
+        x = EGS_Vector(sin_max*cphi,sin_max*sphi,cos_min)*r;
+        n = EGS_Vector(cos_min*cphi,cos_min*sphi,-sin_max);
     }
-    u = (x + this->xo) - xo;
+    if (is_down) {
+        x.z = -x.z;
+        n.z = -n.z;
+    }
+    u = x - xo;
     EGS_Float di = 1/u.length();
     u *= di;
-    wt = u*x*4*M_PI*r_outer*di*di;
+    wt = u*n*M_PI*r_outer*r_outer*(a_sphere+a_cone)*di*di;
+    if (is_limited && wt > 0 && !hitsShell(xo,u)) {
+        wt = 0;
+    }
+    if (T) {
+        T->rotate(u);
+    }
 };
 
 EGS_Float EGS_SphericalShellShape::area() const {
@@ -242,6 +334,7 @@ extern "C" {
 
         result = new EGS_SphericalShellShape(ri, ro, hemisphere, half_angle, EGS_Vector(xo[0],xo[1],xo[2]));
         result->setName(input);
+        result->setTransformation(input);
         return result;
     }
 

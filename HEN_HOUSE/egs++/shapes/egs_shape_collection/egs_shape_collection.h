@@ -90,6 +90,10 @@ the user. A shape collection is defined using
 A shape collection can be used to pick surface points
 if all of the shapes in the collection support the
 getPointSourceDirection() method.
+The weight is divided by the probability of the shape that is picked, so that the
+solid angle and the distribution of the directions do not depend on the
+probabilities. Shapes that cover each other, as seen from the source, are
+counted separately.
 
 */
 class EGS_SHAPE_COLLECTION_EXPORT EGS_ShapeCollection : public EGS_BaseShape {
@@ -136,6 +140,7 @@ public:
         EGS_Vector xo = T ? Xo*(*T) : Xo;
         int j = table->sample(rndm);
         shapes[j]->getPointSourceDirection(xo,rndm,u,wt);
+        wt /= probs[j];
         if (T) {
             T->rotate(u);
         }
@@ -146,6 +151,7 @@ protected:
     int            nshape;
     EGS_BaseShape  **shapes;
     EGS_SimpleAliasTable *table;
+    vector<EGS_Float> probs;    //!< The normalized probabilities
 
 };
 
