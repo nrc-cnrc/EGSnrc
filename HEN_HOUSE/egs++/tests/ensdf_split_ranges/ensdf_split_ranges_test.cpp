@@ -34,7 +34,7 @@
  * one end of a range is given, that is the energy. The test checks this with
  *
  *  - small files with a few lines,
- *  - all files in HEN_HOUSE/spectra/lnhb/ensdf that have an energy with only an upper end.
+ *  - files in HEN_HOUSE/spectra/lnhb/ensdf that have an energy with only an upper end.
  *
  * Exit status 0 if all cases pass.
  */
@@ -129,18 +129,17 @@ int main() {
     check("upper end of an Auger line after an x-ray", line("3", "10", "XKA1") + total + line("4", "", "XLL") +
           line(" -8", "", "LXY AUGER"), {3, 4});
 
-    // Ranges over two lines
+    // Ranges over two lines. The files for Ba-137m, Co-56, Cs-137, Nb-95 and Nb-95m
+    // are left out, because LNHB has newer ones without such ranges.
     struct {
         const char *nuclide, *label;
         double lower, upper;
     } ranges[] = {
-        {"Ar-37", "XLL, XLB", 0.1833, 0.2681}, {"At-217", "XLL, XLG", 9.421, 15.708}, {"Ba-137m", "XLL, XLG", 3.954, 5.809},
-        {"Co-56", "XLL, XLB", 0.615, 0.792}, {"Co-60", "XLL, XLG", 0.74, 0.94}, {"Cs-137", "XLL, XLG", 3.954, 5.809},
+        {"Ar-37", "XLL, XLB", 0.1833, 0.2681}, {"At-217", "XLL, XLG", 9.421, 15.708}, {"Co-60", "XLL, XLG", 0.74, 0.94},
         {"Eu-152", "XLA, XLG (Sm)", 5.61, 7.18}, {"Eu-154", "XLL, XLG (Sm)", 4.99, 7.49}, {"Ga-66", "XLL, XLB", 0.884, 1.035},
         {"I-129", "XLL, XLG", 3.6, 5.4}, {"Ir-192", "XLA, XLG (Os)", 8.9, 12.92}, {"Ir-192", "XLA, XLG (Pt)", 9.4, 13.8},
-        {"Ir-194", "XLL, XLG", 8.268, 13.361}, {"Nb-95", "XLL, XLG", 2.01, 2.83}, {"Nb-95m", "XLL, XLG (Nb)", 1.9, 2.66},
-        {"Ni-57", "XLL, XLG", 0.678, 0.87}, {"Re-188", "XLL, XLG", 7.82, 12.92}, {"Sc-44", "XLL, XLG", 0.35, 0.412},
-        {"Ti-44", "XLL, XLG", 0.348, 0.468}, {"Tm-170", "XLL, XLG (Er)", 6.15, 9.43}
+        {"Ir-194", "XLL, XLG", 8.268, 13.361}, {"Ni-57", "XLL, XLG", 0.678, 0.87}, {"Re-188", "XLL, XLG", 7.82, 12.92},
+        {"Sc-44", "XLL, XLG", 0.35, 0.412}, {"Ti-44", "XLL, XLG", 0.348, 0.468}, {"Tm-170", "XLL, XLG (Er)", 6.15, 9.43}
     };
     for (const auto &r : ranges) {
         checkNuclide(r.nuclide, r.label, (r.lower + r.upper)/2, 2);
