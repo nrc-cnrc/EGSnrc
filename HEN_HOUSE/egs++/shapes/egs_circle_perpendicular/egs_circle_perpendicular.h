@@ -124,7 +124,11 @@ public:
     };
     ~EGS_CirclePerpendicularShape() {};
     EGS_Vector getPoint(EGS_RandomGenerator *rndm) {
-        EGS_Float r = ro + dr*sqrt(rndm->getUniform());
+        // Uniform in area: r^2 is uniform between ro^2 and (ro+dr)^2.
+        // Written so that a full circle (ro = 0) gives the same points
+        // as dr*sqrt(eta).
+        EGS_Float R = ro + dr, f = R > 0 ? (ro/R)*(ro/R) : 0;
+        EGS_Float r = R*sqrt(f + (1 - f)*rndm->getUniform());
         EGS_Float cphi, sphi;
         rndm->getAzimuth(cphi,sphi);
         return EGS_Vector(xo + r*cphi, yo + r*sphi, 0);

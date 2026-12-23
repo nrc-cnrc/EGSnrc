@@ -70,7 +70,11 @@ EGS_Vector EGS_SphericalShellShape::getPoint(EGS_RandomGenerator *rndm) {
     EGS_Float rnd1 = rndm->getUniform();
     EGS_Float rnd2 = rndm->getUniform();
 
-    EGS_Float rad = r_inner + (r_outer - r_inner)*pow(rnd1, 1/3.);
+    // Uniform in volume: r^3 is uniform between r_inner^3 and r_outer^3.
+    // Written so that a full sphere (r_inner = 0) gives the same points as
+    // r_outer*pow(rnd1, 1/3.).
+    EGS_Float f = r_outer > 0 ? pow(r_inner/r_outer, 3) : 0;
+    EGS_Float rad = r_outer*pow(f + (1 - f)*rnd1, 1/3.);
 
     EGS_Float cos_max, cos_min;
     EGS_Float cos_th;
