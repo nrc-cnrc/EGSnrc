@@ -824,14 +824,16 @@ public:
       reimplemented in \a source), then this returns -1.
      */
     EGS_Float getTimeIndex() {
-        return source->getTimeIndex();
+        return source ? source->getTimeIndex() : -1;
     }
 
     /*! Sets the value of the time synchronization parameter. This will mainly
      * be used by the dynamic geometry if it does not receive time from a source
      * */
     void setTimeIndex(EGS_Float temp_time) {
-        source->setTimeIndex(temp_time);
+        if (source) {
+            source->setTimeIndex(temp_time);
+        }
     }
 
     /*! \brief User scoring function for accumulation of results and VRT implementation

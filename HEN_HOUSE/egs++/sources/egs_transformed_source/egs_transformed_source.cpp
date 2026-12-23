@@ -55,7 +55,7 @@ EGS_TransformedSource::EGS_TransformedSource(EGS_Input *input,
         else {
             source = EGS_BaseSource::getSource(sname);
             if (!source) egsWarning("EGS_TransformedSource: a source named %s"
-                                        " does not exist\n");
+                                        " does not exist\n",sname.c_str());
         }
     }
     EGS_AffineTransform *t = EGS_AffineTransform::getTransformation(input);

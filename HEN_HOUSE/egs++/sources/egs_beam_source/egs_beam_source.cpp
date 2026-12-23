@@ -197,6 +197,9 @@ EGS_BeamSource::EGS_BeamSource(EGS_Input *input, EGS_ObjectFactory *f) :
     if (!err && ntmp > 1) {
         n_reuse_electron = ntmp;
     }
+    // there is no particle to reuse yet
+    i_reuse_photon = n_reuse_photon;
+    i_reuse_electron = n_reuse_electron;
 
     // now see if time is returned from the BEAM source use motionsample
     // function, ttime will be -1 if not provided by BEAM have to save the
@@ -229,6 +232,7 @@ EGS_I64 EGS_BeamSource::getNextParticle(EGS_RandomGenerator *, int &q,
         x = x_save;
         u = u_save;
         time = time_save;
+        setTimeIndex(time_stored ? time : -1);
         ++i_reuse_photon;
         return count;
     }
@@ -240,6 +244,7 @@ EGS_I64 EGS_BeamSource::getNextParticle(EGS_RandomGenerator *, int &q,
         x = x_save;
         u = u_save;
         time = time_save;
+        setTimeIndex(time_stored ? time : -1);
         ++i_reuse_electron;
         return count;
     }
