@@ -1480,12 +1480,39 @@ void EGS_Ensdf::getEmissionsFromComments() {
     bool containsEmissions = false;
     bool xrayContinues = false;
     bool augerContinues = false;
-    bool gotTotal = false;
     vector<double>  multilineEnergies,
            multilineIntensities;
+
+    // A "total" line starts a group with the x-rays (or Auger electrons) that
+    // it is the sum of. The group ends at a line that is not one of these, for
+    // example a blank line, or at the next "total" line.
+    bool gotTotal = false;
+    bool totalIsXray = true;
     double lineTotalIntensity = 0;
-    unsigned int countNumAfterTotal = 0;
-    int lineTotalType;
+    size_t firstInGroup = 0;
+
+    // Lines without an intensity get an equal share of what the other lines
+    // of the group leave of the total intensity. This is an imperfect
+    // work-around for insufficient data.
+    auto finishGroup = [&]() {
+        vector<double> &intensities = totalIsXray ? xrayIntensities : augerIntensities;
+        double remaining = lineTotalIntensity;
+        size_t numMissing = 0;
+        for (size_t i = firstInGroup; i < intensities.size(); ++i) {
+            if (intensities[i] > epsilon) {
+                remaining -= intensities[i];
+            }
+            else {
+                numMissing++;
+            }
+        }
+        for (size_t i = firstInGroup; i < intensities.size(); ++i) {
+            if (!(intensities[i] > epsilon)) {
+                intensities[i] = remaining > epsilon ? remaining / numMissing : 0;
+            }
+        }
+        gotTotal = false;
+    };
 
     for (vector<CommentRecord *>::iterator comment = myCommentRecords.begin();
             comment != myCommentRecords.end(); comment++) {
@@ -1504,58 +1531,6 @@ void EGS_Ensdf::getEmissionsFromComments() {
                 // and average them together
                 if (line.length() < 48 ||
                         ((xrayContinues || augerContinues) && line.at(30) != '|')) {
-
-                    // If we just finished going through a series of
-                    // lines that started with a "total" line at the top
-                    // then we'll check to make sure they have intensities assigned
-                    if (gotTotal) {
-
-                        // In the event that a zero intensity is in one of the lines
-                        // following the "total" line, ALL of those following
-                        // lines are assigned an equal fraction of the total
-                        // intensity. This is an imperfect work-around for insufficient
-                        // data. Using this method, the correct energies are used,
-                        // rather than assigning a single averaged "total" energy line.
-                        if (countNumAfterTotal > 0) {
-                            // X-rays
-                            if (lineTotalType == 0) {
-                                bool containsZeroIntensity = false;
-                                for (std::vector<double>::iterator it = xrayIntensities.end()-countNumAfterTotal; it != xrayIntensities.end(); ++it) {
-                                    if (*it < epsilon) {
-                                        containsZeroIntensity = true;
-                                        break;
-                                    }
-                                }
-
-                                if (containsZeroIntensity) {
-                                    for (std::vector<double>::iterator it = xrayIntensities.end()-countNumAfterTotal; it != xrayIntensities.end(); ++it) {
-                                        *it = lineTotalIntensity / countNumAfterTotal;
-                                    }
-                                }
-
-                                // Auger
-                            }
-                            else if (lineTotalType == -1) {
-                                bool containsZeroIntensity = false;
-                                for (std::vector<double>::iterator it = augerIntensities.end()-countNumAfterTotal; it != augerIntensities.end(); ++it) {
-                                    if (*it < epsilon) {
-                                        containsZeroIntensity = true;
-                                        break;
-                                    }
-                                }
-
-                                if (containsZeroIntensity) {
-                                    for (std::vector<double>::iterator it = augerIntensities.end()-countNumAfterTotal; it != augerIntensities.end(); ++it) {
-                                        *it = lineTotalIntensity / countNumAfterTotal;
-                                    }
-                                }
-                            }
-                        }
-
-                        gotTotal = false;
-                        countNumAfterTotal = 0;
-                        lineTotalIntensity = 0.;
-                    }
 
                     if ((xrayContinues || augerContinues)
                             && multilineEnergies.size() > 0) {
@@ -1604,15 +1579,21 @@ void EGS_Ensdf::getEmissionsFromComments() {
                     augerContinues = false;
                 }
 
-                // Check for records containing XRays or Auger electrons
+                // See if the line is an XRay or Auger
+                string emissionLine;
                 if (line.length() > 48) {
+                    emissionLine = egsTrimString(line.substr(47));
+                }
+                bool isXray = emissionLine.length() > 0 && emissionLine.at(0) == 'X';
+                bool isAuger = !isXray && emissionLine.find("AUGER") != std::string::npos;
+                bool isTotal = emissionLine.find("(total)") != std::string::npos;
 
-                    string emissionLine = egsTrimString(line.substr(47));
+                if (gotTotal && (isTotal || (totalIsXray ? !isXray : !isAuger))) {
+                    finishGroup();
+                }
 
-                    // See if the line is an XRay or Auger
-                    if (emissionLine.length() < 1 || (emissionLine.at(0) != 'X' && emissionLine.find("AUGER") == std::string::npos)) {
-                        continue;
-                    }
+                // Check for records containing XRays or Auger electrons
+                if (isXray || isAuger) {
 
                     string eStr = egsTrimString(line.substr(13, 15));
 
@@ -1641,36 +1622,24 @@ void EGS_Ensdf::getEmissionsFromComments() {
                     string iStr = egsTrimString(line.substr(32, 9));
                     double intensity = atof(iStr.c_str());
 
-                    // If this is a line coming after a "total" line,
-                    // increment a counter. This will be used in the
-                    // event that the lines following the "total"
-                    // have zero intensity assigned
-                    if (gotTotal && energy > epsilon) {
-                        countNumAfterTotal++;
-                    }
-
                     // If this line is the total of the next lines, we will
                     // skip this line and use the individual ones
                     // However, record the total intensity in case we need it
-                    if (emissionLine.find("(total)") != std::string::npos) {
+                    if (isTotal) {
                         gotTotal = true;
+                        totalIsXray = isXray;
                         lineTotalIntensity = intensity;
-                        if (emissionLine.find("AUGER") != std::string::npos) {
-                            lineTotalType = -1;
-                        }
-                        else {
-                            lineTotalType = 0;
-                        }
+                        firstInGroup = (isXray ? xrayIntensities : augerIntensities).size();
                         continue;
                     }
 
                     // Multi-line records have a bar '|' at 30
                     // We will store the data and average them later
                     if (line.at(30) == '|') {
-                        if (emissionLine.at(0) == 'X') {
+                        if (isXray) {
                             xrayContinues = true;
                         }
-                        else if (emissionLine.find("AUGER") != std::string::npos) {
+                        else {
                             augerContinues = true;
                         }
 
@@ -1679,14 +1648,14 @@ void EGS_Ensdf::getEmissionsFromComments() {
 
                     }
                     else {
-                        if (emissionLine.at(0) == 'X') {
+                        if (isXray) {
                             if ((energy > epsilon && intensity > epsilon) ||
                                     (gotTotal && energy > epsilon)) {
                                 xrayEnergies.push_back(energy);
                                 xrayIntensities.push_back(intensity);
                             }
                         }
-                        else if (emissionLine.find("AUGER") != std::string::npos) {
+                        else {
                             if ((energy > epsilon && intensity > epsilon) ||
                                     (gotTotal && energy > epsilon)) {
                                 augerEnergies.push_back(energy);
@@ -1697,6 +1666,10 @@ void EGS_Ensdf::getEmissionsFromComments() {
                 }
             }
         }
+    }
+
+    if (gotTotal) {
+        finishGroup();
     }
 }
 
