@@ -2171,6 +2171,17 @@ void NormalizationRecord::processEnsdf() {
     normalizeBranch = recordToDouble(32, 39);
     normalizeBeta = recordToDouble(42, 49);
 
+    // If the intensities in the file are already per 100 decays of the parent,
+    // the multipliers cancel the branching ratio. They are rounded, so use the
+    // exact inverse instead. Otherwise the rounding can change the total by more
+    // than the intensity of a weak branch.
+    if (fabs(normalizeRelative * normalizeBranch - 1) < 0.001) {
+        normalizeRelative = 1 / normalizeBranch;
+    }
+    if (fabs(normalizeBeta * normalizeBranch - 1) < 0.001) {
+        normalizeBeta = 1 / normalizeBranch;
+    }
+
     // If the normalization is not specified, it will get initialized to zero
     // Change this to 1
     if (normalizeRelative < epsilon) {
