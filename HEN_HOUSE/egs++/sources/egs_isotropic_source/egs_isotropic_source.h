@@ -343,8 +343,9 @@ public:
                     else if (gcm == ExcludeSelected) {
                         ok2 = true;
                         int ireg = geom->isWhere(x);
-                        for (int j=0; j<nrs; ++j) {
-                            if (ireg == media[j]) {
+                        int currentMedium = geom->medium(ireg);
+                        for (int j=0; j<nms; ++j) {
+                            if (currentMedium == media[j]) {
                                 ok2 = false;
                                 break;
                             }
