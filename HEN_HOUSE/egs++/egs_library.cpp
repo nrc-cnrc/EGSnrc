@@ -129,6 +129,14 @@ bool EGS_PrivateLibrary::load() {
         return true;
     }
     lib = LOAD_LIBRARY(fname.c_str());
+#ifdef __APPLE__
+    // On macOS the application libraries are built as .dylib; only the
+    // egs++ dsos also come as a .so bundle
+    if (!lib && fname.size() > 3 && fname.compare(fname.size()-3, 3, ".so") == 0) {
+        string dylib = fname.substr(0, fname.size()-3) + ".dylib";
+        lib = LOAD_LIBRARY(dylib.c_str());
+    }
+#endif
     /*
     if (!lib ) {
       const char *tmp = dlerror(); egsWarning("load library: %s\n",tmp);
