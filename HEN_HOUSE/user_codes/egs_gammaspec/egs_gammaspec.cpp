@@ -739,7 +739,7 @@ extern "C" {
         shared_ptr<EGS_InputStruct> appInput = make_shared<EGS_InputStruct>();
 
         shared_ptr<EGS_BlockInput> scoreBlock = appInput->addBlockInput("scoring options");
-        scoreBlock->setAppName("egs_phd");
+        scoreBlock->setAppName("egs_gammaspec");
 
         shared_ptr<EGS_BlockInput> specBlock = scoreBlock->addBlockInput("output spectrum");
         specBlock->addSingleInput("scoring regions", true, "A list of regions (or labels) that denote the sensitive regions for scoring.");
