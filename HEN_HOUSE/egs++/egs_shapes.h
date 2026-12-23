@@ -659,10 +659,11 @@ protected:
     EGS_Float  phi_max;
     bool       has_phi; //!< True, if azimuthal range restricted
 
-    /*! \brief Get a point uniformly distributed within a circle */
+    /*! \brief Get a point uniformly distributed within a circle, or within the
+     * azimuthal range if there is one and \a full is not set. */
     inline void getPointInCircle(EGS_RandomGenerator *rndm, EGS_Float &x,
-                                 EGS_Float &y) {
-        if (!has_phi) {
+                                 EGS_Float &y, bool full=false) {
+        if (!has_phi || full) {
             do {
                 x = 2*rndm->getUniform()-1;
                 y = 2*rndm->getUniform()-1;
@@ -678,6 +679,63 @@ protected:
             x = r*cos(phi);
             y = r*sin(phi);
         }
+    };
+
+    /*! \brief Does the ray from \a x along \a u hit the part of the cylinder
+     * that is within the azimuthal range?
+     *
+     * This is only for a range of more than 180 degrees. The part of the
+     * cylinder that is left out is then between two half planes.
+     */
+    bool hitsLargePhiRange(const EGS_Vector &x, const EGS_Vector &u) const {
+
+        // the part of the ray in the full cylinder is from t0 to t1
+        EGS_Float t0 = 0, t1 = veryFar;
+        if (u.z != 0) {
+            EGS_Float ta = (-h/2-x.z)/u.z, tb = (h/2-x.z)/u.z;
+            t0 = max(t0,min(ta,tb));
+            t1 = min(t1,max(ta,tb));
+        }
+        else if (fabs(x.z) > h/2) {
+            return false;
+        }
+        EGS_Float A = u.x*u.x + u.y*u.y, C = x.x*x.x + x.y*x.y - R*R;
+        if (A > 0) {
+            EGS_Float B = x.x*u.x + x.y*u.y, D = B*B - A*C;
+            if (D <= 0) {
+                return false;
+            }
+            D = sqrt(D);
+            t0 = max(t0,(-B-D)/A);
+            t1 = min(t1,(-B+D)/A);
+        }
+        else if (C > 0) {
+            return false;
+        }
+        if (t0 >= t1) {
+            return false;
+        }
+
+        // The part of it that is left out is from s0 to s1. The tolerance is
+        // for a source on the axis.
+        EGS_Float tol = epsilon*(R+h);
+        EGS_Float s0 = t0, s1 = t1;
+        EGS_Vector n[2] = {EGS_Vector(-sin(phi_max),cos(phi_max),0),
+                           EGS_Vector(sin(phi_min),-cos(phi_min),0)
+                          };
+        for (int j=0; j<2; j++) {
+            EGS_Float nx = n[j]*x, nu = n[j]*u;
+            if (nu > 0) {
+                s0 = max(s0,-nx/nu);
+            }
+            else if (nu < 0) {
+                s1 = min(s1,-nx/nu);
+            }
+            else if (nx < -tol) {
+                return true;
+            }
+        }
+        return s0 >= s1 || s0 > t0+tol || s1 < t1-tol;
     };
 
 
@@ -771,17 +829,37 @@ public:
 
     /*! \brief Sets the direction \a u by picking a random point uniformly
      * on the cylinder surface.
+     *
+     * If the azimuthal range is not larger than 180 degrees, this is the
+     * surface of the part of the cylinder within the range, including the flat
+     * faces where the range ends if a direction can leave there. For a larger range it is the surface of
+     * the full cylinder, and the weight is zero if the direction misses the part
+     * within the range.
      * \sa EGS_BaseShape::getPointSourceDirection()
      */
     void getPointSourceDirection(const EGS_Vector &Xo,
                                  EGS_RandomGenerator *rndm, EGS_Vector &u, EGS_Float &wt) {
         EGS_Vector xo = T ? Xo*(*T) : Xo;
-        EGS_Float eta = rndm->getUniform()*(R+h);
+        bool is_sector = has_phi && phi_max - phi_min <= M_PI;
+        EGS_Float dphi = is_sector ? phi_max - phi_min : 2*M_PI;
+        EGS_Float curved = dphi*R*(R+h);            // area without the flat faces
+        // Flat faces at the ends of the azimuthal range. They are left out if a
+        // direction from xo can not leave the cylinder there.
+        EGS_Vector n_min, n_max;
+        EGS_Float a_min = 0, a_max = 0;
+        if (is_sector) {
+            n_min = EGS_Vector(sin(phi_min),-cos(phi_min),0);
+            n_max = EGS_Vector(-sin(phi_max),cos(phi_max),0);
+            a_min = xo*n_min < -epsilon*R ? R*h : 0;
+            a_max = xo*n_max < -epsilon*R ? R*h : 0;
+        }
+        EGS_Float A = curved + a_min + a_max;
+        EGS_Float eta = rndm->getUniform()*A;
         EGS_Vector x;                               // point on cylinder with respect to midpoint
         EGS_Vector n;                               // normal to cylinder at point x
-        if (eta < R) {
-            getPointInCircle(rndm,x.x,x.y);
-            if (2*eta < R) {
+        if (eta < dphi*R*R) {
+            getPointInCircle(rndm,x.x,x.y,!is_sector);
+            if (2*eta < dphi*R*R) {
                 x.z = h/2;    // top face: normal is up
                 n.z = 1;
             }
@@ -790,20 +868,39 @@ public:
                 n.z = -1;
             }
         }
-        else {
+        else if (eta < curved) {
             EGS_Float cphi,sphi;
-            rndm->getAzimuth(cphi,sphi);
+            if (is_sector) {
+                EGS_Float phi = phi_min + dphi*rndm->getUniform();
+                cphi = cos(phi);
+                sphi = sin(phi);
+            }
+            else {
+                rndm->getAzimuth(cphi,sphi);
+            }
             x.x = R*cphi;
             x.y = R*sphi;
             x.z = h*(rndm->getUniform()-0.5);
             n.x = x.x;
             n.y = x.y;                   // side face: normal is (x,y)
         }
-        u = (x+this->xo) - xo;                      // direction vector from origin to cylinder point
+        else {
+            bool is_min = eta < curved + a_min;
+            EGS_Float phi = is_min ? phi_min : phi_max;
+            EGS_Float r = R*rndm->getUniform();
+            x.x = r*cos(phi);
+            x.y = r*sin(phi);
+            x.z = h*(rndm->getUniform()-0.5);
+            n = is_min ? n_min : n_max;
+        }
+        u = x - xo;                                 // direction vector from origin to cylinder point (T includes the midpoint)
         EGS_Float d2 = u.length2(), d = sqrt(d2);
         u *= (1/d);                                 // normalize direction vectors
         n.normalize();                              // normalize normal
-        wt = u*n*area()/d2;
+        wt = u*n*A/d2;
+        if (has_phi && !is_sector && wt > 0 && !hitsLargePhiRange(xo,u)) {
+            wt = 0;
+        }
         if (T) {
             T->rotate(u);
         }
