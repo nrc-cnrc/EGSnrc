@@ -160,6 +160,26 @@
         spacing = 1
     :stop geometry:
 
+    # the copies touch: their diameter is the spacing
+    :start geometry:
+        library = egs_spheres
+        name = large_ball
+        radii = 0.5
+        :start media input:
+            media = INNER
+        :stop media input:
+    :stop geometry:
+
+    :start geometry:
+        library = egs_lattice
+        type = hexagonal
+        name = hexagonal_touching
+        base geometry = phantom
+        subgeometry = large_ball
+        subgeometry index = 0
+        spacing = 1
+    :stop geometry:
+
     # a CD geometry with two regions for each base region: the first base region
     # holds no geometry, and region 5 is not used
     :start geometry:
