@@ -101,6 +101,40 @@ typedef map<int, set<EGS_BaseGeometry *> > RegionGeomSetT;
 typedef pair<int, EGS_Float> RegVolume;
 
 
+/*! \brief Get the type of a shape ("box", "cylinder", "sphere", ...) from its input.
+ *
+ * A shape is defined with either the *type* or the *library* input key, e.g.
+ * `type = box` or `library = egs_box_shape`. As in EGS_ObjectFactory, *type* is
+ * used if it is one of the shapes known to egs++, and *library* otherwise.
+ * For any other shape the value of *type* is returned if there is one, or else the
+ * name of the library. Returns an empty string if the input has neither key.
+ */
+inline string getShapeType(EGS_Input *shape_inp) {
+
+    const string known[] = {"box", "cylinder", "sphere"};
+
+    string type, library;
+    if (shape_inp->getInput("type", type)) {
+        type = "";
+    }
+    if (shape_inp->getInput("library", library)) {
+        library = "";
+    }
+
+    for (const string &shape : known) {
+        if (EGS_Input::compare(type, shape)) {
+            return shape;
+        }
+    }
+    for (const string &shape : known) {
+        if (library == "egs_" + shape + "_shape") {
+            return shape;
+        }
+    }
+
+    return type != "" ? type : library;
+}
+
 /*! getShapeVolume takes an EGS_Input for a shape and
  * returns the volume of the shape.  Currently the volume will
  * be calculated automatically for cylinders, spheres and
@@ -109,7 +143,7 @@ typedef pair<int, EGS_Float> RegVolume;
 \verbatim
 
 :start shape:
-    type = my_new_shape
+    library = my_new_shape
     input key 1 = 1234
     input key 2= 5678
     shape volume = 123456
@@ -132,8 +166,7 @@ EGS_Float getShapeVolume(EGS_Input *shape_inp) {
         return volume;
     }
 
-    string shape_type;
-    shape_inp->getInput("type", shape_type);
+    string shape_type = getShapeType(shape_inp);
 
     if (shape_type == "cylinder") {
         EGS_Float radius, height;
@@ -201,11 +234,11 @@ EGS_Float getShapeVolume(EGS_Input *shape_inp) {
     }
 
     if (shape_type == "") {
-        egsWarning("Either include a `type` or `shape volume` input key.");
+        egsWarning("Either include a `library`, `type` or `shape volume` input key.\n");
     }
     else {
         egsWarning(
-            "The volume (in cm^3) for shape type '%s' must be specified using a `shape volume` input key.",
+            "The volume (in cm^3) for shape type '%s' must be specified using a `shape volume` input key.\n",
             shape_type.c_str()
         );
     }
@@ -389,10 +422,10 @@ protected:
         // keeps its midpoint and axis in the transformation of the shape, which
         // placedBox() applies; EGS_SphereShape adds its midpoint itself, so it is
         // put in box_centre.
-        shape_type = "";
+        shape_type = getShapeType(shape_inp);
         box_size.clear();
         box_centre = EGS_Vector(0,0,0);
-        if (!shape_inp->getInput("type", shape_type)) {
+        if (shape_type != "") {
             vector<EGS_Float> mid;
             EGS_Float radius, height;
             if (shape_type == "box") {
