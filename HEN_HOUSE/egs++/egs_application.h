@@ -842,6 +842,21 @@ public:
     */
     int userScoring(int iarg, int ir=-1);
 
+    /*! \brief Deposit energy where the source starts a particle.
+
+      Sources call this function from getNextParticle() for energy that is not
+      carried by the particle, for example that of alpha particles. \a x and
+      \a wt are the position and the statistical weight of the particle. Call
+      it once for each particle.
+
+      The ausgab objects score this energy when the position of the particle
+      is final, i.e. after all transformations of the source, and the new shower
+      has started. This is done by the default implementation of
+      simulateSingleShower(). If an application does not use it, the energy is
+      scored immediately in the region of \a x.
+    */
+    void depositSourceEnergy(EGS_Float edep, EGS_Float wt, const EGS_Vector &x);
+
     /*! \brief User scoring function.
 
      This function should be re-implemented in derived classes
@@ -1172,6 +1187,16 @@ protected:
 
     virtual void finishRun() { };
 
+    /*! \brief Score the energy from depositSourceEnergy() at \a x in region \a ireg.
+
+     Applications that re-implement simulateSingleShower() can set #source_edep
+     to 0 and #collect_source_edep to \c true before they call
+     getNextParticle(), set #collect_source_edep to \c false after it, and call
+     this function after startNewShower(). Energy that is deposited outside of
+     the geometry (\a ireg < 0) is not scored.
+    */
+    void scoreSourceEnergy(int ireg, const EGS_Vector &x);
+
     void storeGeometryStep(int ireg, int inew, const EGS_Vector &x,
                            const EGS_Vector &u, EGS_Float twant, EGS_Float t);
 
@@ -1209,6 +1234,14 @@ protected:
                              entered the geometry */
     EGS_I64      current_case; //!< The current case as returned from the source
     EGS_I64      last_case;    //!< The last case simulated.
+
+    // Static, because they are only used while one particle is started, and
+    // the size of this class must not change: the makefiles of the user codes
+    // do not compile everything again if this file changes.
+    static EGS_Float source_edep;     //!< Energy from depositSourceEnergy()
+    static EGS_Float source_edep_wt;  //!< Statistical weight of #source_edep
+    static bool collect_source_edep;  /*!< Keep the energy until
+                             scoreSourceEnergy() is called */
 
     /*! \brief data output stream
 
