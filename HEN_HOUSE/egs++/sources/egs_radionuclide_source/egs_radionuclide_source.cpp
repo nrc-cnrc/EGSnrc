@@ -45,7 +45,8 @@ static bool EGS_RADIONUCLIDE_SOURCE_LOCAL inputSet = false;
 
 EGS_RadionuclideSource::EGS_RadionuclideSource(EGS_Input *input,
         EGS_ObjectFactory *f) : EGS_BaseSource(input,f),
-    baseSource(0), q_allowed(0), decays(0), activity(1), sCount(0) {
+    baseSource(0), q_allowed(0), decays(0), activity(1), sCount(0),
+    currentDecay(0), waitForDecay(false) {
 
     int err;
     vector<int> tmp_q;
@@ -357,49 +358,68 @@ EGS_I64 EGS_RadionuclideSource::getNextParticle(EGS_RandomGenerator *rndm, int
         &q, int &latch, EGS_Float &E, EGS_Float &wt, EGS_Vector &x, EGS_Vector
         &u) {
 
-    unsigned int i = 0;
-    if (decays.size() > 1 && disintegrationOccurred) {
+    // Once a disintegration has occurred after the experiment time, the
+    // experiment is over and nothing more is sampled
+    bool isLate = experimentTime > 0. && lastDisintTime >= experimentTime;
+
+    // Select the spectrum of the next disintegration. It is used until this
+    // disintegration has occurred and all of its emissions have been sampled
+    if (decays.size() > 1 && !isLate && !waitForDecay && !decays[currentDecay]->hasPendingEmissions()) {
         // Sample a uniform random number
         EGS_Float uRand = rndm->getUniform();
 
         // Sample which spectrum to use
-        for (i=0; i<decays.size(); ++i) {
-            if (uRand < decays[i]->getSpectrumWeight()) {
+        for (currentDecay=0; currentDecay<decays.size()-1; ++currentDecay) {
+            if (uRand < decays[currentDecay]->getSpectrumWeight()) {
                 break;
+            }
+        }
+        waitForDecay = true;
+    }
+    unsigned int i = currentDecay;
+
+    if (!isLate) {
+        EGS_I64 ishowerOld = decays[i]->getShowerIndex();
+
+        E = decays[i]->sample(rndm);
+
+        EGS_I64 ishowerNew = decays[i]->getShowerIndex();
+        if (ishowerNew > ishowerOld) {
+            disintegrationOccurred = true;
+            waitForDecay = false;
+            time = lastDisintTime + -log(1.-rndm->getUniform()) / activity * (ishowerNew - ishowerOld);
+
+            lastDisintTime = time;
+            ishower += (ishowerNew - ishowerOld);
+        }
+        else {
+            disintegrationOccurred = false;
+            // getTime() returns the absolute offset of this emission from the disintegration, so anchor it to the disintegration time.
+            time = lastDisintTime + decays[i]->getTime();
+        }
+
+        // Check if the emission time is within the experiment time limit.
+        // Disintegrations after this limit are not counted
+        isLate = experimentTime > 0. && time >= experimentTime;
+        if (isLate) {
+            decays[i]->discardEdep();
+            if (disintegrationOccurred) {
+                decays[i]->cancelDisintegration();
+                updateShowerIndex();
+                if (ishower < 0) {
+                    egsWarning("\nEGS_RadionuclideSource: Warning: No disintegration occurred within the experiment time of %g s, for an activity of %g disintegrations/s\n",
+                               experimentTime, activity);
+                }
             }
         }
     }
 
-    // Check if the emission time is within the experiment time limit
-    if (experimentTime <= 0. || time < experimentTime) {
-        // Keep this particle
-    }
-    else {
-        // If the particle was emitted outside the
-        // experiment time window, just set the energy to zero to discard
-        E = 0;
-        return ishower+1;
-    }
-
-    EGS_I64 ishowerOld = decays[i]->getShowerIndex();
-
-    E = decays[i]->sample(rndm);
-
-    EGS_I64 ishowerNew = decays[i]->getShowerIndex();
-    if (ishowerNew > ishowerOld) {
-        disintegrationOccurred = true;
-        time = lastDisintTime + -log(1.-rndm->getUniform()) / activity * (ishowerNew - ishowerOld);
-
-        lastDisintTime = time;
-        ishower += (ishowerNew - ishowerOld);
-    }
-    else {
-        disintegrationOccurred = false;
-        // getTime() returns the absolute offset of this emission from the disintegration, so anchor it to the disintegration time.
-        time = lastDisintTime + decays[i]->getTime();
-    }
-
     q = decays[i]->getCharge();
+    if (isLate) {
+        // Don't transport the particle
+        E = 0;
+        q = 0;
+    }
     int qTemp(q), latchTemp(latch);
     EGS_Float ETemp(E);
     baseSource->getNextParticle(rndm, qTemp, latchTemp, ETemp, wt, x, u);
@@ -484,13 +504,21 @@ bool EGS_RadionuclideSource::storeState(ostream &data_out) const {
     return true;
 }
 
+void EGS_RadionuclideSource::updateShowerIndex() {
+    // All indices start at -1
+    ishower = -1;
+    for (unsigned int i=0; i<decays.size(); ++i) {
+        ishower += decays[i]->getShowerIndex()+1;
+    }
+}
+
 bool EGS_RadionuclideSource::addState(istream &data) {
     for (unsigned int i=0; i<decays.size(); ++i) {
-        if (!decays[i]->setState(data)) {
+        if (!decays[i]->addState(data)) {
             return false;
         }
-        ishower += decays[i]->getShowerIndex();
     }
+    updateShowerIndex();
     EGS_I64 tmp_val;
     egsGetI64(data,tmp_val);
     count += tmp_val;
@@ -505,7 +533,7 @@ void EGS_RadionuclideSource::resetCounter() {
     for (unsigned int i=0; i<decays.size(); ++i) {
         decays[i]->resetCounter();
     }
-    ishower = 0;
+    ishower = -1;
     count = 0;
     sCount = 0;
     baseSource->resetCounter();
@@ -517,6 +545,7 @@ bool EGS_RadionuclideSource::setState(istream &data) {
             return false;
         }
     }
+    updateShowerIndex();
     egsGetI64(data,count);
     egsGetI64(data,sCount);
     baseSource->setState(data);
@@ -622,6 +651,7 @@ EGS_RadionuclideSpectrum::EGS_RadionuclideSpectrum(const string nuclide, const s
     currentTime = 0;
     currentLevelTime = 0;
     ishower = -1; // Start with ishower -1 so first shower has index 0
+    numSampledDecays = 0;
     totalGammaEnergy = 0;
     relaxationType = relaxType;
     scoreAlphasLocal = scoreAlphasLocally;
@@ -690,8 +720,9 @@ void EGS_RadionuclideSpectrum::printSampledEmissions() {
     egsInformation("\nSampled %s emissions:\n", decays->radionuclide.c_str());
     egsInformation("========================\n");
 
-    if (ishower < 1) {
-        egsWarning("EGS_RadionuclideSpectrum::printSampledEmissions: Warning: The number of disintegrations (tracked by `ishower`) is less than 1.\n");
+    // The emissions are counted in this run only, unlike ishower
+    if (numSampledDecays < 1) {
+        egsWarning("EGS_RadionuclideSpectrum::printSampledEmissions: Warning: No disintegration was sampled in this run.\n");
         return;
     }
 
@@ -703,7 +734,7 @@ void EGS_RadionuclideSpectrum::printSampledEmissions() {
             beta != myBetas.end(); beta++) {
 
         egsInformation("%f %f\n", (*beta)->getFinalEnergy(),
-                       ((EGS_Float)(*beta)->getNumSampled()/(ishower+1))*100);
+                       ((EGS_Float)(*beta)->getNumSampled()/numSampledDecays)*100);
     }
     if (myAlphas.size() > 0) {
         egsInformation("Alpha records:\n");
@@ -712,7 +743,7 @@ void EGS_RadionuclideSpectrum::printSampledEmissions() {
             alpha != myAlphas.end(); alpha++) {
 
         egsInformation("%f %f\n", (*alpha)->getFinalEnergy(),
-                       ((EGS_Float)(*alpha)->getNumSampled()/(ishower+1))*100);
+                       ((EGS_Float)(*alpha)->getNumSampled()/numSampledDecays)*100);
     }
     if (myGammas.size() > 0) {
         egsInformation("Gamma records (E,Igamma,Ice,Ipp):\n");
@@ -723,9 +754,9 @@ void EGS_RadionuclideSpectrum::printSampledEmissions() {
 
         totalNumSampled += (*gamma)->getGammaSampled();
         egsInformation("%f %f %.4e %.4e\n", (*gamma)->getDecayEnergy(),
-                       ((EGS_Float)(*gamma)->getGammaSampled()/(ishower+1))*100,
-                       ((EGS_Float)(*gamma)->getICSampled()/(ishower+1))*100,
-                       ((EGS_Float)(*gamma)->getIPSampled()/(ishower+1))*100
+                       ((EGS_Float)(*gamma)->getGammaSampled()/numSampledDecays)*100,
+                       ((EGS_Float)(*gamma)->getICSampled()/numSampledDecays)*100,
+                       ((EGS_Float)(*gamma)->getIPSampled()/numSampledDecays)*100
                       );
     }
     if (myGammas.size() > 0) {
@@ -744,9 +775,9 @@ void EGS_RadionuclideSpectrum::printSampledEmissions() {
             gamma != myUncorrelatedGammas.end(); gamma++) {
 
         egsInformation("%f %f %.4e %.4e\n", (*gamma)->getDecayEnergy(),
-                       ((EGS_Float)(*gamma)->getGammaSampled()/(ishower+1))*100,
-                       ((EGS_Float)(*gamma)->getICSampled()/(ishower+1))*100,
-                       ((EGS_Float)(*gamma)->getIPSampled()/(ishower+1))*100
+                       ((EGS_Float)(*gamma)->getGammaSampled()/numSampledDecays)*100,
+                       ((EGS_Float)(*gamma)->getICSampled()/numSampledDecays)*100,
+                       ((EGS_Float)(*gamma)->getIPSampled()/numSampledDecays)*100
                       );
     }
     if (xrayEnergies.size() > 0) {
@@ -754,14 +785,14 @@ void EGS_RadionuclideSpectrum::printSampledEmissions() {
     }
     for (unsigned int i=0; i < xrayEnergies.size(); ++i) {
         egsInformation("%f %f\n", xrayEnergies[i],
-                       ((EGS_Float)numSampledXRay[i]/(ishower+1))*100);
+                       ((EGS_Float)numSampledXRay[i]/numSampledDecays)*100);
     }
     if (augerEnergies.size() > 0) {
         egsInformation("Auger records:\n");
     }
     for (unsigned int i=0; i < augerEnergies.size(); ++i) {
         egsInformation("%f %f\n", augerEnergies[i],
-                       ((EGS_Float)numSampledAuger[i]/(ishower+1))*100);
+                       ((EGS_Float)numSampledAuger[i]/numSampledDecays)*100);
     }
     egsInformation("\n");
 }
@@ -944,6 +975,7 @@ EGS_Float EGS_RadionuclideSpectrum::sample(EGS_RandomGenerator *rndm) {
 
             // Increment the shower number
             ishower++;
+            numSampledDecays++;
 
             // Increment the counter of betas and get the charge
             (*beta)->incrNumSampled();
@@ -1006,6 +1038,7 @@ EGS_Float EGS_RadionuclideSpectrum::sample(EGS_RandomGenerator *rndm) {
 
             // Increment the shower number
             ishower++;
+            numSampledDecays++;
 
             // Increment the counter of alphas and get the charge
             (*alpha)->incrNumSampled();
@@ -1036,6 +1069,7 @@ EGS_Float EGS_RadionuclideSpectrum::sample(EGS_RandomGenerator *rndm) {
 
             // Increment the shower number
             ishower++;
+            numSampledDecays++;
 
             // Set the energy level of the daughter as though a
             // disintegration just occurred
@@ -1159,5 +1193,6 @@ EGS_Float EGS_RadionuclideSpectrum::sample(EGS_RandomGenerator *rndm) {
     // If we get here, fission occurs
     // Count it as a disintegration and return 0
     ishower++;
+    numSampledDecays++;
     return 0;
 }

@@ -729,6 +729,24 @@ public:
         return emissionType;
     }
 
+    /*! \brief Returns true if emissions that belong to earlier ones still have to be sampled. */
+    bool hasPendingEmissions() const {
+        return relaxParticles.size() > 0 || multiTransitions.size() > 0 ||
+               (currentLevel && currentLevel->levelCanDecay() && currentLevel->getEnergy() > epsilon);
+    }
+
+    /*! \brief Discard the energy of the most recent emission that should be deposited locally. */
+    void discardEdep() {
+        edep = 0;
+    }
+
+    /*! \brief Cancel the most recent disintegration and the emissions that would follow. */
+    void cancelDisintegration() {
+        ishower--;
+        currentLevel = 0;
+        relaxParticles.clear();
+    }
+
     /*! \brief Print the sampled emission intensities.
      */
     void printSampledEmissions();
@@ -743,6 +761,16 @@ public:
 
     bool setState(istream &data) {
         return egsGetI64(data,ishower);
+    }
+
+    bool addState(istream &data) {
+        // The shower index starts at -1
+        EGS_I64 tmp_val;
+        if (!egsGetI64(data,tmp_val)) {
+            return false;
+        }
+        ishower += tmp_val+1;
+        return true;
     }
 
     void resetCounter() {
@@ -788,6 +816,7 @@ private:
 
     EGS_RadionuclideBetaSpectrum *betaSpectra;
     EGS_Application             *app;
+    EGS_I64                     numSampledDecays; //!< The number of disintegrations in this run
 };
 
 /*! \brief A radionuclide source.
@@ -909,6 +938,10 @@ the delay that occurs after disintegration, according to the transition
 <b> \c halflife </b>.
 
 <code>time += -halflife * log(1-u) / ln(2);</code>
+
+If there is an <b> \c experiment \c time </b>, disintegrations after this time
+are not counted, and emissions after this time are not transported. The time
+starts at 0 in each run, also in a restarted run and in each parallel job.
 
 If you are using '<code>atomic relaxations = ensdf</code>' in the spectrum, then
 the relaxation emissions are not correlated with disintegration events. This
@@ -1114,6 +1147,9 @@ public:
 private:
     EGS_Application *app;
 
+    /*! \brief Set the shower index from those of the spectra, which are stored in the state */
+    void updateShowerIndex();
+
     EGS_I64             count; //!< Number of times the spectrum was sampled
     EGS_Float           Emax; //!< Maximum energy the spectrum may return
 
@@ -1136,6 +1172,9 @@ private:
     EGS_Vector          xOfDisintegration; //!< The position of the last disintegration
 
     unsigned int emissionType;
+
+    unsigned int        currentDecay; //!< The spectrum that is being sampled
+    bool                waitForDecay; //!< Whether or not the disintegration of this spectrum still has to occur
 };
 
 #endif
