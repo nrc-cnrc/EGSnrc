@@ -745,6 +745,16 @@ public:
         return egsGetI64(data,ishower);
     }
 
+    bool addState(istream &data) {
+        // The shower index starts at -1
+        EGS_I64 tmp_val;
+        if (!egsGetI64(data,tmp_val)) {
+            return false;
+        }
+        ishower += tmp_val+1;
+        return true;
+    }
+
     void resetCounter() {
         currentLevel = 0;
         currentTime = 0;
@@ -788,6 +798,7 @@ private:
 
     EGS_RadionuclideBetaSpectrum *betaSpectra;
     EGS_Application             *app;
+    EGS_I64                     numSampledDecays; //!< The number of disintegrations in this run
 };
 
 /*! \brief A radionuclide source.
@@ -1113,6 +1124,9 @@ public:
 
 private:
     EGS_Application *app;
+
+    /*! \brief Set the shower index from those of the spectra, which are stored in the state */
+    void updateShowerIndex();
 
     EGS_I64             count; //!< Number of times the spectrum was sampled
     EGS_Float           Emax; //!< Maximum energy the spectrum may return
