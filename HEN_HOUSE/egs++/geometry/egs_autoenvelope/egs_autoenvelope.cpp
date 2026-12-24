@@ -1019,6 +1019,21 @@ extern "C" {
         setShapeInputs(shapePtr);
 
         addRngDefinitionBlock(regionPtr);
+#ifdef HAS_SOBOL
+        // VolCor also accepts the Sobol sequence, which has a single seed
+        auto rngPtr = regionPtr->getBlockInput("rng definition");
+        auto rngTypePtr = rngPtr->getSingleInput("type");
+        rngTypePtr->setValues({"sobol", "ranmar", "xoshiro256++"});
+        auto seedsPtr = rngPtr->getSingleInput("initial seeds");
+        seedsPtr->addDependency(rngTypePtr, "ranmar");
+        seedsPtr->addDependency(rngTypePtr, "xoshiro256++");
+        auto highResPtr = rngPtr->getSingleInput("high resolution");
+        highResPtr->addDependency(rngTypePtr, "ranmar");
+        auto seedPtr = rngPtr->addSingleInput("initial seed", false, "An integer, the initial seed of the Sobol sequence. The Sobol sequence can only be used with a box shape.");
+        seedPtr->addDependency(rngTypePtr, "sobol");
+        auto dimPtr = rngPtr->addSingleInput("dimension", false, "The number of dimensions of the Sobol sequence. Defaults to 3.");
+        dimPtr->addDependency(rngTypePtr, "sobol");
+#endif
     }
 
     EGS_AENVELOPE_EXPORT shared_ptr<EGS_BlockInput> getInputs() {

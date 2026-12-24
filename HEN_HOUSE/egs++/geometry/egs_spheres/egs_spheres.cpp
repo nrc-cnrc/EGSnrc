@@ -693,6 +693,7 @@ extern "C" {
         // Format: name, isRequired, description, vector string of allowed values
         geomBlockInput->addSingleInput("radii", true, "A list of sphere radii, in increasing order.");
         geomBlockInput->addSingleInput("midpoint", false, "The position of the middle of the spheres (x, y, z)");
+        geomBlockInput->addSingleInput("type", false, "Set to shell for a hollow spherical shell: the region inside the smallest radius is then outside of the geometry. This needs at least two radii. Omit this input for solid spheres.", {"shell"});
     }
 
     EGS_SPHERES_EXPORT string getExample() {

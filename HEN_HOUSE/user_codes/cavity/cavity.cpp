@@ -3341,11 +3341,12 @@ extern "C" {
 
         shared_ptr<EGS_BlockInput> calcBlock = scoreBlock->addBlockInput("calculation geometry");
         calcBlock->addSingleInput("geometry name", false, "The name of the geometry to use for this simulation (there may be many 'calculation geometry' input blocks).");
-        calcBlock->addSingleInput("calculation name", true, "An arbitrary title or name to give to this simulation. Defaults to the geometry name.");
+        calcBlock->addSingleInput("calculation name", false, "An arbitrary title or name to give to this simulation. Defaults to the geometry name.");
         calcBlock->addSingleInput("cavity regions", false, "A list of regions that make up the cavity detector volume. Not needed for HVL calculations.");
         calcBlock->addSingleInput("aperture regions", false, "For FAC simulations, this is the list of region numbers that define the aperture.");
         calcBlock->addSingleInput("cavity mass", false, "The total mass of the cavity in grams. Not needed for HVL calculations.");
         calcBlock->addSingleInput("charge regions", false, "A list of regions in which to score the net charge. Not needed for HVL calculations.");
+        addTransformationBlock(calcBlock);
 
         scoreBlock->addSingleInput("correlated geometries", false, "The names of two geometries. Turns on the scoring of ratios between the two geometries, to take advantage of correlations for efficiency. Only available with for Dose, HVL, and FAC calculations.");
 
