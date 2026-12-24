@@ -45,7 +45,8 @@ static bool EGS_RADIONUCLIDE_SOURCE_LOCAL inputSet = false;
 
 EGS_RadionuclideSource::EGS_RadionuclideSource(EGS_Input *input,
         EGS_ObjectFactory *f) : EGS_BaseSource(input,f),
-    baseSource(0), q_allowed(0), decays(0), activity(1), sCount(0) {
+    baseSource(0), q_allowed(0), decays(0), activity(1), sCount(0),
+    currentDecay(0), waitForDecay(false) {
 
     int err;
     vector<int> tmp_q;
@@ -357,18 +358,21 @@ EGS_I64 EGS_RadionuclideSource::getNextParticle(EGS_RandomGenerator *rndm, int
         &q, int &latch, EGS_Float &E, EGS_Float &wt, EGS_Vector &x, EGS_Vector
         &u) {
 
-    unsigned int i = 0;
-    if (decays.size() > 1 && disintegrationOccurred) {
+    // Select the spectrum of the next disintegration. It is used until this
+    // disintegration has occurred and all of its emissions have been sampled
+    if (decays.size() > 1 && !waitForDecay && !decays[currentDecay]->hasPendingEmissions()) {
         // Sample a uniform random number
         EGS_Float uRand = rndm->getUniform();
 
         // Sample which spectrum to use
-        for (i=0; i<decays.size(); ++i) {
-            if (uRand < decays[i]->getSpectrumWeight()) {
+        for (currentDecay=0; currentDecay<decays.size()-1; ++currentDecay) {
+            if (uRand < decays[currentDecay]->getSpectrumWeight()) {
                 break;
             }
         }
+        waitForDecay = true;
     }
+    unsigned int i = currentDecay;
 
     // Check if the emission time is within the experiment time limit
     if (experimentTime <= 0. || time < experimentTime) {
@@ -388,6 +392,7 @@ EGS_I64 EGS_RadionuclideSource::getNextParticle(EGS_RandomGenerator *rndm, int
     EGS_I64 ishowerNew = decays[i]->getShowerIndex();
     if (ishowerNew > ishowerOld) {
         disintegrationOccurred = true;
+        waitForDecay = false;
         time = lastDisintTime + -log(1.-rndm->getUniform()) / activity * (ishowerNew - ishowerOld);
 
         lastDisintTime = time;

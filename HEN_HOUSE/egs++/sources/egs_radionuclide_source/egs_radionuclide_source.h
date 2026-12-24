@@ -729,6 +729,12 @@ public:
         return emissionType;
     }
 
+    /*! \brief Returns true if emissions that belong to earlier ones still have to be sampled. */
+    bool hasPendingEmissions() const {
+        return relaxParticles.size() > 0 || multiTransitions.size() > 0 ||
+               (currentLevel && currentLevel->levelCanDecay() && currentLevel->getEnergy() > epsilon);
+    }
+
     /*! \brief Print the sampled emission intensities.
      */
     void printSampledEmissions();
@@ -1150,6 +1156,9 @@ private:
     EGS_Vector          xOfDisintegration; //!< The position of the last disintegration
 
     unsigned int emissionType;
+
+    unsigned int        currentDecay; //!< The spectrum that is being sampled
+    bool                waitForDecay; //!< Whether or not the disintegration of this spectrum still has to occur
 };
 
 #endif
