@@ -103,7 +103,15 @@ type of geometry can be defined in one of three ways:
     input for spacing.
 
     3) Hexagonal Lattice: Define the type as hexagonal, then spacing defines
-    the hexagonal close-packed lattice nearest neighbour distance.
+    the hexagonal close-packed lattice nearest neighbour distance. The layers
+    are perpendicular to z, and the nearest neighbours in a layer form rows
+    along x. With a spacing a, there are sqrt(2)/a^3 subgeometries per unit of
+    volume.
+
+Each point of a subgeometry must be closer to its own lattice position than to
+any other, also when the subgeometries would not overlap. Parts that are closer
+to another position are not modelled. A sphere centered on its lattice position
+fits if its radius is at most half the distance to the nearest neighbour.
 
 \verbatim
     #Example Bravais lattice with spacings 1, 2 and 3
@@ -538,30 +546,32 @@ protected:
     EGS_Float                a;       //!< The center-to-center distance to the nearest 12 neighbours
     vector<EGS_Float>        d;       //!< Don't redefine 4 dists in closestPoint each invocation
     string                   type;    //!< The geometry type
-    EGS_Float                gap;     //!< Translating the hexagonal lattice to xyz coordinate,
-    //   y and z have a shorter recurrence scale than a
+    EGS_Float                gap;     //!< The distance along y between the rows of a layer
+    EGS_Float                layerGap; //!< The distance along z between the layers
 public:
 
     EGS_Hexagonal_Lattice(EGS_BaseGeometry *B, EGS_BaseGeometry *S, int i, EGS_Float x, const string &Name = "");
     ~EGS_Hexagonal_Lattice();
 
     // Based off the closestPoint() function in the egs_lattice definition, here we check against the four
-    // Bravais lattices that make up the hexagonal lattice to find the closest point
+    // Bravais lattices that make up the hexagonal lattice to find the closest point. The first two are the
+    // layers at the height of the origin. The last two are the layers halfway between them, where each copy
+    // is above the center of a triangle of copies: a third of the period along y from the copy at its tip.
     EGS_Vector closestPoint(const EGS_Vector &x) {
         EGS_Float i1,j1,k1,i2,j2,j3,k3,j4;
-        EGS_Float r3a = 2.0*gap;
+        EGS_Float r3a = 2.0*gap, twoLayers = 2.0*layerGap;
 
         i1 = a*(round(x.x/a));
         j1 = r3a*(round(x.y/r3a));
-        k1 = r3a*(round(x.z/r3a));
+        k1 = twoLayers*(round(x.z/twoLayers));
 
         i2 = a*(0.5+round(x.x/a-0.5));
         j2 = r3a*(0.5+round(x.y/r3a-0.5));
 
-        j3 = r3a*(0.25+round(x.y/r3a-0.25));
-        k3 = r3a*(0.5+round(x.z/r3a-0.5));
+        j3 = r3a*(1.0/3.0+round(x.y/r3a-1.0/3.0));
+        k3 = twoLayers*(0.5+round(x.z/twoLayers-0.5));
 
-        j4 = r3a*(-0.25+round(x.y/r3a+0.25));
+        j4 = r3a*(-1.0/6.0+round(x.y/r3a+1.0/6.0));
 
         EGS_Vector p1(i1,j1,k1);
         EGS_Vector p2(i2,j2,k1);
@@ -698,7 +708,7 @@ public:
             EGS_Float min = max, minX = max, minY = max, minZ = max; // Distance to closest subgeom for three different cases
             EGS_Vector unit = u;
             unit.normalize();
-            EGS_Vector xInt = unit*(a/8.0/fabs(unit.x)), yInt = unit*(gap/8.0/fabs(unit.y)), zInt = unit*(gap/8.0/fabs(unit.z));
+            EGS_Vector xInt = unit*(a/8.0/fabs(unit.x)), yInt = unit*(gap/8.0/fabs(unit.y)), zInt = unit*(layerGap/8.0/fabs(unit.z));
             EGS_Vector tempP; // Temporarily hold indices of subgeom we are testing against
             EGS_Vector finalP, finalX, finalY, finalZ; // Current closest intersecting subgeom
 
@@ -843,63 +853,22 @@ public:
             dist=(temp<dist)?temp:dist;
         }
         else if (ireg == ind) {
-            // Check all nearby geometries, making use of the 4 Bravais lattice substructure of the geometry
-            EGS_Float i,j,k;
-            EGS_Float r3a = 2.0*gap, hgap = gap/2.0, ha = a/2.0;
-            EGS_Vector x0[8];
-
-            // Calculate the edge of an oblique rhombic prism formed around x
-            i = a*(floor(x.x/a));
-            j = r3a*(round(x.y/r3a));
-            k = r3a*(round(x.z/r3a));
-
-            // One of the following 4 trigonal trapezohedrons must enclose x, they all share an edge defined
-            // as (i,j,k) to (i+a,j,k) and can recurse through all space
-            if (x.y<=j && x.z<=k)
-                EGS_Vector x0[8] = {EGS_Vector(i,j,k),
-                                    EGS_Vector(i-ha,j-gap,k),
-                                    EGS_Vector(i,j-gap-hgap,k-gap),
-                                    EGS_Vector(i+ha,j-hgap,k-gap),
-                                    EGS_Vector(i+a,j,k),
-                                    EGS_Vector(i+ha,j-gap,k),
-                                    EGS_Vector(i+a,j-gap-hgap,k-gap),
-                                    EGS_Vector(i+a+ha,j-hgap,k-gap)
-                                   };
-            else if (x.y>j && x.z<=k)
-                EGS_Vector x0[8] = {EGS_Vector(i,j,k),
-                                    EGS_Vector(i+ha,j+gap,k),
-                                    EGS_Vector(i+a,j+hgap,k-gap),
-                                    EGS_Vector(i+ha,j-hgap,k-gap),
-                                    EGS_Vector(i+a,j,k),
-                                    EGS_Vector(i+a+ha,j+gap,k),
-                                    EGS_Vector(i+a+a,j+hgap,k-gap),
-                                    EGS_Vector(i+a+ha,j-hgap,k-gap)
-                                   };
-            else if (x.y<j && x.z>k)
-                EGS_Vector x0[8] = {EGS_Vector(i,j,k),
-                                    EGS_Vector(i+ha,j-gap,k),
-                                    EGS_Vector(i,j-gap-hgap,k+gap),
-                                    EGS_Vector(i-ha,j-hgap,k+gap),
-                                    EGS_Vector(i+a,j,k),
-                                    EGS_Vector(i+a+ha,j-gap,k),
-                                    EGS_Vector(i+a,j-gap-hgap,k+gap),
-                                    EGS_Vector(i+ha,j-hgap,k+gap)
-                                   };
-            else //(x.y>j && x.z>k)
-                EGS_Vector x0[8] = {EGS_Vector(i,j,k),
-                                    EGS_Vector(i-ha,j+gap,k),
-                                    EGS_Vector(i-a,j+hgap,k+gap),
-                                    EGS_Vector(i-ha,j-hgap,k+gap),
-                                    EGS_Vector(i+a,j,k),
-                                    EGS_Vector(i+ha,j+gap,k),
-                                    EGS_Vector(i,j+hgap,k+gap),
-                                    EGS_Vector(i+ha,j-hgap,k+gap)
-                                   };
-            for (int i = 0; i < 8; i++) {
-                sub->setTransformation(x0[i]);
-                temp = sub->hownear(-1,x);
-                if (temp < dist) {
-                    dist = temp;
+            // The copies form four rectangular lattices with spacings of a, r3a
+            // and twoLayers. In each one, check the 8 copies around x, as in
+            // EGS_Lattice. These are the positions that closestPoint() uses.
+            const EGS_Float r3a = 2.0*gap, twoLayers = 2.0*layerGap;
+            const EGS_Float shift[4][3] = {{0,0,0}, {0.5,0.5,0}, {0,1.0/3.0,0.5}, {0.5,-1.0/6.0,0.5}};
+            for (int l = 0; l < 4; l++) {
+                EGS_Float i = floor(x.x/a - shift[l][0]) + shift[l][0];
+                EGS_Float j = floor(x.y/r3a - shift[l][1]) + shift[l][1];
+                EGS_Float k = floor(x.z/twoLayers - shift[l][2]) + shift[l][2];
+                for (int c = 0; c < 8; c++) {
+                    EGS_Vector p(a*(i + (c&1)), r3a*(j + ((c>>1)&1)), twoLayers*(k + (c>>2)));
+                    sub->setTransformation(p);
+                    temp = sub->hownear(-1,x);
+                    if (temp < dist) {
+                        dist = temp;
+                    }
                 }
             }
         }
@@ -938,6 +907,28 @@ public:
     };
     void addBooleanProperty(int bit, int start, int end, int step=1) {
         base->addBooleanProperty(bit,start,end,step);
+    };
+
+    bool hasRhoScaling() override {
+        if (has_rho_scaling) {
+            return has_rho_scaling;
+        }
+
+        bool hasRS = sub->hasRhoScaling();
+        if (hasRS) {
+            has_rho_scaling = hasRS;
+            return has_rho_scaling;
+        }
+        else {
+            hasRS = base->hasRhoScaling();
+            has_rho_scaling = hasRS;
+            return has_rho_scaling;
+        }
+    };
+
+    void finishInitialization() override {
+        sub->finishInitialization();
+        base->finishInitialization();
     };
 
     EGS_Float getRelativeRho(int ireg) const {

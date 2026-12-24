@@ -1942,6 +1942,10 @@ public:
                 }
             }
         }
+        // the faces of the box can be closer than any copy
+        t = min(t,min(x.x - xyz->getXPositions()[0], xyz->getXPositions()[nx] - x.x));
+        t = min(t,min(x.y - xyz->getYPositions()[0], xyz->getYPositions()[ny] - x.y));
+        t = min(t,min(x.z - xyz->getZPositions()[0], xyz->getZPositions()[nz] - x.z));
         return t;
     };
 
@@ -1954,6 +1958,44 @@ public:
     };
 
     void printInfo() const;
+
+    bool isRealRegion(int ireg) const {
+        if (ireg < 0 || ireg >= nreg) {
+            return false;
+        }
+        return ireg == nreg-1 || g->isRealRegion(ireg%ng);
+    };
+
+    // The last region is the space around the copies. The other regions have
+    // the properties of the repeated geometry.
+    bool hasBooleanProperty(int ireg, EGS_BPType prop) const {
+        if (ireg >= 0 && ireg < nreg-1 && g->hasBooleanProperty(ireg%ng,prop)) {
+            return true;
+        }
+        return EGS_BaseGeometry::hasBooleanProperty(ireg,prop);
+    };
+
+    bool hasRhoScaling() override {
+        return has_rho_scaling || g->hasRhoScaling();
+    };
+
+    EGS_Float getRelativeRho(int ireg) const {
+        if (ireg >= 0 && ireg < nreg-1) {
+            return g->getRelativeRho(ireg%ng);
+        }
+        return EGS_BaseGeometry::getRelativeRho(ireg);
+    };
+
+    EGS_Float getBScaling(int ireg) const {
+        if (ireg >= 0 && ireg < nreg-1) {
+            return g->getBScaling(ireg%ng);
+        }
+        return 1;
+    };
+
+    void finishInitialization() override {
+        g->finishInitialization();
+    };
 
     void setXYZLabels(EGS_Input *input) {
         xyz->setXYZLabels(input);

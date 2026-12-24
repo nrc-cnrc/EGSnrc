@@ -1,0 +1,414 @@
+:start geometry definition:
+    :start geometry:
+        library = egs_spheres
+        name = shells
+        radii = 0.2 0.4
+        :start media input:
+            media = INNER OUTER
+            set medium = 1 1
+            set relative density = 0 1.25
+            set relative density = 1 1.5
+            set B scaling = 0 1.75
+            set B scaling = 1 2.5
+        :stop media input:
+    :stop geometry:
+
+    :start geometry:
+        library = egs_gtransformed
+        name = centered_in_sector
+        my geometry = shells
+        :start transformation:
+            translation = 2 0 0
+        :stop transformation:
+    :stop geometry:
+
+    # 20 degrees from the center of a sector of 90 degrees
+    :start geometry:
+        library = egs_gtransformed
+        name = off_center_in_sector
+        my geometry = shells
+        :start transformation:
+            translation = 1.879385 0.684040 0
+        :stop transformation:
+    :stop geometry:
+
+    :start geometry:
+        library = egs_gtransformed
+        name = other_side_of_sector
+        my geometry = shells
+        :start transformation:
+            translation = 1.879385 -0.684040 0
+        :stop transformation:
+    :stop geometry:
+
+    :start geometry:
+        library = egs_spheres
+        name = off_center_ball
+        midpoint = 0.2 0.1 0.25
+        radii = 0.1
+        :start media input:
+            media = INNER
+        :stop media input:
+    :stop geometry:
+
+    :start geometry:
+        library = egs_box
+        name = bar
+        box size = 0.3 0.6 0.2
+        :start media input:
+            media = INNER
+        :stop media input:
+    :stop geometry:
+
+    :start geometry:
+        library = egs_box
+        name = phantom
+        box size = 6
+        :start media input:
+            media = WATER
+        :stop media input:
+    :stop geometry:
+
+    :start geometry:
+        library = egs_iplanes
+        type = EGS_RadialRepeater
+        name = radial
+        medium = AIR
+        repeated geometry = centered_in_sector
+        axis = 0 0 0  0 0 1
+        number of repetitions = 4
+    :stop geometry:
+
+    :start geometry:
+        library = egs_iplanes
+        type = EGS_RadialRepeater
+        name = radial_moved_axis
+        medium = AIR
+        repeated geometry = centered_in_sector
+        axis = 10 0 0  0 0 1
+        number of repetitions = 4
+    :stop geometry:
+
+    :start geometry:
+        library = egs_iplanes
+        type = EGS_RadialRepeater
+        name = radial_off_center
+        medium = AIR
+        repeated geometry = off_center_in_sector
+        axis = 0 0 0  0 0 1
+        number of repetitions = 4
+    :stop geometry:
+
+    :start geometry:
+        library = egs_iplanes
+        type = EGS_RadialRepeater
+        name = radial_other_side
+        medium = AIR
+        repeated geometry = other_side_of_sector
+        axis = 0 0 0  0 0 1
+        number of repetitions = 4
+    :stop geometry:
+
+    :start geometry:
+        library = egs_ndgeometry
+        type = EGS_XYZRepeater
+        name = xyz
+        medium = AIR
+        repeated geometry = shells
+        repeat x = -1.5 1.5 3
+        repeat y = -1.5 1.5 3
+        repeat z = -1.5 1.5 3
+    :stop geometry:
+
+    :start geometry:
+        library = egs_ndgeometry
+        type = EGS_XYZRepeater
+        name = xyz_bars
+        medium = AIR
+        repeated geometry = bar
+        repeat x = -1.5 1.5 3
+        repeat y = -1.5 1.5 3
+        repeat z = -1.5 1.5 3
+    :stop geometry:
+
+    :start geometry:
+        library = egs_lattice
+        name = cubic
+        base geometry = phantom
+        subgeometry = shells
+        subgeometry index = 0
+        spacing = 1
+    :stop geometry:
+
+    :start geometry:
+        library = egs_lattice
+        type = hexagonal
+        name = hexagonal
+        base geometry = phantom
+        subgeometry = shells
+        subgeometry index = 0
+        spacing = 1
+    :stop geometry:
+
+    :start geometry:
+        library = egs_lattice
+        type = hexagonal
+        name = hexagonal_off_center
+        base geometry = phantom
+        subgeometry = off_center_ball
+        subgeometry index = 0
+        spacing = 1
+    :stop geometry:
+
+    # the copies touch: their diameter is the spacing
+    :start geometry:
+        library = egs_spheres
+        name = large_ball
+        radii = 0.5
+        :start media input:
+            media = INNER
+        :stop media input:
+    :stop geometry:
+
+    :start geometry:
+        library = egs_lattice
+        type = hexagonal
+        name = hexagonal_touching
+        base geometry = phantom
+        subgeometry = large_ball
+        subgeometry index = 0
+        spacing = 1
+    :stop geometry:
+
+    # a CD geometry with two regions for each base region: the first base region
+    # holds no geometry, and region 5 is not used
+    :start geometry:
+        library = egs_spheres
+        name = sleeve
+        radii = 0.1 0.42 0.45
+        :start media input:
+            media = SLEEVE
+        :stop media input:
+    :stop geometry:
+
+    :start geometry:
+        library = egs_spheres
+        name = ball
+        radii = 0.5
+        :start media input:
+            media = INNER
+        :stop media input:
+    :stop geometry:
+
+    :start geometry:
+        library = egs_cdgeometry
+        name = sleeved_shells
+        base geometry = sleeve
+        set geometry = 1 shells
+        set geometry = 2 ball
+    :stop geometry:
+
+    :start geometry:
+        library = egs_gtransformed
+        name = sleeved_shells_in_sector
+        my geometry = sleeved_shells
+        :start transformation:
+            translation = 2 0 0
+        :stop transformation:
+    :stop geometry:
+
+    :start geometry:
+        library = egs_ndgeometry
+        name = xyz_cd
+        type = EGS_XYZRepeater
+        medium = AIR
+        repeated geometry = sleeved_shells
+        repeat x = -1.5 1.5 3
+        repeat y = -1.5 1.5 3
+        repeat z = -1.5 1.5 3
+    :stop geometry:
+
+    :start geometry:
+        library = egs_iplanes
+        name = radial_cd
+        type = EGS_RadialRepeater
+        medium = AIR
+        repeated geometry = sleeved_shells_in_sector
+        axis = 0 0 0  0 0 1
+        number of repetitions = 4
+    :stop geometry:
+
+    # the same without a density, so that the empty base regions are looked at
+    :start geometry:
+        library = egs_cdgeometry
+        name = sleeved_ball
+        base geometry = sleeve
+        set geometry = 2 ball
+    :stop geometry:
+
+    :start geometry:
+        library = egs_ndgeometry
+        name = xyz_empty
+        type = EGS_XYZRepeater
+        medium = AIR
+        repeated geometry = sleeved_ball
+        repeat x = -1.5 1.5 3
+        repeat y = -1.5 1.5 3
+        repeat z = -1.5 1.5 3
+    :stop geometry:
+
+    # many copies close to the axis, in a box
+    :start geometry:
+        library = egs_iplanes
+        name = radial_many
+        type = EGS_RadialRepeater
+        medium = AIR
+        repeated geometry = centered_in_sector
+        axis = 0 0 0  0 0 1
+        number of repetitions = 12
+    :stop geometry:
+
+    :start geometry:
+        library = egs_cdgeometry
+        name = radial_in_box
+        base geometry = phantom
+        set geometry = 0 radial_many
+    :stop geometry:
+
+    # lattices in the second region of the base geometry
+    :start geometry:
+        library = egs_spheres
+        name = ball_and_shell
+        radii = 1 3
+        :start media input:
+            media = WATER
+        :stop media input:
+    :stop geometry:
+
+    :start geometry:
+        library = egs_lattice
+        name = cubic_in_shell
+        base geometry = ball_and_shell
+        subgeometry = shells
+        subgeometry index = 1
+        spacing = 1
+    :stop geometry:
+
+    :start geometry:
+        library = egs_lattice
+        name = hexagonal_in_shell
+        type = hexagonal
+        base geometry = ball_and_shell
+        subgeometry = shells
+        subgeometry index = 1
+        spacing = 1
+    :stop geometry:
+
+    # Densities that are read when the geometry is initialized. Each composite
+    # geometry has its own voxels, which it alone initializes.
+    :start geometry:
+        library = egs_ndgeometry
+        name = xyz_file
+        type = EGS_XYZGeometry
+        egsphant file = two_voxels.egsphant
+    :stop geometry:
+
+    :start geometry:
+        library = egs_gtransformed
+        name = xyz_cell
+        my geometry = xyz_file
+        :start transformation:
+            translation = -0.5 -0.5 -0.5
+        :stop transformation:
+    :stop geometry:
+
+    :start geometry:
+        library = egs_ndgeometry
+        name = xyz_voxels
+        type = EGS_XYZRepeater
+        medium = AIR
+        repeated geometry = xyz_cell
+        repeat x = -2 2 2
+        repeat y = -2 2 2
+        repeat z = -2 2 2
+    :stop geometry:
+
+    :start geometry:
+        library = egs_ndgeometry
+        name = radial_file
+        type = EGS_XYZGeometry
+        egsphant file = two_voxels.egsphant
+    :stop geometry:
+
+    :start geometry:
+        library = egs_gtransformed
+        name = radial_cell
+        my geometry = radial_file
+        :start transformation:
+            translation = 2 -0.5 -0.5
+        :stop transformation:
+    :stop geometry:
+
+    :start geometry:
+        library = egs_iplanes
+        name = radial_voxels
+        type = EGS_RadialRepeater
+        medium = AIR
+        repeated geometry = radial_cell
+        axis = 0 0 0  0 0 1
+        number of repetitions = 4
+    :stop geometry:
+
+    :start geometry:
+        library = egs_ndgeometry
+        name = cubic_file
+        type = EGS_XYZGeometry
+        egsphant file = two_voxels.egsphant
+    :stop geometry:
+
+    :start geometry:
+        library = egs_gtransformed
+        name = cubic_cell
+        my geometry = cubic_file
+        :start transformation:
+            translation = -0.5 -0.5 -0.5
+        :stop transformation:
+    :stop geometry:
+
+    :start geometry:
+        library = egs_lattice
+        name = cubic_voxels
+        base geometry = phantom
+        subgeometry = cubic_cell
+        subgeometry index = 0
+        spacing = 3
+    :stop geometry:
+
+    :start geometry:
+        library = egs_ndgeometry
+        name = hexagonal_file
+        type = EGS_XYZGeometry
+        egsphant file = two_voxels.egsphant
+    :stop geometry:
+
+    :start geometry:
+        library = egs_gtransformed
+        name = hexagonal_cell
+        my geometry = hexagonal_file
+        :start transformation:
+            translation = -0.5 -0.5 -0.5
+        :stop transformation:
+    :stop geometry:
+
+    :start geometry:
+        library = egs_lattice
+        name = hexagonal_voxels
+        type = hexagonal
+        base geometry = phantom
+        subgeometry = hexagonal_cell
+        subgeometry index = 0
+        spacing = 3
+    :stop geometry:
+
+    simulation geometry = xyz
+:stop geometry definition:

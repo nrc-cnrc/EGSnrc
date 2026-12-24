@@ -862,8 +862,9 @@ do_checks:
             return has_rho_scaling;
         }
 
+        // a base region may have no inscribed geometry
         for (int j=0; j<bg->regions(); j++) {
-            bool hasRS = g[j]->hasRhoScaling();
+            bool hasRS = g[j] && g[j]->hasRhoScaling();
             if (hasRS) {
                 has_rho_scaling = hasRS;
                 return has_rho_scaling;
@@ -875,7 +876,9 @@ do_checks:
 
     void finishInitialization() override {
         for (int j=0; j<bg->regions(); j++) {
-            g[j]->finishInitialization();
+            if (g[j]) {
+                g[j]->finishInitialization();
+            }
         }
         bg->finishInitialization();
     };
