@@ -44,6 +44,9 @@
 #  created and the script attempts to build egspp and the IAEA phase space
 #  library, returning 0 on success and 1 on failure.
 #
+#  The egs++ library is built with several jobs at the same time if the
+#  environment variable EGS_MAKE_JOBS is set (see the script get_make_jobs).
+#
 #  The script is meant to be run from the main EGSnrc configuration
 #  script with the followingt command:
 #
@@ -530,8 +533,19 @@ printf $format "Building the EGSnrc C++ class library ... " >&2
 echo >&5; echo >&5
 echo "************************ Building the EGSnrc C++ class library ***************" >&5
 cd $hen_house/egs++
-$make_prog EGS_CONFIG=$egs_config >&5 2>&5
-if test $? -eq 0; then
+make_jobs=$( $hen_house/scripts/get_make_jobs )
+if test $make_jobs -gt 1; then
+    echo "Using $make_jobs parallel jobs" >&5
+    # Ctrl-C stops make, but some shells would then go on with this script
+    trap 'trap - INT; kill -INT $$' INT
+    $make_prog -j $make_jobs EGS_CONFIG=$egs_config >&5 2>&5
+    make_status=$?
+    trap - INT
+else
+    $make_prog EGS_CONFIG=$egs_config >&5 2>&5
+    make_status=$?
+fi
+if test $make_status -eq 0; then
     echo " ********************** OK ************************" >&5
     echo >&2 "OK"
     egspp_ok=yes

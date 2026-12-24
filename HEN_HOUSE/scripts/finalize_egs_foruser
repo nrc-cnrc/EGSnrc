@@ -44,7 +44,9 @@
 #     (.cshrc or .bashrc or .profile, depending on the default shell for the
 #     user, as specified by the $SHELL environment variable).
 #
-#  4. Compiles a set of user codes coming with the distribution.
+#  4. Compiles a set of user codes coming with the distribution. Several user
+#     codes are compiled at the same time if the environment variable
+#     EGS_MAKE_JOBS is set (see the script get_make_jobs).
 #
 ###############################################################################
 
@@ -345,7 +347,59 @@ else
 fi
 echo "Compilation list: $compile_list" >&3
 
+# Compile several user codes at the same time, if requested. The output of each
+# one goes to its own file in $build_dir, and the result (OK or failed) to
+# another. The loop below then adds them to the log, in the order of the list.
+make_jobs=$( $HEN_HOUSE/scripts/get_make_jobs )
+build_dir=
+# Several user codes link this object file, and each of them would rebuild it
+# if it is out of date
+c_utils=$HEN_HOUSE/lib/$my_machine/egs_c_utils
+if test $make_jobs -gt 1 && test "x$compile_list" != x && test -f $c_utils.c &&
+   grep '^CUTIL_OBJECTS =.*egs_c_utils\.o *$' $EGS_CONFIG >/dev/null; then
+    if test ! -f $c_utils.o || test "x$( find $c_utils.c -newer $c_utils.o )" != x; then
+        echo "Compiling one user code at a time: egs_c_utils.o is not up to date" >&2
+        echo "Compiling one user code at a time: $c_utils.o is not up to date" >&3
+        make_jobs=1
+    fi
+fi
+if test $make_jobs -gt 1 && test "x$compile_list" != x; then
+    build_dir=$( mktemp -d "${TMPDIR:-/tmp}/egs_build.XXXXXX" ) || build_dir=
+fi
+if test "x$build_dir" != x; then
+    # Ctrl-C stops the compilations, but some shells would then go on with this
+    # script and compile the user codes that are left, one at a time
+    trap 'rm -rf "$build_dir"; trap - INT; kill -INT $$' INT
+    parallel_list=
+    for uc in $compile_list; do
+        # a user code given twice must not be compiled twice at the same time
+        case " $parallel_list " in *" $uc "*) continue ;; esac
+        if test $have_egspp_config = no; then
+            case " $cpp_user_codes " in *" $uc "*) continue ;; esac
+        fi
+        parallel_list="$parallel_list $uc"
+    done
+    echo "Compiling up to $make_jobs user codes at the same time" >&2
+    echo "Compiling up to $make_jobs user codes at the same time" >&3
+    export build_dir format
+    echo $parallel_list | xargs -n 1 -P $make_jobs sh -c '
+        test "x$1" = x && exit 0
+        if $HEN_HOUSE/scripts/compile_user_code mf $1 >"$build_dir/$1.log" 2>&1; then
+            result=OK
+        else
+            result=failed
+        fi
+        echo $result >"$build_dir/$1.result"
+        printf "$format%s\n" "    Compiling $1 ..." $result >&2
+    ' sh
+fi
+
 for uc in $compile_list; do
+    if test "x$build_dir" != x && test -f "$build_dir/$uc.result"; then
+        echo "*************** Compiling $uc ****************** " >&3
+        cat "$build_dir/$uc.log" "$build_dir/$uc.result" >&3
+        continue
+    fi
     printf $format "    Compiling $uc ..." >&2
     echo "*************** Compiling $uc ****************** " >&3
     do_it=yes
@@ -369,6 +423,11 @@ for uc in $compile_list; do
         echo "Skipping (no egs++ installation)" >&3
     fi
 done
+
+if test "x$build_dir" != x; then
+    rm -rf "$build_dir"
+    trap - INT
+fi
 
 # move configuration log to log directory
 if test -f $my_dir/finalize_egs_$USER.log && test -d $HEN_HOUSE/log; then

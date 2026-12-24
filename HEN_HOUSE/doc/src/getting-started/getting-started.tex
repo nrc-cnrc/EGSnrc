@@ -2939,6 +2939,10 @@ The configure script does not create the \Verb+$EGS_HOME+ directory, unless you 
 
 \Verb+$HEN_HOUSE/scripts/finalize_egs_foruser+
 
+To shorten the installation on a computer with several processors, set the environment variable \Verb+EGS_MAKE_JOBS+ when running the configure script, or the finalize script on its own. It is the number of compilation jobs to run at the same time when building the egs++ library and the applications, or \Verb+all+ for one job per processor. By default, everything is compiled one job at a time. On a computer that is shared, or has little memory, use a small number. For example, in the directory \Verb+$HEN_HOUSE/scripts+:
+
+\Verb+env EGS_MAKE_JOBS=4 ./configure+
+
 It is possible to have EGSnrc configured for execution on several servers, but sharing the same installation. This means that the configuration script is run once on each machine, and set to use a different configuration file (the \Verb+*.conf+ file) each time. To do this, watch for the prompt to set the configuration name and make sure to give it a unique identifier (usually the default is \Verb+linux.conf+). On each server, the \Verb+$EGS_CONFIG+ environment variable must be set uniquely, and should point to the main configuration file created by the installation script (but type it in as an absolute path, don't use environment variables):
 
 \Verb+/full_path_to/HEN_HOUSE/specs/your_machine.conf+
