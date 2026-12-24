@@ -735,6 +735,18 @@ public:
                (currentLevel && currentLevel->levelCanDecay() && currentLevel->getEnergy() > epsilon);
     }
 
+    /*! \brief Discard the energy of the most recent emission that should be deposited locally. */
+    void discardEdep() {
+        edep = 0;
+    }
+
+    /*! \brief Cancel the most recent disintegration and the emissions that would follow. */
+    void cancelDisintegration() {
+        ishower--;
+        currentLevel = 0;
+        relaxParticles.clear();
+    }
+
     /*! \brief Print the sampled emission intensities.
      */
     void printSampledEmissions();
@@ -926,6 +938,10 @@ the delay that occurs after disintegration, according to the transition
 <b> \c halflife </b>.
 
 <code>time += -halflife * log(1-u) / ln(2);</code>
+
+If there is an <b> \c experiment \c time </b>, disintegrations after this time
+are not counted, and emissions after this time are not transported. The time
+starts at 0 in each run, also in a restarted run and in each parallel job.
 
 If you are using '<code>atomic relaxations = ensdf</code>' in the spectrum, then
 the relaxation emissions are not correlated with disintegration events. This

@@ -358,9 +358,13 @@ EGS_I64 EGS_RadionuclideSource::getNextParticle(EGS_RandomGenerator *rndm, int
         &q, int &latch, EGS_Float &E, EGS_Float &wt, EGS_Vector &x, EGS_Vector
         &u) {
 
+    // Once a disintegration has occurred after the experiment time, the
+    // experiment is over and nothing more is sampled
+    bool isLate = experimentTime > 0. && lastDisintTime >= experimentTime;
+
     // Select the spectrum of the next disintegration. It is used until this
     // disintegration has occurred and all of its emissions have been sampled
-    if (decays.size() > 1 && !waitForDecay && !decays[currentDecay]->hasPendingEmissions()) {
+    if (decays.size() > 1 && !isLate && !waitForDecay && !decays[currentDecay]->hasPendingEmissions()) {
         // Sample a uniform random number
         EGS_Float uRand = rndm->getUniform();
 
@@ -374,37 +378,48 @@ EGS_I64 EGS_RadionuclideSource::getNextParticle(EGS_RandomGenerator *rndm, int
     }
     unsigned int i = currentDecay;
 
-    // Check if the emission time is within the experiment time limit
-    if (experimentTime <= 0. || time < experimentTime) {
-        // Keep this particle
-    }
-    else {
-        // If the particle was emitted outside the
-        // experiment time window, just set the energy to zero to discard
-        E = 0;
-        return ishower+1;
-    }
+    if (!isLate) {
+        EGS_I64 ishowerOld = decays[i]->getShowerIndex();
 
-    EGS_I64 ishowerOld = decays[i]->getShowerIndex();
+        E = decays[i]->sample(rndm);
 
-    E = decays[i]->sample(rndm);
+        EGS_I64 ishowerNew = decays[i]->getShowerIndex();
+        if (ishowerNew > ishowerOld) {
+            disintegrationOccurred = true;
+            waitForDecay = false;
+            time = lastDisintTime + -log(1.-rndm->getUniform()) / activity * (ishowerNew - ishowerOld);
 
-    EGS_I64 ishowerNew = decays[i]->getShowerIndex();
-    if (ishowerNew > ishowerOld) {
-        disintegrationOccurred = true;
-        waitForDecay = false;
-        time = lastDisintTime + -log(1.-rndm->getUniform()) / activity * (ishowerNew - ishowerOld);
+            lastDisintTime = time;
+            ishower += (ishowerNew - ishowerOld);
+        }
+        else {
+            disintegrationOccurred = false;
+            // getTime() returns the absolute offset of this emission from the disintegration, so anchor it to the disintegration time.
+            time = lastDisintTime + decays[i]->getTime();
+        }
 
-        lastDisintTime = time;
-        ishower += (ishowerNew - ishowerOld);
-    }
-    else {
-        disintegrationOccurred = false;
-        // getTime() returns the absolute offset of this emission from the disintegration, so anchor it to the disintegration time.
-        time = lastDisintTime + decays[i]->getTime();
+        // Check if the emission time is within the experiment time limit.
+        // Disintegrations after this limit are not counted
+        isLate = experimentTime > 0. && time >= experimentTime;
+        if (isLate) {
+            decays[i]->discardEdep();
+            if (disintegrationOccurred) {
+                decays[i]->cancelDisintegration();
+                updateShowerIndex();
+                if (ishower < 0) {
+                    egsWarning("\nEGS_RadionuclideSource: Warning: No disintegration occurred within the experiment time of %g s, for an activity of %g disintegrations/s\n",
+                               experimentTime, activity);
+                }
+            }
+        }
     }
 
     q = decays[i]->getCharge();
+    if (isLate) {
+        // Don't transport the particle
+        E = 0;
+        q = 0;
+    }
     int qTemp(q), latchTemp(latch);
     EGS_Float ETemp(E);
     baseSource->getNextParticle(rndm, qTemp, latchTemp, ETemp, wt, x, u);
