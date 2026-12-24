@@ -142,6 +142,7 @@ EGS_Hexagonal_Lattice::EGS_Hexagonal_Lattice(EGS_BaseGeometry *B, EGS_BaseGeomet
     type += " with a hexagonal lattice of ";
     type += sub->getType();
     gap             = a*sqrt(3.0)/2.0;
+    layerGap        = a*sqrt(2.0/3.0);
     nreg            = base->regions() + sub->regions();
     has_rho_scaling = base->hasRhoScaling() || sub->hasRhoScaling();
     has_B_scaling   = base->hasBScaling() || sub->hasBScaling();

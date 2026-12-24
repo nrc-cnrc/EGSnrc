@@ -103,7 +103,10 @@ type of geometry can be defined in one of three ways:
     input for spacing.
 
     3) Hexagonal Lattice: Define the type as hexagonal, then spacing defines
-    the hexagonal close-packed lattice nearest neighbour distance.
+    the hexagonal close-packed lattice nearest neighbour distance. The layers
+    are perpendicular to z, and the nearest neighbours in a layer form rows
+    along x. With a spacing a, there are sqrt(2)/a^3 subgeometries per unit of
+    volume.
 
 \verbatim
     #Example Bravais lattice with spacings 1, 2 and 3
@@ -538,30 +541,32 @@ protected:
     EGS_Float                a;       //!< The center-to-center distance to the nearest 12 neighbours
     vector<EGS_Float>        d;       //!< Don't redefine 4 dists in closestPoint each invocation
     string                   type;    //!< The geometry type
-    EGS_Float                gap;     //!< Translating the hexagonal lattice to xyz coordinate,
-    //   y and z have a shorter recurrence scale than a
+    EGS_Float                gap;     //!< The distance along y between the rows of a layer
+    EGS_Float                layerGap; //!< The distance along z between the layers
 public:
 
     EGS_Hexagonal_Lattice(EGS_BaseGeometry *B, EGS_BaseGeometry *S, int i, EGS_Float x, const string &Name = "");
     ~EGS_Hexagonal_Lattice();
 
     // Based off the closestPoint() function in the egs_lattice definition, here we check against the four
-    // Bravais lattices that make up the hexagonal lattice to find the closest point
+    // Bravais lattices that make up the hexagonal lattice to find the closest point. The first two are the
+    // layers at the height of the origin. The last two are the layers halfway between them, where each copy
+    // is above the center of a triangle of copies: a third of the period along y from the copy at its tip.
     EGS_Vector closestPoint(const EGS_Vector &x) {
         EGS_Float i1,j1,k1,i2,j2,j3,k3,j4;
-        EGS_Float r3a = 2.0*gap;
+        EGS_Float r3a = 2.0*gap, twoLayers = 2.0*layerGap;
 
         i1 = a*(round(x.x/a));
         j1 = r3a*(round(x.y/r3a));
-        k1 = r3a*(round(x.z/r3a));
+        k1 = twoLayers*(round(x.z/twoLayers));
 
         i2 = a*(0.5+round(x.x/a-0.5));
         j2 = r3a*(0.5+round(x.y/r3a-0.5));
 
-        j3 = r3a*(0.25+round(x.y/r3a-0.25));
-        k3 = r3a*(0.5+round(x.z/r3a-0.5));
+        j3 = r3a*(1.0/3.0+round(x.y/r3a-1.0/3.0));
+        k3 = twoLayers*(0.5+round(x.z/twoLayers-0.5));
 
-        j4 = r3a*(-0.25+round(x.y/r3a+0.25));
+        j4 = r3a*(-1.0/6.0+round(x.y/r3a+1.0/6.0));
 
         EGS_Vector p1(i1,j1,k1);
         EGS_Vector p2(i2,j2,k1);
@@ -698,7 +703,7 @@ public:
             EGS_Float min = max, minX = max, minY = max, minZ = max; // Distance to closest subgeom for three different cases
             EGS_Vector unit = u;
             unit.normalize();
-            EGS_Vector xInt = unit*(a/8.0/fabs(unit.x)), yInt = unit*(gap/8.0/fabs(unit.y)), zInt = unit*(gap/8.0/fabs(unit.z));
+            EGS_Vector xInt = unit*(a/8.0/fabs(unit.x)), yInt = unit*(gap/8.0/fabs(unit.y)), zInt = unit*(layerGap/8.0/fabs(unit.z));
             EGS_Vector tempP; // Temporarily hold indices of subgeom we are testing against
             EGS_Vector finalP, finalX, finalY, finalZ; // Current closest intersecting subgeom
 
@@ -844,16 +849,16 @@ public:
         }
         else if (ireg == ind) {
             // The copies form four rectangular lattices with spacings of a, r3a
-            // and r3a. In each one, check the 8 copies around x, as in
+            // and twoLayers. In each one, check the 8 copies around x, as in
             // EGS_Lattice. These are the positions that closestPoint() uses.
-            const EGS_Float r3a = 2.0*gap;
-            const EGS_Float shift[4][3] = {{0,0,0}, {0.5,0.5,0}, {0,0.25,0.5}, {0.5,-0.25,0.5}};
+            const EGS_Float r3a = 2.0*gap, twoLayers = 2.0*layerGap;
+            const EGS_Float shift[4][3] = {{0,0,0}, {0.5,0.5,0}, {0,1.0/3.0,0.5}, {0.5,-1.0/6.0,0.5}};
             for (int l = 0; l < 4; l++) {
                 EGS_Float i = floor(x.x/a - shift[l][0]) + shift[l][0];
                 EGS_Float j = floor(x.y/r3a - shift[l][1]) + shift[l][1];
-                EGS_Float k = floor(x.z/r3a - shift[l][2]) + shift[l][2];
+                EGS_Float k = floor(x.z/twoLayers - shift[l][2]) + shift[l][2];
                 for (int c = 0; c < 8; c++) {
-                    EGS_Vector p(a*(i + (c&1)), r3a*(j + ((c>>1)&1)), r3a*(k + (c>>2)));
+                    EGS_Vector p(a*(i + (c&1)), r3a*(j + ((c>>1)&1)), twoLayers*(k + (c>>2)));
                     sub->setTransformation(p);
                     temp = sub->hownear(-1,x);
                     if (temp < dist) {
