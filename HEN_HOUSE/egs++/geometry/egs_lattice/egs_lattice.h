@@ -108,6 +108,11 @@ type of geometry can be defined in one of three ways:
     along x. With a spacing a, there are sqrt(2)/a^3 subgeometries per unit of
     volume.
 
+Each point of a subgeometry must be closer to its own lattice position than to
+any other, also when the subgeometries would not overlap. Parts that are closer
+to another position are not modelled. A sphere centered on its lattice position
+fits if its radius is at most half the distance to the nearest neighbour.
+
 \verbatim
     #Example Bravais lattice with spacings 1, 2 and 3
     :start geometry:
