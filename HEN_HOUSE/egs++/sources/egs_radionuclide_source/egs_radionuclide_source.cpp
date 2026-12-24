@@ -413,14 +413,11 @@ EGS_I64 EGS_RadionuclideSource::getNextParticle(EGS_RandomGenerator *rndm, int
         x = xOfDisintegration;
     }
 
-    // Now that we have the position of the particle, we can
-    // find the region and deposit any sub-threshold contributions locally
+    // Now that we have the position and the weight of the particle, we can
+    // deposit any sub-threshold contributions locally
     // This includes edep from relaxations, and alpha particle energy
-    EGS_Float edep = decays[i]->getEdep();
-    if (edep > 0) {
-        app->setEdep(edep);
-        int ireg = app->isWhere(x);
-        app->userScoring(3, ireg);
+    if (app) {
+        app->depositSourceEnergy(decays[i]->getEdep(), wt, x);
     }
 
     // Check if the charge is allowed
