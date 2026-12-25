@@ -82,6 +82,13 @@ In addition to the above mentioned functionality, \c cavity has been
 extended to allow the calculation of free air chamber (FAC) correction
 factors and half value layers (HVL). These calculation types are
 explained in detail in sections \ref cavity_fac and \ref cavity_hvl.
+
+The dose includes the energy that an \ref EGS_RadionuclideSource deposits in the
+cavity itself, i.e. that of alpha particles if they are scored locally and of
+atomic relaxations below the transport cutoffs. It is scored like the energy of
+a primary particle that is absorbed where it starts. HVL calculations do not
+include it, as their result is the air kerma of photons.
+
 Variance reduction techniques, which are available in CAVRZnrc but are not
 particularly useful for cavity dose calculations are also not implemented
 (see \ref cavity_vr for more details).

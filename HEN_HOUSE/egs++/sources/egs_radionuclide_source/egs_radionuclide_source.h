@@ -852,6 +852,20 @@ request to use Auger and fluorescent photons from the ensdf file comments by
 setting the spectrum input parameter '<code>atomic relaxations = ensdf</code>'.
 For more information, see \ref EGS_RadionuclideSpectrum.
 
+Some energy is not carried by a particle that the source returns. The source
+deposits it where the decay occurs:
+- the energy of alpha particles, with '<code>alpha scoring = local</code>',
+- the energy of EADL relaxations below the transport cutoffs (ECUT and PCUT).
+
+Ausgab objects, e.g. \ref EGS_DoseScoring, score this energy in all
+applications. \c cavity and \c egs_chamber also include it in their own results.
+\c egs_cbct, \c egs_fac, \c egs_kerma and the HVL calculation of \c cavity do not.
+
+All of this energy is deposited at one point. In small or low-density scoring
+regions, e.g. a gas cavity, use low cutoffs so that the Auger electrons are
+transported. Local deposition of alpha particles is not suited to such regions,
+as their range is a few cm in air.
+
 Note that results are usually normalized by the source fluence, which is
 returned by the \ref getFluence() function of the base source. The calculation of the fluence
 depends on the selected base source, but the <b> \c N </b> used depends
