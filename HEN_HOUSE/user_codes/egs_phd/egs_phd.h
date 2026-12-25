@@ -119,6 +119,9 @@ private:
     // start a new shower
     int startNewShower();
 
+    // finish a shower
+    int finishShower();
+
 };
 
 

@@ -293,6 +293,14 @@ protected:
     */
     int startNewShower();
 
+    /*! Finish a shower.
+     This function is called from within the shower loop after the particle and
+     all its descendants have been simulated.
+     Some sources deposit energy where they start a particle, e.g. the
+     radionuclide source for alpha particles, which are not simulated. This
+     energy does not go through ausgab(), so we add it to our results here.
+    */
+    int finishShower();
 
 };
 
@@ -740,6 +748,19 @@ int Tutor7_Application::startNewShower() {
     // rejects. Its weight says nothing about the others of this history.
     if (p.wt > 0) {
         current_weight = p.wt;
+    }
+    return 0;
+}
+
+int Tutor7_Application::finishShower() {
+    int ireg;
+    EGS_Float wt;
+    EGS_Float edep = getSourceEnergy(ireg,wt);
+    if (edep > 0) {
+        // As in ausgab, the scoring array is offset by 1
+        score->score(ireg+1,edep*wt);
+        Etot += edep*wt;
+        current_weight = wt;
     }
     return 0;
 }

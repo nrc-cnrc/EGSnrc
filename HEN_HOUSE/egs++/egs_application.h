@@ -1212,6 +1212,18 @@ protected:
     */
     EGS_Float scoreSourceEnergy(int ireg, const EGS_Vector &x);
 
+    /*! \brief Get the energy that scoreSourceEnergy() scored for this particle.
+
+     For applications that use the default simulateSingleShower() and also have
+     to add this energy to their own results: they can call this function from
+     finishShower(). Returns the energy without its statistical weight and sets
+     \a ireg to the region and \a wt to the weight, or returns 0 if no energy was
+     scored for the current source particle. The weight can differ from that of
+     #p, which is 0 if the source has no particle to simulate, e.g. for an alpha
+     decay.
+    */
+    EGS_Float getSourceEnergy(int &ireg, EGS_Float &wt) const;
+
     void storeGeometryStep(int ireg, int inew, const EGS_Vector &x,
                            const EGS_Vector &u, EGS_Float twant, EGS_Float t);
 
@@ -1255,6 +1267,8 @@ protected:
     // do not compile everything again if this file changes.
     static EGS_Float source_edep;     //!< Energy from depositSourceEnergy()
     static EGS_Float source_edep_wt;  //!< Statistical weight of #source_edep
+    static int source_edep_ir;        /*!< Region where #source_edep was scored,
+                             or -1 if it was not */
     static bool collect_source_edep;  /*!< Keep the energy until
                              scoreSourceEnergy() is called */
 

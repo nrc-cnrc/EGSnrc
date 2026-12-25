@@ -339,6 +339,24 @@ int phd_app::startNewShower() {
     return 0;
 }
 
+
+// finishShower
+int phd_app::finishShower() {
+
+    // Energy that the source deposited where it started the particle, e.g. that
+    // of alpha particles. It does not go through ausgab().
+    int ireg;
+    EGS_Float wt;
+    EGS_Float edep = getSourceEnergy(ireg, wt);
+    if (edep > 0) {
+        score->score(ireg, edep);    // don't include weight here; see startNewShower()
+        Etot += edep*wt;
+        initial_weight = wt;
+    }
+
+    return 0;
+}
+
 extern "C" {
     APP_EXPORT shared_ptr<EGS_InputStruct> getAppSpecificInputs() {
         shared_ptr<EGS_InputStruct> appInput = make_shared<EGS_InputStruct>();

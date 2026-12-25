@@ -105,6 +105,7 @@ int EGS_Application::n_apps = 0;
 
 EGS_Float EGS_Application::source_edep = 0;
 EGS_Float EGS_Application::source_edep_wt = 0;
+int EGS_Application::source_edep_ir = -1;
 bool EGS_Application::collect_source_edep = false;
 
 unique_ptr<EGS_InputStruct> EGS_Application::inputStructure = unique_ptr<EGS_InputStruct>();
@@ -929,6 +930,7 @@ void EGS_Application::depositSourceEnergy(EGS_Float edep, EGS_Float wt,
         const EGS_Vector &x) {
     source_edep = edep;
     source_edep_wt = wt;
+    source_edep_ir = -1;
     if (!collect_source_edep && edep > 0) {
         scoreSourceEnergy(geometry->isWhere(x), x);
     }
@@ -948,11 +950,22 @@ EGS_Float EGS_Application::scoreSourceEnergy(int ireg, const EGS_Vector &x) {
     setEdep(source_edep);
     userScoring(UserDiscard, ireg);
     top_p = last_p;
+    source_edep_ir = ireg;
     return source_edep*source_edep_wt;
+}
+
+EGS_Float EGS_Application::getSourceEnergy(int &ireg, EGS_Float &wt) const {
+    if (source_edep <= 0 || source_edep_ir < 0) {
+        return 0;
+    }
+    ireg = source_edep_ir;
+    wt = source_edep_wt;
+    return source_edep;
 }
 
 EGS_I64 EGS_Application::getNextSourceParticle(EGS_Vector &x, EGS_Vector &u) {
     source_edep = 0;
+    source_edep_ir = -1;
     collect_source_edep = true;
     EGS_I64 ncase = source->getNextParticle(rndm,p.q,p.latch,p.E,p.wt,x,u);
     collect_source_edep = false;

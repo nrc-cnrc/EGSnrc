@@ -30,6 +30,7 @@
  *  - the statistical weight of the base source,
  *  - the energy, once and as part of the history of this decay,
  *  - the energy times the weight that scoreSourceEnergy() returns,
+ *  - the energy, weight and region that getSourceEnergy() returns,
  *  - nothing for decays outside of the geometry and for particles of other sources.
  *
  * It does so for the default simulateSingleShower() and for applications that
@@ -148,6 +149,10 @@ public:
     EGS_Float energy() const {
         return p.E;
     }
+    // What an application with the default loop gets for its own results
+    EGS_Float sourceEnergy(int &ireg, EGS_Float &wt) const {
+        return getSourceEnergy(ireg, wt);
+    }
     EGS_Float getEdep() {
         return edep;
     }
@@ -205,9 +210,11 @@ static void check(const string &name, TestApplication &app, TestApplication::Loo
             continue;
         }
         vector<Recorder::Event> &e = app.recorder->events;
+        int own_ireg = -1;
+        EGS_Float own_wt = 0, own_edep = app.sourceEnergy(own_ireg, own_wt);
         // A particle of the photon source
         if (app.energy() > 0) {
-            if (e.size() && !bad++) {
+            if ((e.size() || own_edep) && !bad++) {
                 first = ", first: energy scored for a photon source";
             }
             continue;
@@ -230,6 +237,8 @@ static void check(const string &name, TestApplication &app, TestApplication::Loo
                  (loop == TestApplication::Direct || e[j].ncase == app.currentCase());
         }
         ok = ok && e.size() == expected;
+        // getSourceEnergy() returns the last event, or 0 if nothing was scored
+        ok = ok && (e.size() ? own_edep == e.back().edep && own_wt == e.back().wt && own_ireg == e.back().ireg : !own_edep);
         scored += e.size();
         if (!ok && !bad++) {
             char buf[200];
