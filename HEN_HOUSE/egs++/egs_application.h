@@ -842,6 +842,23 @@ public:
     */
     int userScoring(int iarg, int ir=-1);
 
+    /*! \brief Deposit energy where the source starts a particle.
+
+      Sources call this function from getNextParticle() for energy that is not
+      carried by the particle, for example that of alpha particles. \a x and
+      \a wt are the position and the statistical weight of the particle. Call
+      it once for each particle.
+
+      The ausgab objects score this energy when the position of the particle
+      is final, i.e. after all transformations of the source, and the new shower
+      has started. This is done by the default implementation of
+      simulateSingleShower(). Applications that re-implement it have to use
+      getNextSourceParticle() and scoreSourceEnergy(), otherwise the energy is
+      scored immediately, i.e. in the region of \a x before any transformation
+      of the source and in the previous history.
+    */
+    void depositSourceEnergy(EGS_Float edep, EGS_Float wt, const EGS_Vector &x);
+
     /*! \brief User scoring function.
 
      This function should be re-implemented in derived classes
@@ -1172,6 +1189,29 @@ protected:
 
     virtual void finishRun() { };
 
+    /*! \brief Get the next particle from the source.
+
+     Sets the charge, latch, energy and weight of #p, the position \a x and the
+     direction \a u, and returns the case number. The energy that the source
+     deposits with depositSourceEnergy() is kept for scoreSourceEnergy().
+    */
+    EGS_I64 getNextSourceParticle(EGS_Vector &x, EGS_Vector &u);
+
+    /*! \brief Score the energy from depositSourceEnergy() at \a x in region \a ireg.
+
+     Applications that re-implement simulateSingleShower() should get the
+     particle with getNextSourceParticle() and call this function after
+     startNewShower(), before the particle is moved to the geometry. If they
+     simulate the particle in several geometries, they should call it for each of
+     them. Energy that is deposited outside of the geometry (\a ireg < 0) is not
+     scored.
+
+     Only the ausgab objects score this energy. The function returns the energy
+     times its statistical weight, or 0 if there is none, for applications that
+     also have to add it to their own results.
+    */
+    EGS_Float scoreSourceEnergy(int ireg, const EGS_Vector &x);
+
     void storeGeometryStep(int ireg, int inew, const EGS_Vector &x,
                            const EGS_Vector &u, EGS_Float twant, EGS_Float t);
 
@@ -1209,6 +1249,14 @@ protected:
                              entered the geometry */
     EGS_I64      current_case; //!< The current case as returned from the source
     EGS_I64      last_case;    //!< The last case simulated.
+
+    // Static, because they only belong to the current source particle, and
+    // the size of this class must not change: the makefiles of the user codes
+    // do not compile everything again if this file changes.
+    static EGS_Float source_edep;     //!< Energy from depositSourceEnergy()
+    static EGS_Float source_edep_wt;  //!< Statistical weight of #source_edep
+    static bool collect_source_edep;  /*!< Keep the energy until
+                             scoreSourceEnergy() is called */
 
     /*! \brief data output stream
 

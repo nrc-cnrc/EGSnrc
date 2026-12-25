@@ -774,7 +774,7 @@ public:
 
         setTimeIndex(-1);
 
-        current_case = source->getNextParticle(rndm,p.q,p.latch,p.E,p.wt,x,u);
+        current_case = getNextSourceParticle(x,u);
 
         // For dynamic geometries, update positions according to the current
         // time index, which may have been set by getNextParticle
@@ -791,6 +791,7 @@ public:
                 transforms[ig]->transform(p.x); transforms[ig]->rotate(p.u);
             }
             int ireg = geometry->isWhere(p.x);
+            scoreSourceDose(ireg,scoreSourceEnergy(ireg,p.x));
             if( ireg < 0 ) {
                 EGS_Float t = 1e30; ireg = geometry->howfar(ireg,p.x,p.u,t);
                 if( ireg >= 0 ) p.x += p.u*t;
@@ -822,6 +823,21 @@ public:
         geometry = save_geometry;
         return err;
     };
+
+    /*! Add the energy that the source deposits in region \a ireg to the cavity
+        dose, for example that of alpha particles from a radionuclide source.
+        It is scored like the energy of a primary particle that is absorbed
+        where it starts, i.e. without attenuation or scatter. It is not used
+        for HVL calculations, where the dose is the air-kerma of photons.
+     */
+    void scoreSourceDose(int ireg, EGS_Float edep) {
+        if( edep <= 0 || type == HVL || !is_cavity[ig][ireg] ) return;
+        dose->score(ig,edep);
+        if( type == Awall || type == FAC ) ideal_dose->score(ig,edep);
+        if( type == FAC ) {
+            dose1->score(ig,edep); dose2->score(ig,edep); dose3->score(ig,edep);
+        }
+    }
 
     /*! Score Air-Kerma at Point Of Measurement (POM) and Collecting Volume
         (CV)of primary photons through aperture opening.

@@ -2253,7 +2253,7 @@ int EGS_CBCT::simulateSingleShower() {
 
         setTimeIndex(-1);
 
-        current_case = source->getNextParticle(rndm,p.q,p.latch,p.E,p.wt,x,u);
+        current_case = getNextSourceParticle(x,u);
 
         // For dynamic geometries, update positions according to the current
         // time index, which may have been set by getNextParticle
@@ -2271,6 +2271,8 @@ int EGS_CBCT::simulateSingleShower() {
         p.x = x; p.u = u;
 
         int ireg = geometry->isWhere(p.x);
+        scoreSourceEnergy(ireg,p.x);
+
         /* Ray-tracing mode to produce ideal or blank scan */
         if (ray_tracing){
            RayTrace(ireg);

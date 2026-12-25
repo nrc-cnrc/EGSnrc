@@ -103,6 +103,10 @@ static EGS_LOCAL EGS_Application *active_egs_application = 0;
 
 int EGS_Application::n_apps = 0;
 
+EGS_Float EGS_Application::source_edep = 0;
+EGS_Float EGS_Application::source_edep_wt = 0;
+bool EGS_Application::collect_source_edep = false;
+
 unique_ptr<EGS_InputStruct> EGS_Application::inputStructure = unique_ptr<EGS_InputStruct>();
 
 EGS_EXPORT EGS_Application *EGS_Application::activeApplication() {
@@ -921,8 +925,43 @@ int EGS_Application::runSimulation() {
     return 0;
 }
 
+void EGS_Application::depositSourceEnergy(EGS_Float edep, EGS_Float wt,
+        const EGS_Vector &x) {
+    source_edep = edep;
+    source_edep_wt = wt;
+    if (!collect_source_edep && edep > 0) {
+        scoreSourceEnergy(geometry->isWhere(x), x);
+    }
+}
+
+EGS_Float EGS_Application::scoreSourceEnergy(int ireg, const EGS_Vector &x) {
+    if (source_edep <= 0 || ireg < 0) {
+        return 0;
+    }
+    // The ausgab objects use the weight and the region of the top particle,
+    // which still is the last particle of the previous shower
+    EGS_Particle last_p = top_p;
+    top_p = p;
+    top_p.wt = source_edep_wt;
+    top_p.ir = ireg;
+    top_p.x = x;
+    setEdep(source_edep);
+    userScoring(UserDiscard, ireg);
+    top_p = last_p;
+    return source_edep*source_edep_wt;
+}
+
+EGS_I64 EGS_Application::getNextSourceParticle(EGS_Vector &x, EGS_Vector &u) {
+    source_edep = 0;
+    collect_source_edep = true;
+    EGS_I64 ncase = source->getNextParticle(rndm,p.q,p.latch,p.E,p.wt,x,u);
+    collect_source_edep = false;
+    return ncase;
+}
+
 int EGS_Application::simulateSingleShower() {
     int ireg;
+    int source_ireg; // where the source starts the particle
     int ntry = 0;
     last_case = current_case;
     do {
@@ -934,14 +973,14 @@ int EGS_Application::simulateSingleShower() {
             return 1;
         }
         setTimeIndex(-1);
-        current_case =
-            source->getNextParticle(rndm,p.q,p.latch,p.E,p.wt,p.x,p.u);
+        current_case = getNextSourceParticle(p.x,p.u);
 
         // For dynamic geometries, update positions according to the current
         // time index, which may have been set by getNextParticle
         geometry->getNextGeom(rndm);
 
         ireg = geometry->isWhere(p.x);
+        source_ireg = ireg;
         if (ireg < 0) {
             EGS_Float t = veryFar;
             ireg = geometry->howfar(ireg,p.x,p.u,t);
@@ -956,6 +995,7 @@ int EGS_Application::simulateSingleShower() {
     if (err) {
         return err;
     }
+    scoreSourceEnergy(source_ireg, p.x);
     err = shower();
     if (err) {
         return err;

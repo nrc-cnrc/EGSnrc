@@ -72,6 +72,10 @@ available in \c cavity, the calculation of perturbation factors
 and the calculation of ion chamber dose at more than one position
 inside a phantom was still extremely time consuming.
 
+The dose includes the energy that an \ref EGS_RadionuclideSource deposits in the
+cavity itself, i.e. that of alpha particles if they are scored locally and of
+atomic relaxations below the transport cutoffs.
+
 \section egs_chamber_options Scoring options
 
 As mentioned above, \c egs_chamber is particularly useful for the calculation
