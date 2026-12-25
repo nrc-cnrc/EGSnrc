@@ -655,6 +655,10 @@ protected:
     /*! Start a new shower.  */
     int startNewShower();
 
+    /*! Add the energy that the source deposits in region ireg to the cavity
+        dose, for example that of alpha particles from a radionuclide source. */
+    void scoreSourceDose(int ireg, EGS_Float edep);
+
 private:
 
     EGS_I64          ncase;
@@ -2212,6 +2216,18 @@ bool EGS_RunControl::finishBatch() {
 */
 
 
+void EGS_ChamberApplication::scoreSourceDose(int ireg, EGS_Float edep) {
+    if( edep <= 0 || ireg < 0 ) return;
+    if( !onegeom ) {
+        if( is_cavity[ig][ireg] ) dose->score(ig,edep);
+        return;
+    }
+    // only one geometry is simulated, see ausgab()
+    for(int i=0; i<ngeom; i++)
+        if( is_cavity[i][ireg] ) dose->score(i,edep);
+}
+
+
 /*! Simulate a single shower.
     We need to do special things and therefore reimplement this method.
  */
@@ -2283,7 +2299,7 @@ int EGS_ChamberApplication::simulateSingleShower() {
                 transforms[ig]->transform(p.x); transforms[ig]->rotate(p.u);
             }
             int ireg = geometry->isWhere(p.x);
-            scoreSourceEnergy(ireg,p.x);
+            scoreSourceDose(ireg,scoreSourceEnergy(ireg,p.x));
             if( ireg < 0 ) {
                 EGS_Float t = 1e30; ireg = geometry->howfar(ireg,p.x,p.u,t);
                 if( ireg >= 0 ) p.x += p.u*t;
@@ -2345,6 +2361,8 @@ int EGS_ChamberApplication::simulateSingleShower() {
                     if(do_sub)container2->clean();
                     if(has_sub[ig])check_for_subreg = true;
                     save_dose = 0;
+                    EGS_Vector source_x;       // position of the energy
+                    EGS_Float source_dose = 0; // from the source
                     // get tmpPhsp1 and use as a source
                     while(container->size() > 0){
                         int tmppc2 = container->size();
@@ -2390,8 +2408,11 @@ int EGS_ChamberApplication::simulateSingleShower() {
                             // It has not been in the first geometry, so the energy
                             // from the source is scored here, once in each geometry
                             // that uses the container.
-                            if( source_in_cavity && i == 0 )
-                                scoreSourceEnergy(the_stack->ir[0]-2,xt);
+                            if( source_in_cavity && i == 0 ) {
+                                source_x = xt;
+                                source_dose = scoreSourceEnergy(the_stack->ir[0]-2,xt);
+                                scoreSourceDose(the_stack->ir[0]-2,source_dose);
+                            }
                             if( the_stack->ir[0] < 2 ) continue;
                             the_stack->wt[0] /= (EGS_Float)do_TmpPhsp;// adjust weight due to splitting
                             the_extra_stack->nbr_splitting[0] /= do_TmpPhsp; // nbr_split is only set for fat electrons ph
@@ -2440,7 +2461,7 @@ int EGS_ChamberApplication::simulateSingleShower() {
                     container->setPointer(tmppc);	// for next geometry
                     if(do_sub){				// when subgeometries are defined
 
-                        if(container2->size() > 0 || save_dose > 0){
+                        if(container2->size() > 0 || save_dose > 0 || source_dose > 0){
                             if(container2->size() > 0){
                                 saveRNGState();
                                 pc = container2->size();
@@ -2457,6 +2478,10 @@ int EGS_ChamberApplication::simulateSingleShower() {
                                         if ( (ig != save_ig) && (save_dose > 0) )
                                             dose->score(ig,save_dose);
                                         geometry = geoms[ig];
+                                        // The cavity can be different here, so
+                                        // this energy is not part of save_dose
+                                        if( ig != save_ig && source_dose > 0 )
+                                            scoreSourceDose(geometry->isWhere(source_x),source_dose);
                                         while(container2->size() > 0){
                                             nsmall_step = 0;
                                             the_stack->np = 1;

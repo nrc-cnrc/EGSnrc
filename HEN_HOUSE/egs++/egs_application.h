@@ -1205,8 +1205,12 @@ protected:
      simulate the particle in several geometries, they should call it for each of
      them. Energy that is deposited outside of the geometry (\a ireg < 0) is not
      scored.
+
+     Only the ausgab objects score this energy. The function returns the energy
+     times its statistical weight, or 0 if there is none, for applications that
+     also have to add it to their own results.
     */
-    void scoreSourceEnergy(int ireg, const EGS_Vector &x);
+    EGS_Float scoreSourceEnergy(int ireg, const EGS_Vector &x);
 
     void storeGeometryStep(int ireg, int inew, const EGS_Vector &x,
                            const EGS_Vector &u, EGS_Float twant, EGS_Float t);

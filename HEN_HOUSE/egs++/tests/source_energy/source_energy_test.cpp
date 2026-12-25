@@ -29,6 +29,7 @@
  *  - the region and the position of the decay, also if the source is transformed,
  *  - the statistical weight of the base source,
  *  - the energy, once and as part of the history of this decay,
+ *  - the energy times the weight that scoreSourceEnergy() returns,
  *  - nothing for decays outside of the geometry and for particles of other sources.
  *
  * It does so for the default simulateSingleShower() and for applications that
@@ -129,9 +130,10 @@ public:
     // applications with several calculation geometries
     enum Loop {Default, Direct, TwoPositions};
     Loop loop;
+    EGS_Float returned; // sum of what scoreSourceEnergy() returns
 
     TestApplication(int argc, char **argv, EGS_BaseGeometry *g) : EGS_Application(argc,argv),
-        recorder(new Recorder), loop(Default), edep(0) {
+        recorder(new Recorder), loop(Default), returned(0), edep(0) {
         geometry = g;
         geometry->ref();
         rndm = EGS_RandomGenerator::defaultRNG();
@@ -170,10 +172,11 @@ public:
         }
         current_case = getNextSourceParticle(x,u);
         int err = startNewShower();
+        returned = 0;
         for (int i = 0; i < 2 && !err; i++) {
             p.x = x + EGS_Vector(i,0,0);
             p.u = u;
-            scoreSourceEnergy(geometry->isWhere(p.x),p.x);
+            returned += scoreSourceEnergy(geometry->isWhere(p.x),p.x);
         }
         return err;
     }
@@ -213,7 +216,11 @@ static void check(const string &name, TestApplication &app, TestApplication::Loo
         int pos = WeightedSource::position, ireg = pos + distance;
         // one event for each position inside of the geometry
         size_t expected = 0;
-        bool ok = true;
+        EGS_Float sum = 0;
+        for (size_t j = 0; j < e.size(); j++) {
+            sum += e[j].edep*e[j].wt;
+        }
+        bool ok = loop != TestApplication::TwoPositions || fabs(app.returned - sum) < 1e-6;
         for (int r = ireg; r <= ireg + (loop == TestApplication::TwoPositions) && r <= 2; r++) {
             size_t j = expected++;
             ok = ok && j < e.size() && e[j].ireg == r && e[j].top_ireg == r &&

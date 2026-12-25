@@ -934,19 +934,21 @@ void EGS_Application::depositSourceEnergy(EGS_Float edep, EGS_Float wt,
     }
 }
 
-void EGS_Application::scoreSourceEnergy(int ireg, const EGS_Vector &x) {
-    if (source_edep > 0 && ireg >= 0) {
-        // The ausgab objects use the weight and the region of the top particle,
-        // which still is the last particle of the previous shower
-        EGS_Particle last_p = top_p;
-        top_p = p;
-        top_p.wt = source_edep_wt;
-        top_p.ir = ireg;
-        top_p.x = x;
-        setEdep(source_edep);
-        userScoring(UserDiscard, ireg);
-        top_p = last_p;
+EGS_Float EGS_Application::scoreSourceEnergy(int ireg, const EGS_Vector &x) {
+    if (source_edep <= 0 || ireg < 0) {
+        return 0;
     }
+    // The ausgab objects use the weight and the region of the top particle,
+    // which still is the last particle of the previous shower
+    EGS_Particle last_p = top_p;
+    top_p = p;
+    top_p.wt = source_edep_wt;
+    top_p.ir = ireg;
+    top_p.x = x;
+    setEdep(source_edep);
+    userScoring(UserDiscard, ireg);
+    top_p = last_p;
+    return source_edep*source_edep_wt;
 }
 
 EGS_I64 EGS_Application::getNextSourceParticle(EGS_Vector &x, EGS_Vector &u) {
