@@ -319,7 +319,9 @@ int EGS_FACApplication::simulateSingleShower() {
     // time index, which may have been set by getNextParticle
     geometry->getNextGeom(rndm);
 
-    if( p.q ) egsFatal("Got particle with q=%d.\n"
+    // Particles without weight are not simulated, e.g. from a radionuclide source
+    // if the decay emits no particle or the charge of the particle is not allowed
+    if( p.q && p.wt ) egsFatal("Got particle with q=%d.\n"
         "This application only works for photons\n",p.q);
     int err = startNewShower(); if( err ) return err;
     EGS_BaseGeometry *save_geometry = geometry;
