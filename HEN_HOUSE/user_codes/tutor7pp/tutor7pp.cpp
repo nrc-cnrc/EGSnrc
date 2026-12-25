@@ -735,7 +735,12 @@ int Tutor7_Application::startNewShower() {
         gflu->setHistory(current_case);
         last_case = current_case;
     }
-    current_weight = p.wt;
+    // Sources return a particle with a weight of 0 if there is nothing to
+    // simulate, e.g. for electron capture or a particle that a phase-space source
+    // rejects. Its weight says nothing about the others of this history.
+    if (p.wt > 0) {
+        current_weight = p.wt;
+    }
     return 0;
 }
 
