@@ -858,8 +858,9 @@ deposits it where the decay occurs:
 - the energy of EADL relaxations below the transport cutoffs (ECUT and PCUT).
 
 Ausgab objects, e.g. \ref EGS_DoseScoring, score this energy in all
-applications. \c cavity and \c egs_chamber also include it in their own results.
-\c egs_cbct, \c egs_fac, \c egs_kerma and the HVL calculation of \c cavity do not.
+applications. \c cavity, \c egs_chamber, \c egs_gammaspec, \c egs_phd and
+\c tutor7pp also include it in their own results. \c egs_cbct, \c egs_fac,
+\c egs_kerma and the HVL calculation of \c cavity do not.
 
 All of this energy is deposited at one point. In small or low-density scoring
 regions, e.g. a gas cavity, use low cutoffs so that the Auger electrons are
