@@ -29,7 +29,10 @@
  *  - the region and the position of the decay, also if the source is transformed,
  *  - the statistical weight of the base source,
  *  - the energy, once and as part of the history of this decay,
- *  - nothing for decays outside of the geometry.
+ *  - nothing for decays outside of the geometry and for particles of other sources.
+ *
+ * It does so for the default simulateSingleShower() and for applications that
+ * re-implement it, also with several geometries like cavity or egs_chamber.
  *
  * Exit status 0 if all cases pass.
  */
@@ -53,6 +56,7 @@ static int nfail = 0;
 
 static void printNothing(const char *, ...) {}
 
+// A photon source, emits particles with 1 MeV. The alpha decays return no energy.
 // Starts particles at x = 0.5, 1.5, 2.5, 3.5 cm in turn, with weights 2, 3, 4, 5
 class WeightedSource : public EGS_BaseSource {
 public:
@@ -119,10 +123,15 @@ public:
 class TestApplication : public EGS_Application {
 public:
     Recorder *recorder;
-    bool own_loop; // like the applications that re-implement simulateSingleShower()
+
+    // The default simulateSingleShower(), one that calls the source directly, or one
+    // that simulates the particle at its position and 1 cm further, like the
+    // applications with several calculation geometries
+    enum Loop {Default, Direct, TwoPositions};
+    Loop loop;
 
     TestApplication(int argc, char **argv, EGS_BaseGeometry *g) : EGS_Application(argc,argv),
-        recorder(new Recorder), own_loop(false), edep(0) {
+        recorder(new Recorder), loop(Default), edep(0) {
         geometry = g;
         geometry->ref();
         rndm = EGS_RandomGenerator::defaultRNG();
@@ -133,6 +142,9 @@ public:
     }
     EGS_I64 currentCase() const {
         return current_case;
+    }
+    EGS_Float energy() const {
+        return p.E;
     }
     EGS_Float getEdep() {
         return edep;
@@ -147,20 +159,31 @@ public:
         // The last particle of the previous shower
         top_p.ir = 1;
         top_p.wt = 100;
-        if (!own_loop) {
+        if (loop == Default) {
             return EGS_Application::simulateSingleShower();
         }
         EGS_Vector x, u;
         last_case = current_case;
-        current_case = source->getNextParticle(rndm,p.q,p.latch,p.E,p.wt,x,u);
-        return startNewShower();
+        if (loop == Direct) {
+            current_case = source->getNextParticle(rndm,p.q,p.latch,p.E,p.wt,x,u);
+            return startNewShower();
+        }
+        current_case = getNextSourceParticle(x,u);
+        int err = startNewShower();
+        for (int i = 0; i < 2 && !err; i++) {
+            p.x = x + EGS_Vector(i,0,0);
+            p.u = u;
+            scoreSourceEnergy(geometry->isWhere(p.x),p.x);
+        }
+        return err;
     }
 private:
     EGS_Float edep;
 };
 
 // Regions 0, 1, 2 are at x = 0..1, 1..2, 2..3 cm. The source is moved by the given distance.
-static void check(const string &name, TestApplication &app, const string &source, int distance, bool history) {
+static void check(const string &name, TestApplication &app, TestApplication::Loop loop, const string &source, int distance) {
+    app.loop = loop;
     EGS_BaseSource *s = EGS_BaseSource::getSource(source);
     if (!s) {
         printf("%-52s FAILED, no source %s\n", name.c_str(), source.c_str());
@@ -170,7 +193,7 @@ static void check(const string &name, TestApplication &app, const string &source
     app.setSource(s);
     int bad = 0, scored = 0, decays = 0;
     string first;
-    for (int i = 0; i < 1100 && decays < 1000; i++) {
+    for (int i = 0; i < 3000 && decays < 1000; i++) {
         EGS_I64 last = app.currentCase();
         app.recorder->events.clear();
         app.simulateSingleShower();
@@ -178,13 +201,28 @@ static void check(const string &name, TestApplication &app, const string &source
         if (app.currentCase() == last) {
             continue;
         }
+        vector<Recorder::Event> &e = app.recorder->events;
+        // A particle of the photon source
+        if (app.energy() > 0) {
+            if (e.size() && !bad++) {
+                first = ", first: energy scored for a photon source";
+            }
+            continue;
+        }
         decays++;
         int pos = WeightedSource::position, ireg = pos + distance;
-        vector<Recorder::Event> &e = app.recorder->events;
-        bool ok = ireg > 2 ? e.empty() : e.size() == 1 && e[0].ireg == ireg && e[0].top_ireg == ireg &&
-                  e[0].wt == WeightedSource::weight(pos) &&
-                  fabs(e[0].x - ireg - 0.5) < 1e-6 && e[0].edep > 4 && e[0].edep < 6 &&
-                  (!history || e[0].ncase == app.currentCase());
+        // one event for each position inside of the geometry
+        size_t expected = 0;
+        bool ok = true;
+        for (int r = ireg; r <= ireg + (loop == TestApplication::TwoPositions) && r <= 2; r++) {
+            size_t j = expected++;
+            ok = ok && j < e.size() && e[j].ireg == r && e[j].top_ireg == r &&
+                 e[j].wt == WeightedSource::weight(pos) &&
+                 fabs(e[j].x - r - 0.5) < 1e-6 && e[j].edep > 4 && e[j].edep < 6 &&
+                 // the energy is scored too early if the source is called directly
+                 (loop == TestApplication::Direct || e[j].ncase == app.currentCase());
+        }
+        ok = ok && e.size() == expected;
         scored += e.size();
         if (!ok && !bad++) {
             char buf[200];
@@ -200,7 +238,7 @@ static void check(const string &name, TestApplication &app, const string &source
     }
     bool ok = !bad && decays == 1000;
     nfail += !ok;
-    printf("%-52s %s, %d of %d decays scored, %d wrong%s\n", name.c_str(), ok ? "ok" : "FAILED", scored, decays, bad, first.c_str());
+    printf("%-52s %s, %d event(s) for %d decays, %d wrong%s\n", name.c_str(), ok ? "ok" : "FAILED", scored, decays, bad, first.c_str());
     fflush(stdout);
 }
 
@@ -243,6 +281,16 @@ int main(int argc, char **argv) {
         "      translation = 1 0 0\n"
         "    :stop transformation:\n"
         "  :stop source:\n"
+        "  :start source:\n"
+        "    type = WeightedSource\n"
+        "    name = photons\n"
+        "  :stop source:\n"
+        "  :start source:\n"
+        "    library = egs_source_collection\n"
+        "    name = mixture\n"
+        "    source names = decays photons\n"
+        "    weights = 1 1\n"
+        "  :stop source:\n"
         "  simulation source = decays\n"
         ":stop source definition:\n";
     EGS_Input input;
@@ -261,10 +309,13 @@ int main(int argc, char **argv) {
         return 1;
     }
 
-    check("radionuclide source", app, "decays", 0, true);
-    check("transformed radionuclide source", app, "moved", 1, true);
-    app.own_loop = true;
-    check("application with its own simulateSingleShower()", app, "decays", 0, false);
+    check("radionuclide source", app, TestApplication::Default, "decays", 0);
+    check("transformed radionuclide source", app, TestApplication::Default, "moved", 1);
+    check("mixture with a photon source", app, TestApplication::Default, "mixture", 0);
+    check("application that calls the source directly", app, TestApplication::Direct, "decays", 0);
+    check("application with two geometries", app, TestApplication::TwoPositions, "decays", 0);
+    check("same, transformed radionuclide source", app, TestApplication::TwoPositions, "moved", 1);
+    check("same, mixture with a photon source", app, TestApplication::TwoPositions, "mixture", 0);
 
     printf(nfail ? "%d case(s) failed\n" : "all cases passed\n", nfail);
     return nfail ? 1 : 0;

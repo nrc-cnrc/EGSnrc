@@ -852,8 +852,10 @@ public:
       The ausgab objects score this energy when the position of the particle
       is final, i.e. after all transformations of the source, and the new shower
       has started. This is done by the default implementation of
-      simulateSingleShower(). If an application does not use it, the energy is
-      scored immediately in the region of \a x.
+      simulateSingleShower(). Applications that re-implement it have to use
+      getNextSourceParticle() and scoreSourceEnergy(), otherwise the energy is
+      scored immediately, i.e. in the region of \a x before any transformation
+      of the source and in the previous history.
     */
     void depositSourceEnergy(EGS_Float edep, EGS_Float wt, const EGS_Vector &x);
 
@@ -1187,13 +1189,22 @@ protected:
 
     virtual void finishRun() { };
 
+    /*! \brief Get the next particle from the source.
+
+     Sets the charge, latch, energy and weight of #p, the position \a x and the
+     direction \a u, and returns the case number. The energy that the source
+     deposits with depositSourceEnergy() is kept for scoreSourceEnergy().
+    */
+    EGS_I64 getNextSourceParticle(EGS_Vector &x, EGS_Vector &u);
+
     /*! \brief Score the energy from depositSourceEnergy() at \a x in region \a ireg.
 
-     Applications that re-implement simulateSingleShower() can set #source_edep
-     to 0 and #collect_source_edep to \c true before they call
-     getNextParticle(), set #collect_source_edep to \c false after it, and call
-     this function after startNewShower(). Energy that is deposited outside of
-     the geometry (\a ireg < 0) is not scored.
+     Applications that re-implement simulateSingleShower() should get the
+     particle with getNextSourceParticle() and call this function after
+     startNewShower(), before the particle is moved to the geometry. If they
+     simulate the particle in several geometries, they should call it for each of
+     them. Energy that is deposited outside of the geometry (\a ireg < 0) is not
+     scored.
     */
     void scoreSourceEnergy(int ireg, const EGS_Vector &x);
 
@@ -1235,7 +1246,7 @@ protected:
     EGS_I64      current_case; //!< The current case as returned from the source
     EGS_I64      last_case;    //!< The last case simulated.
 
-    // Static, because they are only used while one particle is started, and
+    // Static, because they only belong to the current source particle, and
     // the size of this class must not change: the makefiles of the user codes
     // do not compile everything again if this file changes.
     static EGS_Float source_edep;     //!< Energy from depositSourceEnergy()

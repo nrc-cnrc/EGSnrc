@@ -2230,7 +2230,7 @@ int EGS_ChamberApplication::simulateSingleShower() {
 
     setTimeIndex(-1);
 
-    current_case = source->getNextParticle(rndm,p.q,p.latch,p.E,p.wt,x,u);
+    current_case = getNextSourceParticle(x,u);
     //egsInformation("Got particle: q=%d E=%g wt=%g latch=%d x=(%g,%g,%g) u=(%g,%g,%g)\n",p.q,p.E,p.wt,p.latch,x.x,x.y,x.z,u.x,u.y,u.z);
 
     // For dynamic geometries, update positions according to the current
@@ -2283,6 +2283,7 @@ int EGS_ChamberApplication::simulateSingleShower() {
                 transforms[ig]->transform(p.x); transforms[ig]->rotate(p.u);
             }
             int ireg = geometry->isWhere(p.x);
+            scoreSourceEnergy(ireg,p.x);
             if( ireg < 0 ) {
                 EGS_Float t = 1e30; ireg = geometry->howfar(ireg,p.x,p.u,t);
                 if( ireg >= 0 ) p.x += p.u*t;
@@ -2295,6 +2296,8 @@ int EGS_ChamberApplication::simulateSingleShower() {
         }
     }
     else {
+        // the source particle starts inside the phase space scoring geometry
+        bool source_in_cavity = false;
         // start with the first geometry
         for(ig=0; ig<ngeom; ig++){
             if(ig == 0){
@@ -2304,6 +2307,8 @@ int EGS_ChamberApplication::simulateSingleShower() {
                     transforms[ig]->transform(p.x); transforms[ig]->rotate(p.u);
                 }
                 int ireg = geometry->isWhere(p.x);
+                source_in_cavity = ireg >= 0 && is_cavity[ig][ireg];
+                if( !source_in_cavity ) scoreSourceEnergy(ireg,p.x);
                 if( ireg < 0 ) {
                     EGS_Float t = 1e30; ireg = geometry->howfar(ireg,p.x,p.u,t);
                     if( ireg >= 0 ) p.x += p.u*t;
@@ -2381,6 +2386,12 @@ int EGS_ChamberApplication::simulateSingleShower() {
                             //*HB_end**************************
 
                             the_stack->ir[0] = geometry->isWhere(xt) + 2;
+                            // The source particle is the only one in the container.
+                            // It has not been in the first geometry, so the energy
+                            // from the source is scored here, once in each geometry
+                            // that uses the container.
+                            if( source_in_cavity && i == 0 )
+                                scoreSourceEnergy(the_stack->ir[0]-2,xt);
                             if( the_stack->ir[0] < 2 ) continue;
                             the_stack->wt[0] /= (EGS_Float)do_TmpPhsp;// adjust weight due to splitting
                             the_extra_stack->nbr_splitting[0] /= do_TmpPhsp; // nbr_split is only set for fat electrons ph

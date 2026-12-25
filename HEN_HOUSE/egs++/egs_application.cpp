@@ -947,7 +947,14 @@ void EGS_Application::scoreSourceEnergy(int ireg, const EGS_Vector &x) {
         userScoring(UserDiscard, ireg);
         top_p = last_p;
     }
+}
+
+EGS_I64 EGS_Application::getNextSourceParticle(EGS_Vector &x, EGS_Vector &u) {
     source_edep = 0;
+    collect_source_edep = true;
+    EGS_I64 ncase = source->getNextParticle(rndm,p.q,p.latch,p.E,p.wt,x,u);
+    collect_source_edep = false;
+    return ncase;
 }
 
 int EGS_Application::simulateSingleShower() {
@@ -964,11 +971,7 @@ int EGS_Application::simulateSingleShower() {
             return 1;
         }
         setTimeIndex(-1);
-        source_edep = 0;
-        collect_source_edep = true;
-        current_case =
-            source->getNextParticle(rndm,p.q,p.latch,p.E,p.wt,p.x,p.u);
-        collect_source_edep = false;
+        current_case = getNextSourceParticle(p.x,p.u);
 
         // For dynamic geometries, update positions according to the current
         // time index, which may have been set by getNextParticle

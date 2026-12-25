@@ -313,7 +313,7 @@ int EGS_FACApplication::simulateSingleShower() {
 
     setTimeIndex(-1);
 
-    current_case = source->getNextParticle(rndm,p.q,p.latch,p.E,p.wt,x,u);
+    current_case = getNextSourceParticle(x,u);
 
     // For dynamic geometries, update positions according to the current
     // time index, which may have been set by getNextParticle
@@ -341,6 +341,7 @@ int EGS_FACApplication::simulateSingleShower() {
             sim[ig]->transform->transform(p.x); sim[ig]->transform->rotate(p.u);
         }
         int ireg = geometry->isWhere(p.x);
+        scoreSourceEnergy(ireg,p.x);
         if( ireg < 0 ) {
             EGS_Float t = 1e30; ireg = geometry->howfar(ireg,p.x,p.u,t);
             if( ireg >= 0 ) p.x += p.u*t;
