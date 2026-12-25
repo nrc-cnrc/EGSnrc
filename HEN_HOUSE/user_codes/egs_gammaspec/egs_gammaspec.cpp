@@ -12,6 +12,7 @@
 #include "egs_interface2.h"
 #include "egs_input.h"
 
+#include <algorithm>
 #include <fstream>
 #include <iomanip>
 #include <map>
@@ -135,6 +136,9 @@ private:
     // beginning of each new decay, so events are attributed to the closing
     // decay's history index before the scoring array is advanced.
     void flushEvents();
+
+    // Add one count to the spectrum of the perfect detector
+    void scorePerfect(EGS_Float energy);
 
     void calculateEfficiencies(vector<double> &spectr, vector<double> &spectrUnc, vector<double> &peakEff, vector<double> &peakEffUnc, bool isPerfect);
 };
@@ -323,16 +327,23 @@ int EGS_GammaSpecApplication::simulateSingleShower() {
     for (int k=0; k<size; k++) {
         myEnergy += score_perf->thisHistoryScore(scoringRegions[k]);
     }
+    scorePerfect(myEnergy);
 
-    // calculate spectrum bin number
-    if (myEnergy > minDetectorEnergy) {
-        int mybin = (int)(myEnergy/binWidth);
-        if (mybin == nbins) {
-            mybin--;
-        }
-        if (mybin >= 0 && mybin < nbins) {
-            // apply particle weight here to the bin count
-            spectrum_perf->score(mybin,current_weight);
+    // Energy that the source deposited where it started the particle, e.g. that
+    // of alpha particles. It does not go through ausgab(). For a perfect detector
+    // it is a separate count: together with a conversion electron, the energy of
+    // its shell vacancy would add up to the energy of the gamma.
+    int sourceRegion;
+    EGS_Float sourceWeight;
+    EGS_Float sourceEnergy = getSourceEnergy(sourceRegion, sourceWeight);
+    if (sourceEnergy > 0) {
+        score->score(sourceRegion, sourceEnergy);
+        score_perf->score(sourceRegion, sourceEnergy);
+        Etot += sourceEnergy*sourceWeight;
+        current_weight = sourceWeight;
+        if (std::find(scoringRegions.begin(), scoringRegions.end(), sourceRegion) != scoringRegions.end()) {
+            scorePerfect(sourceEnergy);
+            myEnergy += sourceEnergy;
         }
     }
     // =======================
@@ -359,6 +370,23 @@ int EGS_GammaSpecApplication::simulateSingleShower() {
     // =======================
 
     return err;
+}
+
+
+// scorePerfect
+// Add one count to the spectrum of the perfect detector.
+void EGS_GammaSpecApplication::scorePerfect(EGS_Float energy) {
+    // calculate spectrum bin number
+    if (energy > minDetectorEnergy) {
+        int mybin = (int)(energy/binWidth);
+        if (mybin == nbins) {
+            mybin--;
+        }
+        if (mybin >= 0 && mybin < nbins) {
+            // apply particle weight here to the bin count
+            spectrum_perf->score(mybin,current_weight);
+        }
+    }
 }
 
 
@@ -713,7 +741,12 @@ int EGS_GammaSpecApplication::startNewShower() {
     // Add up a tally of all of the emitted energy
     Etot += p.E*p.wt;
 
-    current_weight = p.wt;
+    // Sources return a particle with a weight of 0 if there is nothing to
+    // simulate, e.g. for electron capture or a particle that a phase-space source
+    // rejects. Its weight says nothing about the others of this history.
+    if (p.wt > 0) {
+        current_weight = p.wt;
+    }
     int res = EGS_Application::startNewShower();
     if (res) {
         return res;
