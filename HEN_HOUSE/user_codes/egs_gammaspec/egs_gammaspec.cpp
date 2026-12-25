@@ -713,7 +713,12 @@ int EGS_GammaSpecApplication::startNewShower() {
     // Add up a tally of all of the emitted energy
     Etot += p.E*p.wt;
 
-    current_weight = p.wt;
+    // Sources return a particle with a weight of 0 if there is nothing to
+    // simulate, e.g. for electron capture or a particle that a phase-space source
+    // rejects. Its weight says nothing about the others of this history.
+    if (p.wt > 0) {
+        current_weight = p.wt;
+    }
     int res = EGS_Application::startNewShower();
     if (res) {
         return res;
