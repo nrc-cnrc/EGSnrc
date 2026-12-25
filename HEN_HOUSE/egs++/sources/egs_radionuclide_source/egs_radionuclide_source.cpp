@@ -274,8 +274,13 @@ EGS_RadionuclideSpectrum *EGS_RadionuclideSource::createSpectrum(EGS_Input *inpu
     err = inp->getInput("alpha scoring", tmp_alphaScoring);
     if (!err) {
         if (inp->compare(tmp_alphaScoring,"local")) {
-            scoreAlphasLocally = true;
-            egsInformation("EGS_RadionuclideSource::createSpectrum: Alpha particles will deposit energy locally, in the same region as creation.\n");
+            if (isChargeAllowed(2)) {
+                scoreAlphasLocally = true;
+                egsInformation("EGS_RadionuclideSource::createSpectrum: Alpha particles will deposit energy locally, in the same region as creation.\n");
+            }
+            else {
+                egsWarning("EGS_RadionuclideSource::createSpectrum: Warning: 'alpha scoring = local' has no effect, because the 'charge' input of the source does not include alpha particles (2). Their energy will not be deposited.\n");
+            }
         }
         else if (inp->compare(tmp_alphaScoring,"discard")) {
             scoreAlphasLocally = false;
@@ -350,6 +355,9 @@ EGS_RadionuclideSpectrum *EGS_RadionuclideSource::createSpectrum(EGS_Input *inpu
     // Create the spectrum
     EGS_RadionuclideSpectrum *spec = new EGS_RadionuclideSpectrum(nuclide, ensdf_file, relativeActivity, relaxType, outputBetaSpectra, scoreAlphasLocally, allowMultiTransition);
 
+    // The charge filter also applies to the relaxation energy that is deposited locally
+    spec->setRelaxationScoring(isChargeAllowed(0), isChargeAllowed(-1));
+
     return spec;
 }
 
@@ -413,18 +421,16 @@ EGS_I64 EGS_RadionuclideSource::getNextParticle(EGS_RandomGenerator *rndm, int
         x = xOfDisintegration;
     }
 
-    // Now that we have the position of the particle, we can
-    // find the region and deposit any sub-threshold contributions locally
+    // Now that we have the position and the weight of the particle, we can
+    // deposit any sub-threshold contributions locally
     // This includes edep from relaxations, and alpha particle energy
-    EGS_Float edep = decays[i]->getEdep();
-    if (edep > 0) {
-        app->setEdep(edep);
-        int ireg = app->isWhere(x);
-        app->userScoring(3, ireg);
+    // The spectrum only includes the energy of allowed charges
+    if (app) {
+        app->depositSourceEnergy(decays[i]->getEdep(), wt, x);
     }
 
     // Check if the charge is allowed
-    if (q_allowAll || std::find(q_allowed.begin(), q_allowed.end(), q) != q_allowed.end()) {
+    if (isChargeAllowed(q)) {
         // Keep the particle
     }
     else {
@@ -440,6 +446,10 @@ EGS_I64 EGS_RadionuclideSource::getNextParticle(EGS_RandomGenerator *rndm, int
     }
 
     return ishower+1;
+}
+
+bool EGS_RadionuclideSource::isChargeAllowed(int charge) const {
+    return q_allowAll || std::find(q_allowed.begin(), q_allowed.end(), charge) != q_allowed.end();
 }
 
 void EGS_RadionuclideSource::setUp() {
@@ -462,7 +472,7 @@ void EGS_RadionuclideSource::setUp() {
         if (std::find(q_allowed.begin(), q_allowed.end(), 1) != q_allowed.end()) {
             description += " positrons";
         }
-        if (std::find(q_allowed.begin(), q_allowed.end(), 1) != q_allowed.end()) {
+        if (std::find(q_allowed.begin(), q_allowed.end(), 2) != q_allowed.end()) {
             description += " alphas";
         }
 
@@ -554,7 +564,9 @@ extern "C" {
         charge              = [optional] list including at least one of -1, 0, 1, 2
                             to include electrons, photons, positrons and alphas.
                             Filtering is applied to ALL emissions (including
-                            relaxation particles).
+                            relaxation particles) and to the energy that the
+                            source deposits itself, i.e. that of alpha
+                            particles and of relaxations below the cutoffs.
                             Omit this option to include all charges - this is
                             recommended.
         experiment time     = [optional, default=0] time duration of the experiment,
@@ -625,6 +637,8 @@ EGS_RadionuclideSpectrum::EGS_RadionuclideSpectrum(const string nuclide, const s
     totalGammaEnergy = 0;
     relaxationType = relaxType;
     scoreAlphasLocal = scoreAlphasLocally;
+    scoreRelaxPhotons = true;
+    scoreRelaxElectrons = true;
 
     // Get the maximum energy for emissions
     for (vector<BetaRecordLeaf *>::iterator beta = myBetas.begin();
@@ -767,6 +781,39 @@ void EGS_RadionuclideSpectrum::printSampledEmissions() {
 }
 
 
+template <class T>
+void EGS_RadionuclideSpectrum::relax(T *record, int shell, EGS_RandomGenerator *rndm) {
+    EGS_Float ecut = app->getEcut()-app->getRM(), pcut = app->getPcut();
+    double e = 0;
+
+    // Without a charge filter, or if it excludes both photons and electrons
+    if (scoreRelaxPhotons == scoreRelaxElectrons) {
+        record->relax(shell,ecut,pcut,rndm,e,relaxParticles);
+        if (scoreRelaxElectrons) {
+            edep += e;
+        }
+        return;
+    }
+
+    // Otherwise, find out which part of the energy below the cutoffs is that of
+    // photons. Below 1 keV, practically all of the energy is that of electrons
+    const EGS_Float emin = 0.001;
+    EGS_SimpleContainer<EGS_RelaxationParticle> particles;
+    record->relax(shell,min(ecut,emin),min(pcut,emin),rndm,e,particles);
+    if (scoreRelaxElectrons) {
+        edep += e;
+    }
+    for (unsigned int i=0; i<particles.size(); ++i) {
+        const EGS_RelaxationParticle &p = particles[i];
+        if (p.E > (p.q ? ecut : pcut)) {
+            relaxParticles.add(p);
+        }
+        else if (p.q ? scoreRelaxElectrons : scoreRelaxPhotons) {
+            edep += p.E;
+        }
+    }
+}
+
 EGS_Float EGS_RadionuclideSpectrum::sample(EGS_RandomGenerator *rndm) {
 
     // The energy of the sampled particle
@@ -886,7 +933,7 @@ EGS_Float EGS_RadionuclideSpectrum::sample(EGS_RandomGenerator *rndm) {
 
                                         // Generate relaxation particles for a
                                         // shell vacancy i
-                                        (*gamma)->relax(i,app->getEcut()-app->getRM(),app->getPcut(),rndm,edep,relaxParticles);
+                                        relax(*gamma,i,rndm);
                                     }
 
                                     // Return the conversion electron
@@ -971,7 +1018,7 @@ EGS_Float EGS_RadionuclideSpectrum::sample(EGS_RandomGenerator *rndm) {
 
                                 // Generate relaxation particles for a
                                 // shell vacancy i
-                                (*beta)->relax(i,app->getEcut()-app->getRM(),app->getPcut(),rndm,edep,relaxParticles);
+                                relax(*beta,i,rndm);
 
                                 emissionType = 4;
 
@@ -1097,7 +1144,7 @@ EGS_Float EGS_RadionuclideSpectrum::sample(EGS_RandomGenerator *rndm) {
 
                                 // Generate relaxation particles for a
                                 // shell vacancy i
-                                (*gamma)->relax(i,app->getEcut()-app->getRM(),app->getPcut(),rndm,edep,relaxParticles);
+                                relax(*gamma,i,rndm);
                             }
 
                             // Return the conversion electron
