@@ -2271,6 +2271,10 @@ int EGS_CBCT::simulateSingleShower() {
         p.x = x; p.u = u;
 
         int ireg = geometry->isWhere(p.x);
+
+        /* No particle, e.g. from a decay without emission. Its energy can be 0. */
+        if (!p.wt) return finishShower();
+
         /* Ray-tracing mode to produce ideal or blank scan */
         if (ray_tracing){
            RayTrace(ireg);
