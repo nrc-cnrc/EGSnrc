@@ -697,6 +697,15 @@ public:
         return edep;
     }
 
+    /*! \brief Set which part of the relaxation energy below the cutoffs is included in getEdep().
+     *
+     * By default, the energy of both photons and electrons is included.
+     */
+    void setRelaxationScoring(bool photons, bool electrons) {
+        scoreRelaxPhotons = photons;
+        scoreRelaxElectrons = electrons;
+    }
+
     /*! \brief Get the relative weight assigned to this spectrum. */
     EGS_Float getSpectrumWeight() const {
         return spectrumWeight;
@@ -757,6 +766,14 @@ public:
 
 private:
 
+    /*! \brief Sample the relaxations after a vacancy in \a shell of the daughter of \a record.
+     *
+     * Particles above the cutoffs are added to the source stack, the allowed
+     * energy below the cutoffs is added to \a edep.
+     */
+    template <class T>
+    void relax(T *record, int shell, EGS_RandomGenerator *rndm);
+
     EGS_Ensdf                   *decays;
     vector<BetaRecordLeaf *>    myBetas;
     vector<AlphaRecord *>       myAlphas;
@@ -784,7 +801,9 @@ private:
     vector<EGS_Float>           multiTransitionTimes; // arrival-time offsets, parallel to multiTransitions
     EGS_I64                     ishower;
     string                      relaxationType;
-    bool                        scoreAlphasLocal;
+    bool                        scoreAlphasLocal,
+                                scoreRelaxPhotons,
+                                scoreRelaxElectrons;
 
     EGS_RadionuclideBetaSpectrum *betaSpectra;
     EGS_Application             *app;
@@ -880,7 +899,11 @@ to use a monoenergetic spectrum.
     charge              = [optional] list including at least one of -1, 0, 1, 2
                           to include electrons, photons, positrons and alphas.
                           Filtering is applied to ALL emissions (including
-                          relaxation particles).
+                          relaxation particles) and to the energy that the
+                          source deposits itself, i.e. that of alpha
+                          particles and of relaxations below the cutoffs.
+                          What remains of a relaxation below 1 keV counts
+                          as the energy of electrons.
                           Omit this option to include all charges - this is
                           recommended.
     experiment time     = [optional, default=0] time length of the experiment,
@@ -1102,6 +1125,9 @@ public:
     bool setState(istream &data);
 
     EGS_RadionuclideSpectrum *createSpectrum(EGS_Input *input);
+
+    /*! \brief Whether the 'charge' input allows particles with this charge. */
+    bool isChargeAllowed(int charge) const;
 
     vector<EGS_Ensdf *> getRadionuclideEnsdf() {
         vector<EGS_Ensdf *> decayEnsdf;
