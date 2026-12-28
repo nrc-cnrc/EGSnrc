@@ -396,9 +396,25 @@ public:
             }
             return inew;
         }
+        bool all_in = true;
         for (int j=0; j<N; j++) {
             EGS_Float tj = t;
             bool is_in = g[j]->isInside(x);
+            if (!is_in) {
+                all_in = false;
+            }
+            else if (all_in && j == N-1) {
+                // inside in all dimensions, but the particle is taken to be
+                // outside: it may be on a surface that it has not crossed yet.
+                int ir = isWhere(x);
+                if (ir >= 0 && entersHere(ir,x,u,normal)) {
+                    t = 0;
+                    if (newmed) {
+                        *newmed = medium(ir);
+                    }
+                    return ir;
+                }
+            }
             // Note: this logic fails if the geometry is not convex!
             if (!is_in) {
                 EGS_Vector nn, *np=0;
