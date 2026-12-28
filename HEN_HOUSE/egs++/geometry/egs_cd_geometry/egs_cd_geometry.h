@@ -727,7 +727,7 @@ public:
                         goto do_checks;
                     }
                 }
-                if (t1 < boundaryTolerance && ibase_n >= 0 && g[ibase_n]) {
+                if (t1 < tleave && ibase_n >= 0 && g[ibase_n]) {
                     // last resort.
                     EGS_Vector xtmp(x + u*t1);
                     int icdx = g[ibase_n]->isWhere(xtmp);
@@ -739,7 +739,7 @@ public:
                         goto do_checks;
                     }
                 }
-                if (t1 > boundaryTolerance && t2 > boundaryTolerance) {
+                if (t1 > tleave && t2 > tleave) {
                     error_flag = 1;
                     egsWarning("EGS_CDGeometry::howfar: ireg<0, but position appears inside\n");
                     egsWarning(" name=%s base name=%s inscribed name=%s\n",name.c_str(),
