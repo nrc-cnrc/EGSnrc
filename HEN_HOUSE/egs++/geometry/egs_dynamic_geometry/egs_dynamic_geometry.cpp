@@ -505,7 +505,7 @@ extern "C" {
     }
 
     bool EGS_DynamicGeometry::hasRhoScaling() {
-        if (has_rho_scaling) {
+        if (has_rho_scaling || rho_scaling_known) {
             return has_rho_scaling;
         }
 
@@ -514,6 +514,7 @@ extern "C" {
 
     void EGS_DynamicGeometry::finishInitialization() {
         g->finishInitialization();
+        keepRhoScaling();
     };
 
 }

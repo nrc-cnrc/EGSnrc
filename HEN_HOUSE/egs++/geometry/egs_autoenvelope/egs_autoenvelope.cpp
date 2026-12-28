@@ -642,7 +642,7 @@ void EGS_AEnvelope::containsDynamic(bool &hasdynamic) {
 };
 
 bool EGS_AEnvelope::hasRhoScaling() {
-    if (has_rho_scaling) {
+    if (has_rho_scaling || rho_scaling_known) {
         return has_rho_scaling;
     }
 
@@ -662,6 +662,7 @@ void EGS_AEnvelope::finishInitialization() {
         inscribed_geoms[j]->finishInitialization();
     }
     base_geom->finishInitialization();
+    keepRhoScaling();
 };
 
 

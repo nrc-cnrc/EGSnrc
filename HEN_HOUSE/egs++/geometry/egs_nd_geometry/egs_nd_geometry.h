@@ -588,7 +588,7 @@ public:
     };
 
     bool hasRhoScaling() override {
-        if (has_rho_scaling) {
+        if (has_rho_scaling || rho_scaling_known) {
             return has_rho_scaling;
         }
 
@@ -607,6 +607,7 @@ public:
         for (int j=0; j<N; j++) {
             g[j]->finishInitialization();
         }
+        keepRhoScaling();
     };
 
     const string &getType() const {

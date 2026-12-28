@@ -855,6 +855,27 @@ protected:
      */
     bool has_rho_scaling;
 
+    /*! \brief Is \a has_rho_scaling the final answer of hasRhoScaling()?
+
+        Set by keepRhoScaling().
+     */
+    bool rho_scaling_known;
+
+    /*! \brief Keep the answer of hasRhoScaling(), whether it is yes or no.
+
+        The transport calls hasRhoScaling() at every step. A geometry made of
+        other geometries has to ask them, which takes longer with each of
+        them, so it calls this function at the end of its
+        finishInitialization() and does not ask again. It must not be called
+        earlier: densities from an egsphant file are only read by the
+        finishInitialization() of the other geometries.
+     */
+    void keepRhoScaling() {
+        rho_scaling_known = false;
+        has_rho_scaling = hasRhoScaling();
+        rho_scaling_known = true;
+    };
+
     /*! \brief Array with relative mass densities.
 
      */

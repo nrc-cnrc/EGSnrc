@@ -243,7 +243,7 @@ public:
     };
 
     bool hasRhoScaling() {
-        if (has_rho_scaling) {
+        if (has_rho_scaling || rho_scaling_known) {
             return has_rho_scaling;
         }
 
@@ -252,6 +252,7 @@ public:
 
     void finishInitialization() {
         g->finishInitialization();
+        keepRhoScaling();
     };
 
     int getMaxStep() const {
