@@ -1411,6 +1411,7 @@ public:
     string           dens_file;
     int              dens_or_egsphant_or_interfile;
     bool             useEgsphantDensities;
+    bool             egsphantDensitiesRead;
 };
 
 /*! \brief A deformed XYZ-geometry

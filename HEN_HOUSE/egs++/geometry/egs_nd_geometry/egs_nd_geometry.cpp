@@ -163,7 +163,8 @@ string EGS_XYZGeometry::type = "EGS_XYZGeometry";
 
 EGS_XYZGeometry::EGS_XYZGeometry(EGS_PlanesX *Xp, EGS_PlanesY *Yp,
                                  EGS_PlanesZ *Zp, const string &Name) : EGS_BaseGeometry(Name),
-    xp(Xp), yp(Yp), zp(Zp) {
+    xp(Xp), yp(Yp), zp(Zp), dens_or_egsphant_or_interfile(-1),
+    useEgsphantDensities(false), egsphantDensitiesRead(false) {
     nx = xp->regions();
     ny = yp->regions();
     nz = zp->regions();
@@ -836,6 +837,14 @@ void EGS_XYZGeometry::finishInitialization() {
     if (dens_or_egsphant_or_interfile != 1 || useEgsphantDensities == false) {
         return;
     }
+
+    // Several geometries can contain this one, and each of them calls this
+    // function: read the file only once
+    if (egsphantDensitiesRead) {
+        return;
+    }
+    egsphantDensitiesRead = true;
+
     const static char *func = "EGS_XYZGeometry::finishInitialization";
 
     ifstream tempf(dens_file, ios::binary);
@@ -934,6 +943,11 @@ void EGS_XYZGeometry::finishInitialization() {
     for (j=0; j<nr; ++j) {
         float rho;
         (*data) >> rho;
+
+        // Vacuum has no default density to compare with
+        if (medium(j) < 0) {
+            continue;
+        }
 
         EGS_Float rrho = rho / getMediumRho(medium(j));
         if (fabs(rrho-1) > epsilon) {

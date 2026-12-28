@@ -880,7 +880,12 @@ int EGS_FACApplication::initScoring() {
             return 1;
         }
         sim = new EGS_FACSimulation* [ngeom];
-        for(int j=0; j<ngeom; j++) sim[j] = sims[j];
+        for(int j=0; j<ngeom; j++) {
+            sim[j] = sims[j];
+            // Reads the densities of an egsphant file. This was already done
+            // for the simulation geometry, but not for the other geometries.
+            sim[j]->geometry->finishInitialization();
+        }
 
         //
         // correlated geometries

@@ -2038,6 +2038,9 @@ int EGS_KermaApplication::initScoring() {
 
         for (int j=0; j<ngeom; j++) {
             geoms[j] = geometries[j]; //geoms[j]->ref();
+            // Reads the densities of an egsphant file. This was already done
+            // for the simulation geometry, but not for the other geometries.
+            geoms[j]->finishInitialization();
             if (!fd_global_gs[j].empty()) {
                 EGS_BaseGeometry::setActiveGeometryList(app_index);
                 fd_geoms[j] =  EGS_BaseGeometry::getGeometry(fd_global_gs[j]);
