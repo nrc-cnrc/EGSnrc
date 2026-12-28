@@ -944,6 +944,11 @@ void EGS_XYZGeometry::finishInitialization() {
         float rho;
         (*data) >> rho;
 
+        // Vacuum has no default density to compare with
+        if (medium(j) < 0) {
+            continue;
+        }
+
         EGS_Float rrho = rho / getMediumRho(medium(j));
         if (fabs(rrho-1) > epsilon) {
             setRelativeRho(j,j,rrho);
