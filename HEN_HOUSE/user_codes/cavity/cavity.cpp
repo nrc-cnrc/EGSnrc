@@ -2632,6 +2632,9 @@ int Cavity_Application::initScoring() {
         for(int j=0; j<ngeom; j++) {
             do_charge[j] = false;
             geoms[j] = geometries[j]; //geoms[j]->ref();
+            // Reads the densities of an egsphant file. This was already done
+            // for the simulation geometry, but not for the other geometries.
+            geoms[j]->finishInitialization();
             calc_names[j] = cnames[j];
             mass[j] = cavity_masses[j];
             transforms[j] = transformations[j];
