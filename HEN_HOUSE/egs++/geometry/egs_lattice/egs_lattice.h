@@ -501,7 +501,7 @@ public:
     };
 
     bool hasRhoScaling() override {
-        if (has_rho_scaling) {
+        if (has_rho_scaling || rho_scaling_known) {
             return has_rho_scaling;
         }
 
@@ -520,6 +520,7 @@ public:
     void finishInitialization() override {
         sub->finishInitialization();
         base->finishInitialization();
+        keepRhoScaling();
     };
 
     virtual void getLabelRegions(const string &str, vector<int> &regs, bool sanitize=true);

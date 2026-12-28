@@ -351,7 +351,7 @@ public:
     };
 
     bool hasRhoScaling() override {
-        if (has_rho_scaling) {
+        if (has_rho_scaling || rho_scaling_known) {
             return has_rho_scaling;
         }
 
@@ -370,6 +370,7 @@ public:
         for (int j=0; j<ng; j++) {
             g[j]->finishInitialization();
         }
+        keepRhoScaling();
     };
 
     virtual int getGlobalRegionOffset(const string geomName);

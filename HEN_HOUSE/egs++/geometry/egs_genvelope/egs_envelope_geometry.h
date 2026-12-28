@@ -565,7 +565,7 @@ public:
     };
 
     bool hasRhoScaling() override {
-        if (has_rho_scaling) {
+        if (has_rho_scaling || rho_scaling_known) {
             return has_rho_scaling;
         }
 
@@ -585,6 +585,7 @@ public:
             geometries[j]->finishInitialization();
         }
         g->finishInitialization();
+        keepRhoScaling();
     };
 
     int getMaxStep() const {
@@ -782,7 +783,7 @@ public:
     };
 
     bool hasRhoScaling() override {
-        if (has_rho_scaling) {
+        if (has_rho_scaling || rho_scaling_known) {
             return has_rho_scaling;
         }
 
@@ -802,6 +803,7 @@ public:
             geometries[j]->finishInitialization();
         }
         g->finishInitialization();
+        keepRhoScaling();
     };
 
 
