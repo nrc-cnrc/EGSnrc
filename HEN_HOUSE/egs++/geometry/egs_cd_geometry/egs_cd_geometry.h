@@ -650,8 +650,20 @@ public:
                 // forward (a glancing hit thinner than the tolerance) is not
                 // entering: letting it in would make it step in and out of the
                 // geometry forever with zero-length steps.
-                bool leaving = ixnew < 0 && tb <= boundaryTolerance;
-                if (!leaving && ixnew_neg < 0 && tb_neg <= boundaryTolerance) {       // (b) is true
+                //
+                // A particle that grazes the surface can be further from it than
+                // boundaryTolerance along its track, both when it enters and when
+                // it has just left. Then it is entering if it is closer to the
+                // surface looking back, and leaving if it is closer to it going
+                // forward.
+                bool leaving = ixnew < 0 && (tb <= boundaryTolerance ||
+                                             (tb <= tb_neg && onSurface(ixold,x,tb)));
+                // how far the exit may be in the checks below
+                EGS_Float tleave = boundaryTolerance;
+                if (leaving && tb > boundaryTolerance) {
+                    tleave += tb;
+                }
+                if (!leaving && ixnew_neg < 0 && onSurface(ixold,x,tb_neg)) {         // (b) is true
                     t = 0;
                     if (newmed) {
                         *newmed = g[ibase] ? g[ibase]->medium(icd) : bg->medium(ibase);
@@ -669,7 +681,7 @@ public:
                 EGS_Float t1=veryFar, t2 = veryFar;
                 int ibase_n, ic_n=0;
                 ibase_n = bg->howfar(ibase,x,u,t1);
-                if (ibase_n < 0 && t1 < boundaryTolerance) {
+                if (ibase_n < 0 && t1 < tleave) {
                     // Yes we do => we assume that it was a roundoff problem
                     // and in reality the particle was outside the base geometry.
                     // We then check if it will enter the base geometry.
@@ -692,7 +704,7 @@ public:
                 // distance.
                 if (g[ibase]) {
                     ic_n = g[ibase]->howfar(icd,x,u,t2);
-                    if (ic_n < 0 && t2 < boundaryTolerance) {
+                    if (ic_n < 0 && t2 < tleave) {
                         // Yes we do => we assume that it was a roundoff problem
                         // and in reality the particle was outside the inscribed geometry.
                         // We move to the boundary and check again the base geometry.

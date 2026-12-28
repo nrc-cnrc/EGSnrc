@@ -1841,6 +1841,7 @@ public:
                         // outside its outer cone, or on it (within
                         // boundaryTolerance of it along the direction of motion).
                         int ir_in = isWhere(il,x);
+                        bool leaving = false;
                         if (ir_in >= 0) {
                             EGS_Float tback = veryFar;
                             EGS_Vector nback;
@@ -1862,7 +1863,13 @@ public:
                                     nback = a*dir;
                                 }
                             }
-                            if (iback < 0 && tback <= boundaryTolerance) {
+                            // A particle that has just left and grazes the
+                            // surface can be further than boundaryTolerance from
+                            // it along its track.
+                            leaving = isc_new < 0 && tc <= tback &&
+                                      onSurface(il*nmax+ir_in,x,tc);
+                            if (!leaving && iback < 0 &&
+                                    onSurface(il*nmax+ir_in,x,tback)) {
                                 t = 0;
                                 if (newmed) {
                                     *newmed = cones[il][ir_in]->medium(0);
@@ -1873,12 +1880,14 @@ public:
                                 return il*nmax+ir_in;
                             }
                         }
-                        egsWarning("EGS_ConeStack::howfar: called from the outside"
-                                   " but I find x=(%g,%g,%g) to be inside\n", x.x,x.y,x.z);
-                        egsWarning("layer=%d distance to planes=%g\n",il,tp);
-                        egsWarning("distance to outer cone=%g\n",tc);
-                        error_flag = 1;
-                        return ireg;
+                        if (!leaving) {
+                            egsWarning("EGS_ConeStack::howfar: called from the outside"
+                                       " but I find x=(%g,%g,%g) to be inside\n", x.x,x.y,x.z);
+                            egsWarning("layer=%d distance to planes=%g\n",il,tp);
+                            egsWarning("distance to outer cone=%g\n",tc);
+                            error_flag = 1;
+                            return ireg;
+                        }
                     }
                 }
             }
