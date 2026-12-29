@@ -609,10 +609,11 @@ public:
 
                 // Leaves CV?
                 if (inside_cv && !is_sensitive[ig][ireg]) {
-                    // Does it re-enter CV?
+                    // Does it re-enter CV? newmed has to remain the medium
+                    // of ireg, not that of the FD geometry
                     tstep = TSTEP_MAX;
                     if (fd_geom->isInside(x) ||
-                            fd_geom->howfar(-1,x,u,tstep,&newmed)>= 0) {
+                            fd_geom->howfar(-1,x,u,tstep)>= 0) {
                         re_enters_cv = true;
                     }
                     break;
