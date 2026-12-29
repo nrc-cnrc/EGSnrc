@@ -1396,11 +1396,11 @@ extern __extc__ void egsHowfar() {
 #endif
     if (inew != ireg) {
         the_epcont->irnew = inew+2;
-        the_useful->medium_new = newmed+1;
+        // howfar() does not always set newmed when the particle leaves the geometry
+        the_useful->medium_new = inew < 0 ? 0 : newmed+1;
         app->enterNewRegion();
         if (inew < 0) {
             the_epcont->idisc = -1; // i.e. discard after the step.
-            the_useful->medium_new = 0;
         }
     }
 }
