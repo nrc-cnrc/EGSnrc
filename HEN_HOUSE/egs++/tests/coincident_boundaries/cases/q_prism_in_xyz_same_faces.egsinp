@@ -1,0 +1,43 @@
+# A closed prism with its sides and its ends on boundaries of the phantom.
+:start geometry definition:
+    :start geometry:
+        name = phantom
+        library = egs_ndgeometry
+        type = EGS_XYZGeometry
+        x-planes = -10 -0.1 -0.05 0 0.05 0.1 10
+        y-planes = -10 -0.1 -0.05 0 0.05 0.1 10
+        z-planes = -10 -0.3 -0.2 0 0.2 0.3 10
+        :start media input:
+            media = WATER
+        :stop media input:
+    :stop geometry:
+    :start geometry:
+        name = seed
+        library = egs_prism
+        type = EGS_PrismZ
+        closed = -0.2 0.2
+        points = 0.05 0.05  -0.05 0.05  -0.05 -0.05  0.05 -0.05
+        :start media input:
+            media = STEEL
+        :stop media input:
+    :stop geometry:
+    :start geometry:
+        name = final
+        library = egs_genvelope
+        base geometry = phantom
+        inscribed geometries = seed
+    :stop geometry:
+    simulation geometry = final
+:stop geometry definition:
+:start test:
+    layers = seed phantom
+    n rays = 200000
+    seed = 1
+    centre = 0 0 0
+    target box = 0.08 0.08 0.3
+    start radius = 1.0
+    max distance = 3.0
+    inside fraction = 0.5
+    tolerance = 1e-7
+    dump = 3
+:stop test:

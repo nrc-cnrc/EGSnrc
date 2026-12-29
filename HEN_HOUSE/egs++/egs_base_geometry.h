@@ -923,6 +923,47 @@ protected:
     /*! \brief Boundary tolerance for geometries that need it */
     EGS_Float boundaryTolerance, halfBoundaryTolerance;
 
+    /*! \brief Is \a x, in region \a ireg, on the surface that is a distance
+     * \a d away along the direction of motion?
+     *
+     * This is so if \a d is not larger than boundaryTolerance. A particle
+     * that grazes the surface can be further from it along its track, and
+     * still be on it: then the perpendicular distance decides. The limit on
+     * \a d keeps a position that is well inside from being taken for one on
+     * the surface because it is next to another boundary. */
+    bool onSurface(int ireg, const EGS_Vector &x, EGS_Float d) {
+        return d <= boundaryTolerance ||
+               (d*d <= boundaryTolerance && hownear(ireg,x) <= boundaryTolerance);
+    };
+
+    /*! \brief Does a particle that is taken to be outside enter the geometry
+     * at \a x, where isWhere() gives the region \a ireg?
+     *
+     * For howfar() of the derived classes. A particle can be stopped exactly
+     * on the surface of a geometry before it has entered it, because another
+     * geometry has a boundary at the same place (e.g. the envelope that this
+     * geometry is inscribed in). It is then outside, but isWhere() can find it
+     * inside. It enters if it is on the surface looking back along \a u, and
+     * does not leave again at once. If \a normal is not null, it is set to the
+     * normal of the surface. */
+    bool entersHere(int ireg, const EGS_Vector &x, const EGS_Vector &u,
+                    EGS_Vector *normal = 0) {
+        EGS_Float tback = veryFar, tleave = veryFar;
+        EGS_Vector n;
+        if (howfar(ireg,x,u*(-1),tback,0,normal ? &n : 0) >= 0 ||
+                !onSurface(ireg,x,tback)) {
+            return false;
+        }
+        if (howfar(ireg,x,u,tleave) < 0 &&
+                (tleave <= boundaryTolerance || tleave <= tback)) {
+            return false;
+        }
+        if (normal) {
+            *normal = n*(-1);
+        }
+        return true;
+    };
+
     /*! \brief Set to non-zero status if a geometry problem is encountered */
     static int       error_flag;
 

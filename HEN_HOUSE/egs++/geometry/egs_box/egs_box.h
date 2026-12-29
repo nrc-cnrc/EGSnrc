@@ -338,6 +338,14 @@ public:
                 return 0;
             }
         }
+        // The particle may be on a face that it has not crossed yet.
+        if (isInside(x) && entersHere(0,x,u,normal)) {
+            t = 0;
+            if (newmed) {
+                *newmed = med;
+            }
+            return 0;
+        }
         return -1;
     };
 

@@ -1,0 +1,54 @@
+# The cylinder of case o in a union, moved to its place by a transformation, as
+# in the models of several seeds.
+:start geometry definition:
+    :start geometry:
+        name = phantom
+        library = egs_rz
+        radii = 0.01 0.02 0.03 0.04 0.05 0.06 0.08 0.1 40
+        z-planes = -40 -0.3 -0.2 -0.1 0 0.1 0.2 0.3 40
+        :start media input:
+            media = WATER
+        :stop media input:
+    :stop geometry:
+    :start geometry:
+        name = cylinder
+        library = egs_rz
+        radii = 0.03 0.05
+        z-planes = -0.1 0.3
+        :start media input:
+            media = STEEL
+        :stop media input:
+    :stop geometry:
+    :start geometry:
+        name = moved
+        library = egs_gtransformed
+        my geometry = cylinder
+        :start transformation:
+            translation = 0 0 -0.1
+        :stop transformation:
+    :stop geometry:
+    :start geometry:
+        name = seed
+        library = egs_gunion
+        geometries = moved
+    :stop geometry:
+    :start geometry:
+        name = final
+        library = egs_genvelope
+        base geometry = phantom
+        inscribed geometries = seed
+    :stop geometry:
+    simulation geometry = final
+:stop geometry definition:
+:start test:
+    layers = seed phantom
+    n rays = 200000
+    seed = 1
+    centre = 0 0 0
+    target box = 0.08 0.08 0.3
+    start radius = 1.0
+    max distance = 3.0
+    inside fraction = 0.5
+    tolerance = 1e-7
+    dump = 3
+:stop test:

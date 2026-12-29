@@ -1,0 +1,78 @@
+# A CD geometry with a spherical base and boundary tolerance = 1e-6. The sphere inscribed in the
+# first base region ends 5e-7 cm short of the base boundary, so a particle leaving it is within
+# the tolerance of the next base region and is handed over to it: to the geometry inscribed there
+# (n) or, in the companion case n0, to the bare base region.
+# The path tolerance is loosened: a grazing chord through a shell as thick as the boundary
+# tolerance is up to 6e-4 cm long.
+
+:start geometry definition:
+    :start geometry:
+        name = phantom
+        library = egs_spheres
+        type = EGS_cSpheres
+        midpoint = 0 0 0
+        radii = 5
+        :start media input:
+            media = WATER
+        :stop media input:
+    :stop geometry:
+    :start geometry:
+        name = base
+        library = egs_spheres
+        type = EGS_cSpheres
+        midpoint = 0 0 0
+        radii = 0.04 0.06
+        :start media input:
+            media = WATER SHELL
+            set medium = 1 1
+        :stop media input:
+    :stop geometry:
+    :start geometry:
+        name = core
+        library = egs_spheres
+        type = EGS_cSpheres
+        midpoint = 0 0 0
+        radii = 0.0399995
+        :start media input:
+            media = CORE
+        :stop media input:
+    :stop geometry:
+    :start geometry:
+        name = shells
+        library = egs_spheres
+        type = EGS_cSpheres
+        midpoint = 0 0 0
+        radii = 0.05 0.06
+        :start media input:
+            media = INNER SHELL
+            set medium = 1 1
+        :stop media input:
+    :stop geometry:
+    :start geometry:
+        name = seed
+        library = egs_cdgeometry
+        base geometry = base
+        set geometry = 0 core
+        set geometry = 1 shells
+        boundary tolerance = 1e-6
+    :stop geometry:
+    :start geometry:
+        name = final
+        library = egs_genvelope
+        base geometry = phantom
+        inscribed geometries = seed
+    :stop geometry:
+    simulation geometry = final
+:stop geometry definition:
+:start test:
+    layers = core shells phantom
+    n rays = 1000000
+    seed = 1
+    centre = 0 0 0
+    target box = 0.06 0.06 0.06
+    start radius = 0.3
+    max distance = 0.6
+    inside fraction = 0.5
+    tolerance = 1e-3
+    dump = 3
+:stop test:

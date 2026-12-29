@@ -194,6 +194,14 @@ public:
                EGS_Float &t, int *newmed = 0, EGS_Vector *normal = 0) {
         EGS_2DVector v;
         EGS_2DVector *pv = normal ? &v : 0;
+        // The particle may be on a side or an end that it has not crossed yet.
+        if (ireg < 0 && isInside(x) && entersHere(0,x,u,normal)) {
+            t = 0;
+            if (newmed) {
+                *newmed = med;
+            }
+            return 0;
+        }
         if (open) {
             bool hit = p->howfar2D(ireg == 0 ? true : false,x,u,t,pv);
             if (!hit) {
