@@ -3022,7 +3022,7 @@ int EGS_CBCT::finishSimulation() {
     io_flag = 1;
     final_job = true;
     describeUserCode(); describeSimulation();
-    err = combineResults(); if (egsdat) outputData();
+    err = combineResults(); if (egsdat) closeDataFiles(outputData() == 0);
     if( err ) return err;
     run->finishSimulation();
     outputResults();

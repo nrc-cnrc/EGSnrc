@@ -376,19 +376,30 @@ protected:
 
      watcher jobs = job_i,..., job_j
 
-   - If requested, a run-completion check can be made every cycle
+   - By default, a run-completion check is made every cycle
      by checking that the number of *.egsdat files equals the number
      of parallel jobs submitted. This could speed things up by not having
      to wait for all checking cycles. However, it could also be the case
      that some jobs might have failed, in which case, after the checking
      cycles complete, only the available *.egsdat files will be combined.
 
-     This option can be set via the 'run control' input block using:
+     This option can be changed via the 'run control' input block using:
 
-     check jobs completed = yes|no # default is 'no'
+     check jobs completed = yes|no # default is 'yes'
 
-     When this option is enabled, each job erases at the beginning of the run
-     its corresponding *.egsdat file if it exists.
+     When this option is enabled, the *.egsdat file of an earlier run of a job
+     is not left with the output files while the job runs. If the calculation
+     is 'first', the job erases it at the beginning of the run. If the
+     calculation is 'resume', the job reads it and then moves it to its working
+     directory until the job ends. If the job is killed or ends with an error,
+     its results are there, and the file has to be moved back to resume the job
+     again. If the job was killed while it wrote this file, the results before
+     this batch are in the file with the additional extension '.previous'.
+
+     A job that has not started yet still has its earlier *.egsdat file with the
+     output files and is counted as finished. If the 'watcher' job ends before
+     this, combine the results again with 'calculation = combine' once all jobs
+     have finished.
 
 */
 

@@ -492,6 +492,16 @@ int EGS_Application::outputData() {
     ofile = egsJoinPath(ofile,output_file);
     ofile += ".egsdat";
     */
+    /* The file of the previous batch, or of an earlier run that is resumed, can
+       be the only one with these results. Keep it until the new file is
+       complete, see closeDataFiles().
+     */
+#ifdef WIN32
+    if (ifstream(ofile.c_str()).good()) {
+        remove((ofile + ".previous").c_str()); // rename does not replace a file
+    }
+#endif
+    rename(ofile.c_str(),(ofile + ".previous").c_str());
     data_out = new ofstream(ofile.c_str());
     if (!(*data_out)) {
         egsWarning("EGS_Application::outputData: failed to open %s "
@@ -556,6 +566,36 @@ int EGS_Application::readData() {
         }
     }
     return 0;
+}
+
+bool EGS_Application::closeDataFiles(bool complete) {
+    if (data_in) {
+        delete data_in;
+        data_in = 0;
+    }
+    if (!data_out) {
+        return true;
+    }
+
+    data_out->flush();
+    bool written = complete && data_out->good();
+    delete data_out;
+    data_out = 0;
+
+    const string file = constructIOFileName(".egsdat",true);
+    const string previous = file + ".previous";
+    if (written) {
+        remove(previous.c_str());
+        return true;
+    }
+    egsWarning("\n\nThe results could not be written to\n%s\n",file.c_str());
+    if (ifstream(previous.c_str()).good()) {
+        remove(file.c_str());
+        if (rename(previous.c_str(),file.c_str()) == 0) {
+            egsWarning("The file has the results of the previous batch or run.\n");
+        }
+    }
+    return false;
 }
 
 void EGS_Application::resetCounter() {
@@ -1067,8 +1107,7 @@ int EGS_Application::finishSimulation() {
     }
 
     if (data_out) {
-        delete data_out;
-        data_out = 0;
+        closeDataFiles();
         /*
         #ifdef WIN32
         string dfile = egsJoinPath(app_dir,run_dir);
