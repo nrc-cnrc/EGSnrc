@@ -50,14 +50,17 @@
 * Initialization
 *
 * Given a file name header_file of length hf_length, initialize a
-* new IAEA particle source, assign an unique source_ID to it and return
-* this Id in result. Don’t assume header_file is null-terminated as the
-* function may be called from a Fortran program.
+* new IAEA particle source, assign an unique Id to it and return this
+* Id in source_ID (its value on input is not used). Don’t assume
+* header_file is null-terminated as the function may be called from a
+* Fortran program.
 * The need for an Id arises from the fact that some applications may
 * want to use several IAEA sources at once. The implementation must therefore
 * maintain a list of already initialized sources.
 * If an error occures (e.g. header file does not exist, there are errors
-* in the header file, etc.), assign a negative number to result.
+* in the header file, etc.), assign a negative number to result and -1 to
+* source_ID. At most MAX_NUM_SOURCES sources can be open at once: result is
+* -98 if there is no room for another one.
 * (one may want to specify a list of error codes so that the application
 * knows what went wrong). This function *must* be called before using
 * any of the following functions for a given source id.

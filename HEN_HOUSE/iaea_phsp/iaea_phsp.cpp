@@ -70,18 +70,51 @@ using namespace std;
 static iaea_header_type *p_iaea_header[MAX_NUM_SOURCES];
 static iaea_record_type *p_iaea_record[MAX_NUM_SOURCES];
 
+// The id of a source is its index in these arrays. An index is in use from
+// the time iaea_new_source() gives it to a source until the source is
+// destroyed, or fails to open. None is in use at first.
+static int __iaea_source_used[MAX_NUM_SOURCES];
+
+// Is there a source with this id ?
+static bool source_exists(IAEA_I32 id) {
+   return id >= 0 && id < MAX_NUM_SOURCES && __iaea_source_used[id];
+}
+
+// Close the files of a source (which may have failed to open), deallocate its
+// memory and make its id available for another source.
+static void release_source(IAEA_I32 id) {
+   if( p_iaea_header[id] ) {
+       if( p_iaea_header[id]->fheader ) fclose(p_iaea_header[id]->fheader);
+       free(p_iaea_header[id]);
+       p_iaea_header[id] = NULL;
+   }
+   if( p_iaea_record[id] ) {
+       if( p_iaea_record[id]->p_file ) fclose(p_iaea_record[id]->p_file);
+       free(p_iaea_record[id]);
+       p_iaea_record[id] = NULL;
+   }
+   __iaea_source_used[id] = false;
+}
+
+static void open_source(const IAEA_I32 *source_ID, char *header_file,
+                        const IAEA_I32 *access, IAEA_I32 *result,
+                        int hf_length);
+
 /************************************************************************
 * Initialization
 *
 * Given a file name header_file of length hf_length, initialize a
 * new IAEA particle source, assign an unique Id to it and return this
-* Id in result. Dont assume header_file is null-terminated as the
-* function may be called from a Fortran program.
+* Id in source_ID (its value on input is not used). Dont assume
+* header_file is null-terminated as the function may be called from a
+* Fortran program.
 * The need for an Id arises from the fact that some applications may
 * want to use several IAEA sources at once. The implementation must therefore
 * maintain a list of already initialized sources.
 * If an error occures (e.g. header file does not exist, there are errors
-* in the header file, etc.), assign a negative number to result.
+* in the header file, etc.), assign a negative number to result and -1 to
+* source_ID. At most MAX_NUM_SOURCES sources can be open at once: result is
+* -98 if there is no room for another one.
 * (one may want to specify a list of error codes so that the application
 * knows what went wrong). This function *must* be called before using
 * any of the following functions for a given source id.
@@ -91,9 +124,6 @@ static iaea_record_type *p_iaea_record[MAX_NUM_SOURCES];
 * access = 3 => opening file for appending/updating
 *
 ***********************************************************************/
-
-static int __iaea_source_used[MAX_NUM_SOURCES];
-static int __iaea_n_source = 0;
 
 IAEA_EXTERN_C IAEA_EXPORT
 void iaea_new_source(IAEA_I32 *source_ID, char *header_file,
@@ -114,24 +144,28 @@ void iaea_new_source(IAEA_I32 *source_ID, char *header_file,
        *result = -101 ; *source_ID = -1; return;
    } // String length < 1
 
-   if( !__iaea_n_source ) { // called for the first time
-       for(int j=0; j<MAX_NUM_SOURCES; j++) __iaea_source_used[j] = false;
-   }
-   int sid=-1;
-   // do we have a spare spot in the arrays ?
-   // (e.g. because a source was destroyed)
-   for(int j=0; j<__iaea_n_source; j++) {
-       if( !__iaea_source_used[j] ) { sid = j; break; }
-   }
-   if( sid < 0 ) {
-       // so, we don't => increase source count and check if
-       // space left in arrays.
-       if( ++__iaea_n_source >= MAX_NUM_SOURCES ) {
-           *result = -98; *source_ID = -1; return;
-       }
-       sid = __iaea_n_source-1; *source_ID = sid;
-   }
+   // take the first spot in the arrays that is not in use
+   int sid = 0;
+   while( sid < MAX_NUM_SOURCES && __iaea_source_used[sid] ) sid++;
+   if( sid == MAX_NUM_SOURCES ) {
+       *result = -98; *source_ID = -1; return;
+   } // No space left in the arrays
    __iaea_source_used[sid] = true;
+   *source_ID = sid;
+
+   open_source(source_ID, header_file, access, result, hf_length);
+
+   if( *result < 0 ) { // failed: do not keep the spot
+       release_source(sid);
+       *source_ID = -1;
+   }
+}
+
+// Open the files of a new source, whose spot in the arrays is source_ID. If
+// result is negative, the source may be open only in part.
+static void open_source(const IAEA_I32 *source_ID, char *header_file,
+                        const IAEA_I32 *access, IAEA_I32 *result,
+                        int hf_length) {
 
    //int ilen = strlen(header_file);
    // the above requires a null-terminated string, which may not be
@@ -280,7 +314,7 @@ void iaea_get_max_particles(const IAEA_I32 *id, const IAEA_I32 *type,
                                   IAEA_I64 *n_particle)
 {
       // No header found
-      if(p_iaea_header[*id]->fheader == NULL) {*n_particle = -1; return;}
+      if(!source_exists(*id)) {*n_particle = -1; return;}
 
       int file_type = p_iaea_header[*id]->file_type;
 
@@ -340,7 +374,7 @@ IAEA_EXTERN_C IAEA_EXPORT
 void iaea_get_maximum_energy(const IAEA_I32 *id, IAEA_Float *Emax)
 {
       // No header found
-      if(p_iaea_header[*id]->fheader == NULL) {*Emax = -1.f; return;}
+      if(!source_exists(*id)) {*Emax = -1.f; return;}
 
       int file_type = p_iaea_header[*id]->file_type;
 
@@ -383,7 +417,7 @@ void iaea_get_extra_numbers(const IAEA_I32 *id, IAEA_I32 *n_extra_float,
                                           IAEA_I32 *n_extra_int)
 {
       // No header found
-      if(p_iaea_header[*id]->fheader == NULL)
+      if(!source_exists(*id))
             {*n_extra_float = *n_extra_int = -1; return;}
 
       *n_extra_float = p_iaea_header[*id]->record_contents[7];
@@ -428,7 +462,7 @@ void iaea_set_extra_numbers(const IAEA_I32 *id, IAEA_I32 *n_extra_float,
                                   IAEA_I32 *n_extra_int)
 {
       // No header found
-      if(p_iaea_header[*id]->fheader == NULL) return;
+      if(!source_exists(*id)) return;
 
       p_iaea_header[*id]->record_contents[7] = *n_extra_float;
       p_iaea_header[*id]->record_contents[8] = *n_extra_int;
@@ -496,7 +530,7 @@ void iaea_set_type_extralong_variable(const IAEA_I32 *id,
                                             IAEA_I32 *type)
 {
    // No header found
-   if(p_iaea_header[*id]->fheader == NULL) {*type = -1; return;}
+   if(!source_exists(*id)) {*type = -1; return;}
 
    if((*index < 0) || (*index >= NUM_EXTRA_LONG) ) {*type = -2; return;}
 
@@ -564,7 +598,7 @@ void iaea_set_type_extrafloat_variable(const IAEA_I32 *id,
                                              IAEA_I32 *type)
 {
    // No header found
-   if(p_iaea_header[*id]->fheader == NULL) {*type = -1; return;}
+   if(!source_exists(*id)) {*type = -1; return;}
 
    if((*index < 0) || (*index >= NUM_EXTRA_FLOAT) ) {*type = -2; return;}
 
@@ -641,7 +675,7 @@ void iaea_get_type_extra_variables(const IAEA_I32 *id, IAEA_I32 *result,
       IAEA_I32 extralong_types[], IAEA_I32 extrafloat_types[])
 {
       // No header found
-      if(p_iaea_header[*id]->fheader == NULL) {*result = -1; return;}
+      if(!source_exists(*id)) {*result = -1; return;}
 
       for (int i=0;i<p_iaea_header[*id]->record_contents[8];i++ )
           extralong_types[i] = p_iaea_header[*id]->extralong_contents[i];
@@ -698,7 +732,7 @@ void iaea_set_constant_variable(const IAEA_I32 *id, const IAEA_I32 *index,
                                                IAEA_Float *constant)
 {
       // No header found
-      if(p_iaea_header[*id]->fheader == NULL) {*constant = -1.f; return;}
+      if(!source_exists(*id)) {*constant = -1.f; return;}
 
       if((*index < 0) || (*index > 6) ) {*constant = -2.f; return;}
 
@@ -757,7 +791,7 @@ void iaea_get_constant_variable(const IAEA_I32 *id, const IAEA_I32 *index,
 {
       *result=0;
       // No header found
-      if(p_iaea_header[*id]->fheader == NULL) {*result = -1; return;}
+      if(!source_exists(*id)) {*result = -1; return;}
 
       if((*index < 0) || (*index > 6) ) {*result = -2; return;}
 
@@ -804,7 +838,7 @@ IAEA_EXTERN_C IAEA_EXPORT
 void iaea_get_used_original_particles(const IAEA_I32 *id, IAEA_I64 *n_indep_particles)
 {
       // No header found
-      if(p_iaea_header[*id]->fheader == NULL) {*n_indep_particles = -1; return;}
+      if(!source_exists(*id)) {*n_indep_particles = -1; return;}
 
       // (Number of electron histories for linacs)
       *n_indep_particles = p_iaea_header[*id]->read_indep_histories;
@@ -839,7 +873,7 @@ void iaea_get_total_original_particles(const IAEA_I32 *id,
                                        IAEA_I64 *number_of_original_particles)
 {
       // No header found
-      if(p_iaea_header[*id]->fheader == NULL)
+      if(!source_exists(*id))
           {*number_of_original_particles = -1; return;}
 
       *number_of_original_particles = p_iaea_header[*id]->orig_histories;
@@ -880,7 +914,7 @@ void iaea_set_total_original_particles(const IAEA_I32 *id,
                                        IAEA_I64 *number_of_original_particles)
 {
       // No header found
-      if(p_iaea_header[*id]->fheader == NULL)
+      if(!source_exists(*id))
             {*number_of_original_particles = -1; return;}
 
       // Bug corrected, RCN, dec. 2006
@@ -927,7 +961,7 @@ void iaea_set_parallel(const IAEA_I32 *id, const IAEA_I32 *i_parallel,
                        const IAEA_I32 *i_chunk, const IAEA_I32 *n_chunk,
                                        IAEA_I32 *result)
 {
-   if(p_iaea_header[*id]->fheader == NULL) {*result = -1; return;}
+   if(!source_exists(*id)) {*result = -1; return;}
    if(*n_chunk <= 0) {*result = -2; return;}
    if( (*i_chunk < 1) || (*i_chunk > *n_chunk) ) {*result = -3; return;}
 
@@ -1024,7 +1058,7 @@ IAEA_EXTERN_C IAEA_EXPORT
 void iaea_check_file_size_byte_order(const IAEA_I32 *id,
                                        IAEA_I32 *result)
 {
-   if(p_iaea_header[*id]->fheader == NULL) {*result = -1; return;}
+   if(!source_exists(*id)) {*result = -1; return;}
 
    int machine_byte_order = check_byte_order();
 
@@ -1103,7 +1137,7 @@ IAEA_EXTERN_C IAEA_EXPORT
 void iaea_set_record(const IAEA_I32 *id, const IAEA_I64 *record_num,
                                        IAEA_I32 *result)
 {
-   if(p_iaea_header[*id]->fheader == NULL) {*result = -1; return;}
+   if(!source_exists(*id)) {*result = -1; return;}
    if(*record_num <= 0) {*result = -2; return;}
    if(*record_num > p_iaea_header[*id]->nParticles+1) {*result = -3; return;}
 
@@ -1183,6 +1217,9 @@ IAEA_Float *w,  /* direction in cartesian coordinates*/
 IAEA_Float *extra_floats,
 IAEA_I32 *extra_ints)
 {
+      // No source found
+      if(!source_exists(*id)) {*n_stat = -1; return;}
+
       if(feof(p_iaea_record[*id]->p_file)) {
          *n_stat = -2;
          rewind (p_iaea_record[*id]->p_file);
@@ -1349,6 +1386,8 @@ const IAEA_Float *w,  /* direction in cartesian coordinates*/
 const IAEA_Float *extra_floats,
 const IAEA_I32 *extra_ints)
 {
+      // No source found
+      if(!source_exists(*id)) {*n_stat = -1; return;}
 
       iaea_record_type *p = p_iaea_record[*id];
 
@@ -1470,26 +1509,17 @@ const IAEA_I32 *extra_ints)
 IAEA_EXTERN_C IAEA_EXPORT
 void iaea_destroy_source(const IAEA_I32 *source_ID, IAEA_I32 *result)
 {
-   if(*source_ID > MAX_NUM_SOURCES) { *result = -98 ; return;} // Too big phsp ID
+   if(*source_ID >= MAX_NUM_SOURCES) { *result = -98 ; return;} // Too big phsp ID
    if(*source_ID < 0)               { *result = -97 ; return;} // wrong ID number
 
-   if(p_iaea_header[*source_ID]->fheader == NULL) {*result = -1; return;}
+   if(!source_exists(*source_ID)) {*result = -1; return;}
 
   /* Write an IAEA header */
    // For read-only files nothing happens
    p_iaea_header[*source_ID]->write_header();
 
-   // Closing header file
-   fclose(p_iaea_header[*source_ID]->fheader);
-   // Deallocating IAEA phsp header
-   free(p_iaea_header[*source_ID]);
-
-   // Closing phsp file
-   fclose(p_iaea_record[*source_ID]->p_file);
-   // Deallocating IAEA record
-   free(p_iaea_record[*source_ID]);
-
-   __iaea_source_used[*source_ID] = false;
+   // Closing the files and deallocating the IAEA phsp header and record
+   release_source(*source_ID);
 
    *result = 1; // Return OK
 
@@ -1519,7 +1549,7 @@ void IAEA_DESTROY_SOURCE__(const IAEA_I32 *source_ID, IAEA_I32 *result)
 IAEA_EXTERN_C IAEA_EXPORT
 void iaea_print_header(const IAEA_I32 *source_ID, IAEA_I32 *result)
 {
-   if(p_iaea_header[*source_ID]->fheader == NULL) {*result = -1; return;}
+   if(!source_exists(*source_ID)) {*result = -1; return;}
 
   /* Print current IAEA header for source id */
    p_iaea_header[*source_ID]->print_header();
@@ -1553,8 +1583,8 @@ IAEA_EXTERN_C IAEA_EXPORT
 void iaea_copy_header(const IAEA_I32 *source_ID,
                                 const IAEA_I32 *destiny_ID, IAEA_I32 *result)
 {
-   if(p_iaea_header[*source_ID]->fheader == NULL) {*result = -1; return;}
-   if(p_iaea_header[*destiny_ID]->fheader == NULL) {*result = -1; return;}
+   if(!source_exists(*source_ID)) {*result = -1; return;}
+   if(!source_exists(*destiny_ID)) {*result = -1; return;}
 
    // Selective copy of string variables
 
@@ -1670,7 +1700,7 @@ void IAEA_COPY_HEADER__(const IAEA_I32 *source_ID,
 IAEA_EXTERN_C IAEA_EXPORT
 void iaea_update_header(const IAEA_I32 *source_ID, IAEA_I32 *result)
 {
-   if(p_iaea_header[*source_ID]->fheader == NULL) {*result = -1; return;}
+   if(!source_exists(*source_ID)) {*result = -1; return;}
 
   /* Write an IAEA header */
    // For read-only files nothing happens
