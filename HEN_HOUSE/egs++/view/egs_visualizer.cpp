@@ -773,7 +773,7 @@ EGS_Vector EGS_PrivateVisualizer::getColor(const EGS_Vector &x,
     }
     do {
         EGS_Vector  n;
-        int imed_new;
+        int imed_new = -1; // not always set by howfar() when the ray leaves the geometry
         t = tleft;
 
         int inew = g->howfar(ireg,xs,u,t,&imed_new,&n);
