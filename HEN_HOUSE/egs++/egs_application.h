@@ -588,6 +588,22 @@ public:
     */
     virtual int  readData();
 
+    /*! \brief Close the data files opened by readData() and outputData().
+
+     These functions leave the files open, so that derived classes can read
+     their additional data from #data_in and write it to #data_out. The run
+     control object calls this function once all the data were read or written:
+     the end of a file is only written when it is closed, and an open file
+     cannot be moved on Windows. An application that calls outputData() itself
+     must call this function after it.
+
+     outputData() keeps the earlier *.egsdat file with the additional extension
+     '.previous'. This function deletes it if the new file is complete.
+     Otherwise, i.e. if the data could not be written or \a complete is
+     \c false, it puts the earlier file back and returns \c false.
+    */
+    bool closeDataFiles(bool complete = true);
+
     /*! \brief Returns a pointer to the EGS_Input object containing the
       user input to the application found in the input file.
     */

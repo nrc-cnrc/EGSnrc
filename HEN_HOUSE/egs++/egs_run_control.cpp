@@ -241,6 +241,7 @@ bool EGS_RunControl::finishBatch() {
     if (out) {
         egsWarning("\n\noutputData() returned error code %d ?\n",out);
     }
+    app->closeDataFiles(out == 0);
     double sum, sum2, norm, count;
     app->getCurrentResult(sum,sum2,norm,count);
     double f, df;
@@ -332,21 +333,42 @@ EGS_UniformRunControl::EGS_UniformRunControl(EGS_Application *a) :
 
 int EGS_UniformRunControl::startSimulation() {
 
-
-    /* Check run completion based on *egsdat files requires erasing
-       existing files from previous runs.
+    /* The watcher jobs count the *.egsdat files to know how many jobs have
+       finished: the file of an earlier run of this job must not be in the
+       output directory during the simulation.
      */
-    if (check_egsdat) {
-        char buf[512];
-        sprintf(buf,"%s_w%d.egsdat",app->getFinalOutputFile().c_str(), ipar);
-        string datFile = egsJoinPath(app->getAppDir(),buf);
-        if (remove(datFile.c_str()) == 0) {
-            egsWarning("EGS_UniformRunControl: %s deleted\n",
-                       datFile.c_str());
+    const bool counted = check_egsdat && npar > 0 && ipar > 0;
+    const string datFile = app->constructIOFileName(".egsdat",false);
+
+    /* A new simulation does not need the earlier results */
+    if (counted && resume == 0 && remove(datFile.c_str()) == 0) {
+        egsWarning("EGS_UniformRunControl: %s deleted\n",
+                   datFile.c_str());
+    }
+
+    int err = EGS_RunControl::startSimulation();
+
+    /* The simulation continues from the results in the file, which have been
+       read. Move the file to the working directory, where this run writes its
+       own: it is replaced at the end of each batch, and is still there if the
+       run is stopped. It is left in place if the results are only analyzed or
+       combined (err > 0), or could not be read (err < 0).
+     */
+    const string runFile = app->constructIOFileName(".egsdat",true);
+    if (counted && resume != 0 && err == 0 && runFile != datFile) {
+        app->closeDataFiles();
+        if (rename(datFile.c_str(),runFile.c_str()) == 0) {
+            egsInformation("The earlier results were moved to %s\n"
+                           "until this job ends.\n\n",runFile.c_str());
+        }
+        else {
+            egsWarning("\nEGS_UniformRunControl: failed to move %s to\n%s\n"
+                       "A watcher job can count this job as finished before it ends.\n\n",
+                       datFile.c_str(),runFile.c_str());
         }
     }
 
-    return EGS_RunControl::startSimulation();
+    return err;
 }
 
 void EGS_UniformRunControl::describeRCO() {
