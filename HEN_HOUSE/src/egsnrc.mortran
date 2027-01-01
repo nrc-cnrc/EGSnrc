@@ -7863,6 +7863,9 @@ subroutine egs_scale_photon_xsection(imed,fac,which);
 "        = 3 for Pair production
 "        = 4 for photo-absorption
 "  If imed = 0, scaling is done for all media.
+"
+"  The photonuclear cross section is part of 'all cross sections'. It does
+"  not change when only one of the other cross sections is scaled.
 "============================================================================"
 implicit none;
 $INTEGER imed,which;
@@ -7871,7 +7874,8 @@ $declare_max_medium;
 ;COMIN/MEDIA,PHOTIN,EGS-IO/;
 $INTEGER ifirst,ilast,medium,j;
 $LOGICAL has_r;
-$REAL    gle,gmfp,gbr1,gbr2,cohfac,aux,gmfp_old,gbr1_old,gbr2_old,cohfac_old;
+$REAL    gle,gmfp,gbr1,gbr2,cohfac,aux,gmfp_old,gbr1_old,gbr2_old,cohfac_old,
+         pnucfac,pnucfac_old;
 character*8 strings(5);
 data       strings/'photon','Rayleigh','Compton','pair','photo'/;
 
@@ -7901,6 +7905,9 @@ DO medium = ifirst,ilast [
         IF( iraylm(medium) = 1 ) [
             cohfac = cohe0(j,medium) + cohe1(j,medium)*gle;
         ] ELSE [ cohfac = 1; ]
+        IF( iphotonucm(medium) = 1 ) [
+            pnucfac = photonuc0(j,medium) + photonuc1(j,medium)*gle;
+        ] ELSE [ pnucfac = 1; ]
         IF( which = 0 ) [ gmfp = gmfp/fac; ]
         ELSE IF( which = 1 ) [ cohfac = cohfac/(fac*(1-cohfac)+cohfac); ]
         ELSE [
@@ -7918,6 +7925,9 @@ DO medium = ifirst,ilast [
             ]
             gmfp = gmfp/aux;
             cohfac = cohfac*aux/(aux*cohfac + 1 - cohfac);
+            "pnucfac is relative to the sum of pair, Compton and photo, which"
+            "is scaled by aux: keep the photonuclear cross section the same"
+            pnucfac = pnucfac/(pnucfac + (1-pnucfac)/aux);
         ]
         IF( j > 1 ) [
             gmfp1(j-1,medium) = (gmfp - gmfp_old)*ge1(medium);
@@ -7928,8 +7938,11 @@ DO medium = ifirst,ilast [
             gbr20(j-1,medium) = gbr2 - gbr21(j-1,medium)*gle;
             cohe1(j-1,medium) = (cohfac - cohfac_old)*ge1(medium);
             cohe0(j-1,medium) = cohfac - cohe1(j-1,medium)*gle;
+            photonuc1(j-1,medium) = (pnucfac - pnucfac_old)*ge1(medium);
+            photonuc0(j-1,medium) = pnucfac - photonuc1(j-1,medium)*gle;
         ]
         gmfp_old = gmfp; gbr1_old = gbr1; gbr2_old = gbr2; cohfac_old = cohfac;
+        pnucfac_old = pnucfac;
 
     ]
     gmfp1(mge(medium),medium) = gmfp1(mge(medium)-1,medium);
@@ -7940,6 +7953,8 @@ DO medium = ifirst,ilast [
     gbr20(mge(medium),medium) = gbr20(mge(medium)-1,medium);
     cohe1(mge(medium),medium) = cohe1(mge(medium)-1,medium);
     cohe0(mge(medium),medium) = cohe0(mge(medium)-1,medium);
+    photonuc1(mge(medium),medium) = photonuc1(mge(medium)-1,medium);
+    photonuc0(mge(medium),medium) = photonuc0(mge(medium)-1,medium);
 ]
 
 return; end;
