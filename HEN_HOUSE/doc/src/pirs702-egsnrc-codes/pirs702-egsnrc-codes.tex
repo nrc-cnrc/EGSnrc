@@ -4407,12 +4407,15 @@ In addition we have $\lambda_{i+1} > \lambda_i$ and therefore
 only transport from $\lambda_i$ to $\lambda_{i+1}$ is needed to
 get to the interaction site of the $i+1$'st photon from the
 interaction site of the $i$'th photon. When one of the split-photons
-interacts, all resulting scattered photons are killed with probability
-1/{\tt n\_split} and marked as scattered if they survive
-({\tt latch=3}). If {\tt IFULL= Aatt and Ascat} or {\tt photon
+interacts, all resulting scattered photons survive with probability
+1/{\tt n\_split} and are marked as scattered if they survive
+({\tt latch=3}). The same is done with bremsstrahlung and annihilation
+photons. If {\tt IFULL= Aatt and Ascat} or {\tt photon
 regeneration= on}, the original photon is
 re-created at each interaction site with probability
 1/{\tt n\_split} and marked as a regenerated photon ({\tt latch=2}).
+Scatter, bremsstrahlung and annihilation photons from {\tt latch=2} particles
+are always removed.
 As for the cross section enhancement technique, {\tt latch=0,3} particles
 contribute to the normal dose, {\tt latch=0,2} particles to the dose
 with attenuation and scatter removed. The ratio of the two is

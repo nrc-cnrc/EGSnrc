@@ -414,12 +414,12 @@
 "           (i=1,2,...n_split)
 "           eta is a random number (the same for all n_split sub-photons)
 "         * Once at the interaction site, the i'th sub-photon produces
-"           electrons and/or scattered photons. Scattered photons are
-"           killed with probability 1/n_split, so that, if they survive,
+"           electrons and/or scattered photons. Scattered photons
+"           survive with probability 1/n_split, so that, if they survive,
 "           they have the weight of the original photon. Electrons have the
 "           weight of 1/n_split of original weight.
 "         * In any radiative events (brems, annih, annih at rest), photons
-"           are killed with probability 1/n_split => they have again the
+"           survive with probability 1/n_split => they have again the
 "           weight of the photon that initiated the history, if they survive
 "
 "        ihowfarless   Set to 1 to use the 'HOWFARLESS' algorithm for

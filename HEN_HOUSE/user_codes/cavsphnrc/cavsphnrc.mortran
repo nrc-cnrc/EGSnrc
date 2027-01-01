@@ -1432,7 +1432,7 @@ $REAL     OMEGIS;
 " modifcation of the $RAYLEIGH-CORRECTION nacro, see below).  "
 " When an interaction occurs, the "
 " electrons set in motion are given the weight 1/cs_enhance.  "
-" The scattered photons are killed with probability           "
+" The scattered photons survive with probability              "
 " 1/cs_enhance. If they survive, their latch variable is set  "
 " to 3 so that they contribute only to the calculation of the "
 " real dose. The original photons get their latch set to 1 or "
@@ -3404,8 +3404,10 @@ IF( n_split > 1 ) [
         ]
         DO ip=NPold,NP [
             IF( iq(ip) = 0 ) [
+                "if latch is 2, the photon descends from a regenerated"
+                "primary photon => remove it, as all scattered photons"
                 $RANDOMSET XSI;
-                IF( xsi*n_split > 1) [ wt(ip) = 0; e(ip) = 0; ]
+                IF( latch(ip) = 2 | xsi*n_split > 1) [ wt(ip) = 0; e(ip) = 0; ]
                 ELSE [ latch(ip) = 3;  wt(ip) = wt(ip)*n_split; ]
             ]
         ]
