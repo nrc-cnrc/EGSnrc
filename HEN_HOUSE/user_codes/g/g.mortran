@@ -49,7 +49,8 @@
 " An EGSnrc user code. It calculates the energy fraction lost to      "
 " radiation when electrons slow down, if the incident beam is photons,"
 " or the radiative yield, if the incident beam is electrons.          "
-" For photons, the code also calculates mu_tr and mu_en.              "
+" For photons, the code also calculates mu_tr and mu_en. Photonuclear  "
+" reactions are not included in them (see subroutine inputs).         "
 "                                                                     "
 " Version 1.0  I. Kawrakow, January 2000                              "
 " Version 1.1  I. Kawrakow, March 2002 (added E*mu_tr and E*mu_en)    "
@@ -88,6 +89,8 @@ C>  electrons slow down, or the radiative yield Y for electron beams.
 C>  For photons, quantities such as kerma, collision kerma,
 C>  \f$\left<\mu_\mathrm{tr}/\rho\right>_\psi\f$ and
 C>  \f$\left<\mu_\mathrm{en}/\rho\right>_\psi\f$ are also calculated.
+C>  Photonuclear reactions are not included in these quantities. The input
+C>  'Photonuclear attenuation' is ignored.
 C>
 C>  Implemented a type=1 calculation that can run until a prescribed precision
 C>  is reached at any stage during the calculation. In a type=1 calculation
@@ -1100,6 +1103,7 @@ $IMPLICIT-NONE;
        USEFUL,       "to get electron rest energy RM"
        RANDOM,       "to be able to set the initial rng seeds"
        BREMPR,       "to be able to turn off brems angle selection"
+       EGS-IO,       "to get the log file unit"
        "                                             "
        " The following are user-defined common blocks"
        "                                             "
@@ -1146,6 +1150,22 @@ DO i=1,nmed [
 
 "Set medium 1 everywhere"
 DO i=1,$MXREG [ med(i) = 1; ]
+
+"Photonuclear reactions are left out of mu_tr and mu_en. EGSnrc does not"
+"model their products: the photon is discarded and no energy is deposited."
+"Tabulated values of mu_en, e.g. those of NIST, leave them out too."
+"If left on, they remove photons from the average energy transferred per"
+"interaction, which is then multiplied by a mu without photonuclear part, and"
+"mu_tr and mu_en are too low."
+i = 0;
+DO j=1,$MXREG [
+    IF( iphotonucr(j) = 1 ) [ iphotonucr(j) = 0; i = 1; ]
+]
+IF( i = 1 ) [
+    $egs_warning('(/,a,/,a)',
+      'Photonuclear attenuation is ignored: mu_tr, mu_en and g do not',
+      'include photonuclear reactions.');
+]
 
 dunit = 1;  "i.e. we work in cm"
 
