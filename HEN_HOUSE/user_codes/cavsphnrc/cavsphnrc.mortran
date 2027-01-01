@@ -1023,16 +1023,22 @@ ELSE[
         IROLD=IR(NP);
         IF(NTRACK(IROLD).EQ.1)INEED2=1;
         MEDIUM=MED(IROLD);
-        IF(MEDTMP.NE.MEDIUM)[
-            MEDTMP=MEDIUM;
-            $SET INTERVAL GLE,GE;
-            $EVALUATE DELTAP USING GMFP(GLE);
-            ]
-        IF(IRAYLR(IROLD).EQ.1)[
-            $EVALUATE COHFAC USING COHE(GLE);
+        IF(MEDIUM=0)["vacuum"
+            DELTAP=0.;
+            MEDTMP=0; "get GMFP again after the vacuum"
             ]
         ELSE[
-            COHFAC=1.0;
+            IF(MEDTMP.NE.MEDIUM)[
+                MEDTMP=MEDIUM;
+                $SET INTERVAL GLE,GE;
+                $EVALUATE DELTAP USING GMFP(GLE);
+                ]
+            IF(IRAYLR(IROLD).EQ.1)[
+                $EVALUATE COHFAC USING COHE(GLE);
+                ]
+            ELSE[
+                COHFAC=1.0;
+                ]
             ]
         CALL HOWFAR;
         IF(DELTAP~=0) PATHL=PATHL+USTEP/(DELTAP*COHFAC);

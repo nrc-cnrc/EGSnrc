@@ -1450,6 +1450,7 @@ ELSE[
         MEDIUM=MED(IROLD);
         IF(MEDIUM=0)[
             DELTAP=0.;
+            MEDTMP=0; "get GMFP again after the vacuum"
         ]
         ELSE[
             IF(MEDTMP.NE.MEDIUM)[

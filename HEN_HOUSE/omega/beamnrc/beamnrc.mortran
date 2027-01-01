@@ -1972,6 +1972,7 @@ LOOP[
     USTEP=VACDST;IROLD=IR(NP);MEDIUM=MED(IROLD);
     IF(MEDIUM=0)["vacuum"
         DELTAP=0.;
+        MEDTMP=0; "get GMFP again after the vacuum"
     ]
     ELSE[
         IF(MEDTMP ~= MEDIUM)[
