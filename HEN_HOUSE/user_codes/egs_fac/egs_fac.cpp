@@ -457,7 +457,7 @@ void EGS_FACApplication::selectPhotonMFP(EGS_Float &dpmfp) {
     EGS_Float gle = the_epcont->gle;
     if( fabs(log(E)-gle) > 1e-3 ) egsFatal("gle=%g log(E)=%g\n",gle,log(E));
     if( the_stack->iq[np] ) egsFatal("Electron in selectPhotonMFP? q=%d\n",the_stack->iq[np]);
-    EGS_Float gmfp, cohfac, sigma, told = 0;
+    EGS_Float gmfp, cohfac, pnucfac, sigma, told = 0;
     //
     // *** get intersections with geometry
     //
@@ -539,10 +539,14 @@ void EGS_FACApplication::selectPhotonMFP(EGS_Float &dpmfp) {
                     cohfac = i_cohe[imed].interpolateFast(gle);
                     gmfp *= cohfac;
                 }
+                if( the_xoptions->iphotonuc ) {
+                    pnucfac = i_photonuc[imed].interpolateFast(gle);
+                    gmfp *= pnucfac;
+                }
                 sigma = 1/gmfp;
                 //egsInformation("computed cross section: sigma=%g cohfac=%g\n",sigma,cohfac);
             }
-            else { sigma = 0; cohfac = 1; }
+            else { sigma = 0; cohfac = 1; pnucfac = 1; }
         }
         if( check_pom && gsections[j].t >= d_to_pom ) {
             check_pom = false;
@@ -574,6 +578,9 @@ retry:
             int ityp = -1;
             if( the_xoptions->iraylr ) {
                 if( rndm->getUniform() < 1 - cohfac ) ityp = 0;
+            }
+            if( ityp < 0 && the_xoptions->iphotonuc ) {
+                if( rndm->getUniform() < 1 - pnucfac ) ityp = 4;
             }
             if( ityp < 0 ) {
                 EGS_Float gbr1 = E > the_thresh->rmt2 ?
@@ -629,6 +636,10 @@ retry:
                    cohfac = i_cohe[med_cv].interpolateFast(gle);
                    gmfp *= cohfac;
                }
+               if( the_xoptions->iphotonuc ) {
+                   pnucfac = i_photonuc[med_cv].interpolateFast(gle);
+                   gmfp *= pnucfac;
+               }
                sigma = 1/gmfp; mu_cv = sigma;
            }
            EGS_Float lcv = sim[ig]->h*mu_cv/u.z;
@@ -653,7 +664,8 @@ retry:
     for(int i=0; i<ninter; ++i) {
         int j = iindex[i];
         int do_interaction = 0;
-        if( itype[i] > 0 ) {
+        if( itype[i] == 4 ) do_interaction = 0; // photonuclear => photon absorbed
+        else if( itype[i] > 0 ) {
             if( sim[ig]->isSplitting(gsections[j].ireg) ) do_interaction = 1;
             else if ( i == keep ) do_interaction = 2;
         }

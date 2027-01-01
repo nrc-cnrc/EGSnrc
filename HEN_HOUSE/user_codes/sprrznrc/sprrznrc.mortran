@@ -1463,6 +1463,10 @@ ELSE[
             ELSE[
               COHFAC=1.0;
             ]
+            IF(IPHOTONUCR(IROLD)=1)[
+               $EVALUATE PHOTONUCFAC USING PHOTONUC(GLE);
+               COHFAC=COHFAC*PHOTONUCFAC;
+            ]
         ]
         CALL HOWFAR;
         "only add to pathl if not a vacuum"
@@ -1517,6 +1521,10 @@ IF((IFPB.EQ.0).AND.(IQINC.EQ.0).AND.(IFORCE.EQ.1))[
                 ]
                 ELSE[
                    COHFAC=1.0;
+                ]
+                IF(IPHOTONUCR(IRL)=1)[
+                   $EVALUATE PHOTONUCFAC USING PHOTONUC(GLE);
+                   COHFAC=COHFAC*PHOTONUCFAC;
                 ]
             ]
             IF(DELTAP~=0)[ "only add to pathl if not a vaccum"
@@ -1867,7 +1875,7 @@ $LONG_INT ITEMP,JCASE;
 $INTEGER I,J,NBATCH,IZ,IX,MEDNUM,LGLE,IBATCH,IBTCH,NOSCAT,INOCAV,
          NOSCT2,INOMED,IRL,IT,ICASE,IRIN,NRCFLG,
          NDATA,I1,I2,I3,IERR;
-$REAL EI,EKMAX,DEPTH,VOLUME,RLOW2,WEIGHT,COHFAC,ECUTMN,factor,
+$REAL EI,EKMAX,DEPTH,VOLUME,RLOW2,WEIGHT,COHFAC,PHOTONUCFAC,ECUTMN,factor,
       EK0,BATCHT,XIN,YIN,ZIN,UIN,VIN,WIN,FHPG,FMASS,FHPH,TEMP1,TEMP2;
 
 REAL*8 TSC,TSC2; "used to store data in .egsdat file for resuming"

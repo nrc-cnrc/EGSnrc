@@ -1744,6 +1744,10 @@ ELSE[
            ELSE[
               COHFAC=1.0;
            ]
+           IF(IPHOTONUCR(IROLD)=1)[
+              $EVALUATE PHOTONUCFAC USING PHOTONUC(GLE);
+              COHFAC=COHFAC*PHOTONUCFAC;
+           ]
         ]
         CALL HOWFAR;
         IF(DELTAP~=0) PATHL=PATHL+USTEP/(DELTAP*COHFAC);
@@ -1798,6 +1802,10 @@ IF((IFPB.EQ.0).AND.(IQINC.EQ.0).AND.(IFORCE.EQ.1))[
                 ]
                 ELSE[
                    COHFAC=1.0;
+                ]
+                IF(IPHOTONUCR(IRL)=1)[
+                   $EVALUATE PHOTONUCFAC USING PHOTONUC(GLE);
+                   COHFAC=COHFAC*PHOTONUCFAC;
                 ]
             ]
             IF(DELTAP~=0)["only add to pathl if not a vacuum"
@@ -2307,7 +2315,7 @@ $INTEGER IRIN,NRCFLG;
 $LONG_INT JCASE; "no. of histories per batch"
 
 $REAL EI,EKMAX,DEPTH,VOLUME,RLOW2;
-$REAL WEIGHT,PATHL,DELTAP,COHFAC;
+$REAL WEIGHT,PATHL,DELTAP,COHFAC,PHOTONUCFAC;
 
 $REAL FMASSC,FMASS,AINFLU_CURRENT;
 $INTEGER ISUMX,IRNG;

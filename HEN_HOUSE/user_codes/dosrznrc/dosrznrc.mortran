@@ -1721,6 +1721,10 @@ ELSE[
             ]
             IF(IRAYLR(IROLD).EQ.1)[ $EVALUATE COHFAC USING COHE(GLE); ]
             ELSE[ COHFAC=1.0; ]
+            IF(IPHOTONUCR(IROLD)=1)[
+               $EVALUATE PHOTONUCFAC USING PHOTONUC(GLE);
+               COHFAC=COHFAC*PHOTONUCFAC;
+            ]
         ]
         IRNEW=IROLD;
         CALL HOWFAR;
@@ -1834,6 +1838,10 @@ IF((IFPB.EQ.0).AND.(IFORCE.EQ.1))[
                 ]
                 ELSE[
                    COHFAC=1.0;
+                ]
+                IF(IPHOTONUCR(IRL)=1)[
+                   $EVALUATE PHOTONUCFAC USING PHOTONUC(GLE);
+                   COHFAC=COHFAC*PHOTONUCFAC;
                 ]
             ]
             IF(DELTAP~=0) ["only add to path if not vacuum"
@@ -1990,7 +1998,7 @@ $INTEGER itmax,IORSTRT,i,ix,iz,it,ib,NBATCH,irl,izd,ixd,j,MEDNUM,
          LGLE,ISUMX,jj,IBATCH,IBTCH,ICASE,ipk,ICUM,
          IDSMAX,NDATA,IERR,I1,I2,I3,NETADJ,ISTAT;
 $REAL    DEPTH,VOLUME,RLOW2,
-         PATHL,DELTAP,COHFAC,EK0,TIMEB,TIMCPU,BATCHT,
+         PATHL,DELTAP,COHFAC,PHOTONUCFAC,EK0,TIMEB,TIMCPU,BATCHT,
          TDSMAX,TDOS,TDOS2,RATIO,ETIMETOT,
          TEMP1,TEMP2,FMASS,aux;
 $INTEGER IRIN,NRCFLG;

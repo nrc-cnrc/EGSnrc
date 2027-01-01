@@ -528,7 +528,7 @@ public:
         EGS_Float tstep;
         int inew;
         int imed = -1;
-        EGS_Float gmfp, sigma = 0, cohfac = 1, mu_cv = 0;
+        EGS_Float gmfp, sigma = 0, cohfac = 1, pnucfac = 1, mu_cv = 0;
         EGS_Float gle = the_epcont->gle, wt_att = 1, Lambda_to_CV = 0;
         double Lambda = 0, t_sc_tot = 0;
         double t_sc[2*n_scoring_r[ig]];
@@ -575,11 +575,16 @@ public:
                             cohfac = i_cohe[imed].interpolateFast(gle);
                             gmfp *= cohfac;
                         }
+                        if (the_xoptions->iphotonuc) {
+                            pnucfac = i_photonuc[imed].interpolateFast(gle);
+                            gmfp *= pnucfac;
+                        }
                         sigma = 1/gmfp;
                     }
                     else {
                         sigma = 0;
                         cohfac = 1;
+                        pnucfac = 1;
                     }
                 }
                 tstep = TSTEP_MAX;

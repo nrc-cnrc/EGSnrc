@@ -824,6 +824,10 @@ ELSE[
             ]
             IF(IRAYLR(IROLD).EQ.1)[ $EVALUATE COHFAC USING COHE(GLE); ]
             ELSE[ COHFAC=1.0; ]
+            IF(IPHOTONUCR(IROLD)=1)[
+               $EVALUATE PHOTONUCFAC USING PHOTONUC(GLE);
+               COHFAC=COHFAC*PHOTONUCFAC;
+            ]
         ]
         CALL HOWFAR;
         IF(DELTAP~=0) PATHL=PATHL+USTEP/(DELTAP*COHFAC);
