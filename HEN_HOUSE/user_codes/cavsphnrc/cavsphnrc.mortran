@@ -889,17 +889,9 @@ REPLACE {$SELECT-PHOTON-MFP;} WITH {;
                       np = np-1; goto :JUST-RAYLEIGH-EVENT:;
                   ]
                   wt(np) = wt(np)*n_split; latch(np) = 3;
-                  :RAYLEIGH-SAMPLING-LOOP: LOOP [
-                      $RANDOMSET XXX;
-                      $SET INTERVAL XXX,RCO; $EVALUATE X2 USING RSCT(XXX);
-                      Q2=X2*RMSQ/(20.60744*20.60744);
-                      COSTHE=1.-Q2/(2.*E(NP)*E(NP));
-                      IF (ABS(COSTHE).GT.1.0) GO TO :RAYLEIGH-SAMPLING-LOOP:;
-                      CSQTHE=COSTHE*COSTHE;
-                      REJF=(1.0+CSQTHE)/2.0;
-                      $RANDOMSET RNNORJ;
-                  ] UNTIL (RNNORJ <= REJF);
-                  SINTHE=SQRT(1.0-CSQTHE); CALL UPHI(2,1);
+                  call egs_rayleigh_sampling(medium,e(np),gle,lgle,
+                                             costhe,sinthe);
+                  call uphi(2,1);
                   goto :JUST-RAYLEIGH-EVENT:;
               ]
           ]
