@@ -188,6 +188,7 @@
 #include "egs_application.h"
 #include "egs_interface2.h"
 #include "egs_functions.h"
+#include "egs_constants.h"
 #include "egs_input.h"
 #include "egs_base_source.h"
 #include "egs_rndm.h"
@@ -441,7 +442,7 @@ void EGS_FACApplication::outputResults() {
 void EGS_FACApplication::getCurrentResult(double &sum, double &sum2, double &norm,
         double &count) {
     count = current_case; double flu = source->getFluence();
-    norm = flu > 0 ? 1.6022e-10*count/(flu*sim[0]->cmass) : 0;
+    norm = flu > 0 ? EGS_MEV_PER_G_TO_GY*count/(flu*sim[0]->cmass) : 0;
     sum = sim[0]->dose[2]; sum2 = sim[0]->dose2[2];
     if( std::isnan(sum) || std::isinf(sum) ) egsInformation("\nBad result? sum=%g sum2=%g\n",sum,sum2);
 }

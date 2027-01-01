@@ -291,7 +291,7 @@ program calculate_g;
 
 $IMPLICIT-NONE;
 
-;COMIN/THRESH,          "for threshold energies"
+;COMIN/CONSTANTS,THRESH,          "for threshold energies"
        BOUNDS,          "for ECUT,PCUT"
        MEDIA,           "to be able to print medium name"
        USEFUL,          "to get electron rest energy"
@@ -451,8 +451,8 @@ ELSE[
   write(6,'(a,i0)') 'Number of histories to simulate = ',ncase;
 ]
 
-factor = 160.2176462;"e_mutr and e_muen scored as MeV cm^2/g"
-                     "*1.602176462E-13 J/MeV *1000 g/kg =160.2176E-12 Gy cm^2"
+factor = 1D12*MEV_PER_G_TO_GY; "e_mutr, e_muen scored as MeV cm^2/g"
+                     "factor converts them to 1E-12 Gy cm^2"
                      "Note, this is used elsewhere too"
 
 ifailed = 0;
@@ -985,8 +985,8 @@ write(6,'('' Average sampled energy: '',1PE10.4, '' +/-'',1PE10.2,
 $ANALYZE e_tot(ncase);
 $ANALYZE e_brem(ncase);
 $ANALYZE e_rad(ncase);
-factor = 160.2176462;  "e_mutr and e_muen scored as MeV cm^2/g"
-                    "*1.602176462E-13 J/MeV *1000 g/kg =160.2176E-12 Gy cm^2"
+factor = 1D12*MEV_PER_G_TO_GY; "e_mutr, e_muen scored as MeV cm^2/g"
+                     "factor converts them to 1E-12 Gy cm^2"
                     "Note, this is used elsewhere too"
 
 "Currently in calc_type=0"
@@ -1845,7 +1845,7 @@ REPLACE {$ANALYZE1#;} WITH {;
 };
 
 implicit none;
-;COMIN/PHOTIN,EPCONT,MEDIA,SCORE,STACK,USEFUL/;
+;COMIN/CONSTANTS,PHOTIN,EPCONT,MEDIA,SCORE,STACK,USEFUL/;
 
 $INTEGER  icase,iqin,irin,ip,lgle;
 $REAL     ein, xin,yin,zin, uin,vin,win,wtin;
@@ -1889,8 +1889,8 @@ call source_get_samplede(es,des);
 write(6,*) ' Average sampled energy:   ',es,' +/- ',des;
 write(6,*) ' Average number of Compton rejections: ',sumr,' +/- ',sumr2;
 write(6,*) ' Average energy released in Compton events: ',sume,' +/- ',sume2;
-factor = 160.2176462;  "e_mutr and e_muen scored as MeV cm^2/g"
-                    "*1.602176462E-13 J/MeV *1000 g/kg =160.2176462E-12 Gy cm^2"
+factor = 1D12*MEV_PER_G_TO_GY; "e_mutr, e_muen scored as MeV cm^2/g"
+                     "factor converts them to 1E-12 Gy cm^2"
                     "Note, this is used elsewhere too"
 write(6,*) ' mutr: ',factor*sumtr,' +/- ',factor*sumtr2;
 stop;

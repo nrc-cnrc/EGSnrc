@@ -88,12 +88,13 @@ REPLACE{$EMInternalOutput}WITH{.false.};
 
 "******************************** CONSTANTS ***********************************"
 REPLACE{$EM_MACROS_ACTIVE}WITH{.true.};
-REPLACE{$SL}WITH{299792458.0}; "speed of light"
-REPLACE{$ERM}WITH{0.510998910}; "electron rest energy in MeV"
-REPLACE{$ERMJ}WITH{8.18710506E-14}
-REPLACE{$ERM_kg}WITH{9.10938356D-31}; "electron mass in kg"
-REPLACE{$EC_em}WITH{1.60217662E-19}; "electron charge"
-REPLACE{$ERM_kg2}WITH{8.298085698e-61}
+REPLACE{$SL}WITH{SPEED_OF_LIGHT}; "speed of light"
+REPLACE{$ERM}WITH{ELECTRON_REST_ENERGY}; "electron rest energy in MeV"
+REPLACE{$ERMJ}WITH
+       {(ELECTRON_REST_ENERGY*1D6*ELEMENTARY_CHARGE)}; "in J"
+REPLACE{$ERM_kg}WITH{ELECTRON_MASS_KG}; "electron mass in kg"
+REPLACE{$EC_em}WITH{ELEMENTARY_CHARGE}; "electron charge"
+REPLACE{$ERM_kg2}WITH{(ELECTRON_MASS_KG**2)}
 "parameter for rounding errors"
 REPLACE{$epsilon_em}WITH{1e-14};
 "**************************** changing fields *********************************"
@@ -134,7 +135,7 @@ REPLACE {$CALL-HOWNEAR_EM(#,#);} WITH {
 "*****************************************************************************"
 "*****************************************************************************"
 " *****			COMMON block for EM field			 *****"
-REPLACE{;COMIN/EM/;}WITH{;COMMON/EM/
+REPLACE{;COMIN/EM/;}WITH{;COMIN/CONSTANTS/;COMMON/EM/
 	" Variables for the definition of the magnetic field: "
 	B_amp, "Bx, By, Bz,"
 	E_amp, Ex, Ey, Ez,

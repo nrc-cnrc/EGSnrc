@@ -47,6 +47,7 @@
 #include "beam_dose_scoring.h"
 #include "egs_input.h"
 #include "egs_functions.h"
+#include "egs_constants.h"
 
 BEAM_DoseScoring::BEAM_DoseScoring(const string &Name,
                                    EGS_ObjectFactory *f) :
@@ -202,7 +203,7 @@ void BEAM_DoseScoring::reportResults() {
         egsInformation(" %d \n",d_cms[i]);
     }
     normE = m_lastCase/F;
-    normD = 1.602e-10*normE;
+    normD = EGS_MEV_PER_G_TO_GY*normE;
     int irmax_digits = getDigits(max_dreg);
     string line;
     double r,dr;

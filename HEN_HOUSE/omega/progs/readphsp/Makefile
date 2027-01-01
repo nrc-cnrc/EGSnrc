@@ -48,9 +48,9 @@ LIBS =
 #LIB_PATH = -L readphsp_Linux
 #LIBS = -lpawlib -lpacklib
 
-$(EGS_BINDIR)readphsp$(EXE): readphsp_$(my_machine).f $(DUMMY_FILE)
-	@echo "Fortran compiling readphsp_$(my_machine).f using flags $(FOPT) $(FCFLAGS) "
-	@$(F77) $(FOPT) $(FCFLAGS) $(LIB_PATH) $(FOUT)$@ readphsp_$(my_machine).f $(DUMMY_FILE) $(LIBS)
+$(EGS_BINDIR)readphsp$(EXE): readphsp_$(my_machine).f $(EGS_CONSTANTS) $(DUMMY_FILE)
+	@echo "Fortran compiling readphsp_$(my_machine).f using flags -cpp $(F_INCLUDES) $(FOPT) $(FCFLAGS) "
+	@$(F77) -cpp $(F_INCLUDES) $(FOPT) $(FCFLAGS) $(LIB_PATH) $(FOUT)$@ readphsp_$(my_machine).f $(DUMMY_FILE) $(LIBS)
 
 readphsp_$(my_machine).f: $(SOURCES)
 	@echo "Mortran compiling readphsp sources ..."

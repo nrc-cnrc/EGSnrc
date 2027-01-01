@@ -102,6 +102,7 @@
 #include "egs_dose_scoring.h"
 #include "egs_input.h"
 #include "egs_functions.h"
+#include "egs_constants.h"
 #include "egs_mesh.h"
 
 static bool EGS_DOSE_SCORING_LOCAL inputSet = false;
@@ -338,13 +339,12 @@ void EGS_DoseScoring::reportResults() {
     egsInformation("Dose Scoring Object(%s)\n",name.c_str());
     egsInformation("======================================================\n");
     EGS_Float normD = 1., normE=1.;
-    const double JOULES_PER_MEV = 1.602176634e-13;
     int count = 0;
     EGS_Float F = app->getFluence();
     egsInformation("=> last case = %lld fluence = %g\n", m_lastCase, F);
     /* Normalize to actual source fluence */
     normE = m_lastCase/F*norm_u;
-    normD = JOULES_PER_MEV * 1000. * normE;
+    normD = EGS_MEV_PER_G_TO_GY * normE;
     int irmax_digits = getDigits(max_dreg);
     if (irmax_digits < 2) {
         irmax_digits = 2;

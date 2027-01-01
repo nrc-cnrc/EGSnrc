@@ -51,6 +51,7 @@
 subroutine eii_init;
 "**************************************************************************"
 implicit none;
+;COMIN/CONSTANTS/;
 $COMIN-EII-INIT;
 $INTEGER imed,iele,ish,nsh,iZ,j,i,itmp,nskip,nbin,ii,nsh_tot,iii,k;
 $INTEGER jj,jjj;
@@ -215,8 +216,8 @@ DO imed = 1,nmed [
         sum_wa = sum_wa + rhoz(imed,iele);
         sum_a = sum_a + pz(imed,iele)*wa(imed,iele);
     ]
-    con_med = rho(imed)/1.6605655/sum_a;
-    "con_med = rho(imed)*sum_z/1.6605655/sum_a;"
+    con_med = rho(imed)/ATOMIC_MASS_UNIT/sum_a;
+    "con_med = rho(imed)*sum_z/ATOMIC_MASS_UNIT/sum_a;"
     eii_cons(imed) = con_med;
     IF( eii_nsh(imed) > 0 ) [
         DO j=1,meke(imed) [

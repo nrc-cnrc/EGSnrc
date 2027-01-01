@@ -101,7 +101,7 @@ object_lib_rule = $(CXX) $(INCL) $(DEF1) $(DEF_USER) -DBUILD_APP_LIB $(opt) -c $
 # Files that a lot of stuff depends upon
 common_h_files1 = $(EGS_INTERFACE)egs_interface2.h $(HEN_HOUSE)lib$(DSEP)$(my_machine)$(DSEP)egs_config1.h $(ABS_EGSPP)egs_libconfig.h
 
-common_h_files2 = $(ABS_EGSPP)egs_libconfig.h \
+common_h_files2 = $(ABS_EGSPP)egs_libconfig.h $(EGS_CONSTANTS) \
                   $(ABS_EGSPP)egs_base_geometry.h $(ABS_EGSPP)egs_vector.h \
                   $(ABS_EGSPP)egs_math.h $(ABS_EGSPP)egs_functions.h \
                   $(ABS_EGSPP)egs_base_source.h $(ABS_EGSPP)egs_input.h \

@@ -2319,7 +2319,7 @@ REAL*4
                       "NORMALLY INCIDENT PARALLEL BEAMS
 
 ;
-COMIN/
+COMIN/CONSTANTS,
     BOUNDS,CHARS,EDGE,ELECIN,EPCONT,GEOM,IODAT1,IODAT2,
     PRINTC,MEDIA,MISC,PHOTIN,RUSROU,SCORE,SOURCE,SPECTR,
     STACK,THRESH,UPHIOT,USEFUL,USER,RANDOM,ET-Control,RWPHSP,CH-Steps,
@@ -2671,7 +2671,7 @@ IF( n_parallel > 0 ) [  "Job is part of a parallel run "
 
     last_dose = cav_dose - last_dose + tmp_dose;
     last2_dose = cav2_dose - last2_dose + tmp_dose*tmp_dose;
-    tmpf = fmassc*ainflu/ncaset/1.602e-10;
+    tmpf = fmassc*ainflu/ncaset/MEV_PER_G_TO_GY;
     part_dose = last_dose/tmpf; part2_dose = last2_dose/(tmpf*tmpf);
     last_dose = cav_dose + tmp_dose;
     last2_dose = cav2_dose + tmp_dose*tmp_dose;
@@ -2943,7 +2943,7 @@ DO IBATCH=1,$NBATCH[
     ]
     ELSE IF( ISOURC=23 ) [ AINFLU_CURRENT=IHSTRY; ]
     ELSE[ AINFLU_CURRENT=AINFLU*dble(IHSTRY)/dble(NCASET); ]
-    dcav_current = cav_dose*1.602E-10/(FMASSC*AINFLU_CURRENT);
+    dcav_current = cav_dose*MEV_PER_G_TO_GY/(FMASSC*AINFLU_CURRENT);
     /*
     IF( ISOURC=23 ) [
         dcavun = (cav2_dose*nhstry-cav_dose*cav_dose)/(nhstry-1);
@@ -2954,7 +2954,7 @@ DO IBATCH=1,$NBATCH[
     */
     dcavun = (cav2_dose*ihstry-cav_dose*cav_dose)/(ihstry-1);
     IF( dcavun > 0 ) [ dcavun = sqrt(dcavun); ];
-    dcavun = dcavun*1.602E-10/(FMASSC*AINFLU_CURRENT);
+    dcavun = dcavun*MEV_PER_G_TO_GY/(FMASSC*AINFLU_CURRENT);
     dcavun = 100*dcavun/dcav_current;
 
     OUTPUT DCAVUN,DCAV_CURRENT;('+',5X,F5.2,10X,1PE11.4,5X,1PE10.3);
@@ -3190,21 +3190,21 @@ IF( ifull = 1 ) [
                       (SCORE_NORM_NUM-1);
 ]
 
-cav_dose  = cav_dose*1.602e-10/(ainflu*fmassc);
-cav_dose0 = cav_dose0*1.602e-10/(ainflu*fmassc);
-cav_dose1 = cav_dose1*1.602e-10/(ainflu*fmassc);
-cav_dose2 = cav_dose2*1.602e-10/(ainflu*fmassc);
+cav_dose  = cav_dose*MEV_PER_G_TO_GY/(ainflu*fmassc);
+cav_dose0 = cav_dose0*MEV_PER_G_TO_GY/(ainflu*fmassc);
+cav_dose1 = cav_dose1*MEV_PER_G_TO_GY/(ainflu*fmassc);
+cav_dose2 = cav_dose2*MEV_PER_G_TO_GY/(ainflu*fmassc);
 
-cav2_dose  = cav2_dose*1.602e-10/(ainflu*fmassc);
-cav2_dose0 = cav2_dose0*1.602e-10/(ainflu*fmassc);
-cav2_dose1 = cav2_dose1*1.602e-10/(ainflu*fmassc);
-cav2_dose2 = cav2_dose2*1.602e-10/(ainflu*fmassc);
+cav2_dose  = cav2_dose*MEV_PER_G_TO_GY/(ainflu*fmassc);
+cav2_dose0 = cav2_dose0*MEV_PER_G_TO_GY/(ainflu*fmassc);
+cav2_dose1 = cav2_dose1*MEV_PER_G_TO_GY/(ainflu*fmassc);
+cav2_dose2 = cav2_dose2*MEV_PER_G_TO_GY/(ainflu*fmassc);
 
-corr_02    = corr_02*1.602e-10/(ainflu*fmassc);
+corr_02    = corr_02*MEV_PER_G_TO_GY/(ainflu*fmassc);
 
-cav_dosec   = cav_dosec*(1.602e-10/(ainflu*fmassc))**2;
-cav_dosec01 = cav_dosec01*(1.602e-10/(ainflu*fmassc))**2;
-cav_dosec02 = cav_dosec02*(1.602e-10/(ainflu*fmassc))**2;
+cav_dosec   = cav_dosec*(MEV_PER_G_TO_GY/(ainflu*fmassc))**2;
+cav_dosec01 = cav_dosec01*(MEV_PER_G_TO_GY/(ainflu*fmassc))**2;
+cav_dosec02 = cav_dosec02*(MEV_PER_G_TO_GY/(ainflu*fmassc))**2;
 
 IF(NSUMCV>1)["multiple cavity regions, analyze quantities in each region"
 
@@ -3270,22 +3270,30 @@ IF(NSUMCV>1)["multiple cavity regions, analyze quantities in each region"
                 "now normalize quantities and convert to dose"
                 FMASS=AMASS(IZ,IX);
 
-                SCDOSE(IZ,IX,1)=SCDOSE(IZ,IX,1)*1.602e-10/(ainflu*FMASS);
-                SCDOSE(IZ,IX,2)=SCDOSE(IZ,IX,2)*1.602e-10/(ainflu*FMASS);
-                SCDOSE(IZ,IX,3)=SCDOSE(IZ,IX,3)*1.602e-10/(ainflu*FMASS);
-                SCDOSE(IZ,IX,4)=SCDOSE(IZ,IX,4)*1.602e-10/(ainflu*FMASS);
+                SCDOSE(IZ,IX,1)=SCDOSE(IZ,IX,1)*MEV_PER_G_TO_GY/
+                    (ainflu*FMASS);
+                SCDOSE(IZ,IX,2)=SCDOSE(IZ,IX,2)*MEV_PER_G_TO_GY/
+                    (ainflu*FMASS);
+                SCDOSE(IZ,IX,3)=SCDOSE(IZ,IX,3)*MEV_PER_G_TO_GY/
+                    (ainflu*FMASS);
+                SCDOSE(IZ,IX,4)=SCDOSE(IZ,IX,4)*MEV_PER_G_TO_GY/
+                    (ainflu*FMASS);
 
-                SCDOSE2(IZ,IX,1)=SCDOSE2(IZ,IX,1)*1.602e-10/(ainflu*FMASS);
-                SCDOSE2(IZ,IX,2)=SCDOSE2(IZ,IX,2)*1.602e-10/(ainflu*FMASS);
-                SCDOSE2(IZ,IX,3)=SCDOSE2(IZ,IX,3)*1.602e-10/(ainflu*FMASS);
-                SCDOSE2(IZ,IX,4)=SCDOSE2(IZ,IX,4)*1.602e-10/(ainflu*FMASS);
+                SCDOSE2(IZ,IX,1)=SCDOSE2(IZ,IX,1)*MEV_PER_G_TO_GY/
+                    (ainflu*FMASS);
+                SCDOSE2(IZ,IX,2)=SCDOSE2(IZ,IX,2)*MEV_PER_G_TO_GY/
+                    (ainflu*FMASS);
+                SCDOSE2(IZ,IX,3)=SCDOSE2(IZ,IX,3)*MEV_PER_G_TO_GY/
+                    (ainflu*FMASS);
+                SCDOSE2(IZ,IX,4)=SCDOSE2(IZ,IX,4)*MEV_PER_G_TO_GY/
+                    (ainflu*FMASS);
 
                 SCDOSE_COV(IZ,IX,1)=SCDOSE_COV(IZ,IX,1)*
-                                    (1.602e-10/(ainflu*FMASS))**2;
+                                    (MEV_PER_G_TO_GY/(ainflu*FMASS))**2;
                 SCDOSE_COV(IZ,IX,2)=SCDOSE_COV(IZ,IX,2)*
-                                    (1.602e-10/(ainflu*FMASS))**2;
+                                    (MEV_PER_G_TO_GY/(ainflu*FMASS))**2;
                 SCDOSE_COV(IZ,IX,3)=SCDOSE_COV(IZ,IX,3)*
-                                    (1.602e-10/(ainflu*FMASS))**2;
+                                    (MEV_PER_G_TO_GY/(ainflu*FMASS))**2;
             ]
         ]
     ]

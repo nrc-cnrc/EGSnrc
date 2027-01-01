@@ -50,6 +50,8 @@ HEADERS += main_widget.h \
         egs_configuration_page.h \
         egs_config_reader.h
 
+INCLUDEPATH += ../../egs++
+
 greaterThan(QT_MAJOR_VERSION, 4): QT += widgets
 
 MOC_DIR =       .moc/$$my_machine

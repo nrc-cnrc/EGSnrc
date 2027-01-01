@@ -32,6 +32,7 @@
 #include "egs_fac_simulation.h"
 
 #include "egs_functions.h"
+#include "egs_constants.h"
 #include "egs_input.h"
 #include "egs_transformations.h"
 #include "egs_base_geometry.h"
@@ -194,7 +195,7 @@ void EGS_FACSimulation::reportResults(double flu, EGS_I64 ncase) {
         if( f ) {
             f2 -= f*f; if( f2 > 0 ) f2 = sqrt(f2/(ncase-1));
             f2 *= 100./fabs(f);
-            f *= ncase; f *= 1.6022e-10/(flu*cmass);
+            f *= ncase; f *= EGS_MEV_PER_G_TO_GY/(flu*cmass);
             egsInformation("%s%g +/- %g%c\n",Dnames[j],f,f2,c);
         } else egsInformation("%sZero dose\n",Dnames[j]);
     }

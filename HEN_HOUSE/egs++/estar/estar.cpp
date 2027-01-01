@@ -48,6 +48,7 @@
 #include "estar.h"
 #include "estar_dataTables.h"
 #include "egs_functions.h"
+#include "egs_constants.h"
 
 #if defined(WIN32) || defined(_WIN32)
 #  ifdef BUILD_DLL
@@ -874,7 +875,7 @@ int estarCalculation(int isCompound, int NEP, float mediaDensity, string *elemen
     // ========================================================== //
 
 
-    double rmass = 0.510999906; // this is the rest mass of an electron
+    double rmass = EGS_ELECTRON_REST_ENERGY;
 
     // we call scof to get a,b,c,d which will be used to find density effect parameters with bspol
     // please see 2.1 of the report for more details.

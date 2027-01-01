@@ -37,9 +37,9 @@ SOURCES = $(MACHINE_MACROS) $(EGS_SOURCEDIR)egsnrc.macros \
           addphsp.mortran \
           $(EGS_SOURCEDIR)lnblnk1.mortran
 
-$(EGS_BINDIR)addphsp$(EXE): addphsp_$(my_machine).f
-	@echo "Fortran compiling addphsp_$(my_machine).f using flags $(FOPT) $(FCFLAGS)"
-	@$(F77) $(FOPT) $(FCFLAGS) $(FOUT)$@ addphsp_$(my_machine).f $(BEAM_EXTRA_OBJECTS)
+$(EGS_BINDIR)addphsp$(EXE): addphsp_$(my_machine).f $(EGS_CONSTANTS)
+	@echo "Fortran compiling addphsp_$(my_machine).f using flags -cpp $(F_INCLUDES) $(FOPT) $(FCFLAGS)"
+	@$(F77) -cpp $(F_INCLUDES) $(FOPT) $(FCFLAGS) $(FOUT)$@ addphsp_$(my_machine).f $(BEAM_EXTRA_OBJECTS)
 
 addphsp_$(my_machine).f: $(SOURCES)
 	@echo "Mortran compiling addphsp sources ..."

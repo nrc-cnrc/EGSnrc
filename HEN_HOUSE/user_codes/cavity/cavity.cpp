@@ -176,6 +176,7 @@
 #include "egs_interface2.h"
 // We use egsInformation() => need the egs_functions.h header file.
 #include "egs_functions.h"
+#include "egs_constants.h"
 // We use the EGS_Input class
 #include "egs_input.h"
 // To get the maximum source energy
@@ -1233,7 +1234,7 @@ public:
             // Line below commented out to get energy rather than dose deposited
             // Needed for calculations to check consistency of the EADL relaxation
             // implementation
-            EGS_Float norm = 1.602e-10*current_case/source->getFluence();
+            EGS_Float norm = EGS_MEV_PER_G_TO_GY*current_case/source->getFluence();
             //EGS_Float norm = current_case/source->getFluence();
             //egsInformation("current_case=%lld fluence=%lg norm=%g\n",
             //        current_case,source->getFluence(),norm);
@@ -1566,7 +1567,7 @@ egsInformation("=> norm = %g \n",current_case/source->getFluence());
     void getCurrentResult(double &sum, double &sum2, double &norm,
             double &count) {
         count = current_case; double flu = source->getFluence();
-        norm = flu > 0 ? 1.602e-10*count/(flu*mass[0]) : 0;
+        norm = flu > 0 ? EGS_MEV_PER_G_TO_GY*count/(flu*mass[0]) : 0;
         dose->currentScore(0,sum,sum2);
     };
 

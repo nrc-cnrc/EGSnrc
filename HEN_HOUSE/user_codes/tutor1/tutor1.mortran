@@ -131,7 +131,7 @@ ZBOUND=0.1;"     plate is 1 mm thick"
 "perpendicular to the slab"
 
 IQIN=-1;"               incident charge - electrons"
-EIN=20.5109989461;"            20 MeV kinetic energy"
+EIN=20.0 + PRM;"               20 MeV kinetic energy plus rest mass"
 /XIN,YIN,ZIN/=0.0;"     incident at origin"
 /UIN,VIN/=0.0;WIN=1.0;" moving along Z axis"
 IRIN=2;"                starts in region 2, could be 1"
@@ -174,13 +174,13 @@ $IMPLICIT-NONE;
 $INTEGER IARG;
 $REAL EKINE, ANGLE;
 
-COMIN/STACK/;
+COMIN/STACK,USEFUL/;
 
 IF(IARG = 3)[
 ANGLE=ACOS(W(NP))*180./3.14159;"angle w.r.t. Z axis in degrees"
 
 IF(IQ(NP) = 0)[EKINE=E(NP);]
-ELSE          [EKINE=E(NP)-0.510998946131;]"get kinetic energy"
+ELSE          [EKINE=E(NP)-PRM;]"get kinetic energy"
 OUTPUT EKINE,IQ(NP),ANGLE;(T21,F10.3,T33,I10,T49,F10.1);]
 RETURN;END;"END OF AUSGAB"
 

@@ -36,9 +36,9 @@ SOURCES = $(MACHINE_MACROS) $(EGS_UTILS)phsp_macros.mortran $(IAEA_PHSP_MACROS)\
           beamdp.mortran \
           $(EGS_UTILS)xvgrplot.mortran $(EGS_SOURCEDIR)lnblnk1.mortran
 
-$(EGS_BINDIR)beamdp$(EXE): beamdp_$(my_machine).f
-	@echo "Fortran compiling beamdp_$(my_machine).f using flags $(FOPT) $(FCFLAGS)"
-	@$(F77) $(FOPT) $(FCFLAGS) $(FOUT)$@ beamdp_$(my_machine).f $(BEAM_EXTRA_OBJECTS)
+$(EGS_BINDIR)beamdp$(EXE): beamdp_$(my_machine).f $(EGS_CONSTANTS)
+	@echo "Fortran compiling beamdp_$(my_machine).f using flags -cpp $(F_INCLUDES) $(FOPT) $(FCFLAGS)"
+	@$(F77) -cpp $(F_INCLUDES) $(FOPT) $(FCFLAGS) $(FOUT)$@ beamdp_$(my_machine).f $(BEAM_EXTRA_OBJECTS)
 
 beamdp_$(my_machine).f: $(SOURCES)
 	@echo "Mortran compiling beamdp sources ..."

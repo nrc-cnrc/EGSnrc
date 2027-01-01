@@ -47,9 +47,9 @@ $(EXECUTABLE): $(FORTRAN_FILE).o $(C_OBJECTS)
 	@echo "Linking ..."
 	@$(F77) $(FC_FLAGS) $(FOUT)$@ $(FORTRAN_FILE).o $(C_OBJECTS)
 
-$(FORTRAN_FILE).o: $(FORTRAN_FILE).$(FEXT)
-	@echo "Compiling EGSnrc Fortran routines using flags '$(FC_FLAGS)' ..."
-	@$(F77) $(FC_FLAGS) -c $(FOUT)$@ $(FORTRAN_FILE).$(FEXT)
+$(FORTRAN_FILE).o: $(FORTRAN_FILE).$(FEXT) $(EGS_CONSTANTS)
+	@echo "Compiling EGSnrc Fortran routines using flags '-cpp $(F_INCLUDES) $(FC_FLAGS)' ..."
+	@$(F77) -cpp $(F_INCLUDES) $(FC_FLAGS) -c $(FOUT)$@ $(FORTRAN_FILE).$(FEXT)
 
 $(FORTRAN_FILE).$(FEXT): $(C_SOURCES)
 	@echo "Mortran compiling EGSnrc sources ..."

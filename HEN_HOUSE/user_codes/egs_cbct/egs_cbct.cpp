@@ -60,6 +60,7 @@
 #include "egs_transformations.h"
 // Interpolators
 #include "egs_interpolator.h"
+#include "egs_constants.h"
 
 #include <egs_run_control.h>
 
@@ -2605,7 +2606,7 @@ vector<string> EGS_CBCT::getAtt(){
     for(int j=0; j<Nx*Ny; j++) {
       double r,dr; kermaT->currentResult(j,r,dr);
       if( r > 0 ) dr = 100*dr/r; else dr = 100;
-      EGS_Float norm = 1.602e-10*current_case/source->getFluence();
+      EGS_Float norm = EGS_MEV_PER_G_TO_GY*current_case/source->getFluence();
       norm /= vx*vy; // voxel area
       sprintf(buf," %6d  %10.4le +/- %-7.3lf%c ", j, r*norm,dr,c);
       str = buf;
@@ -2774,7 +2775,7 @@ void EGS_CBCT::printProfiles() {
         for(int j=0; j<Nx*Ny; j++) {
             double r,dr; kermaT->currentResult(j,r,dr);
             if( r > 0 ) dr = 100*dr/r; else dr = 100;
-            EGS_Float norm = 1.602e-10*current_case/source->getFluence();
+            EGS_Float norm = EGS_MEV_PER_G_TO_GY*current_case/source->getFluence();
             norm /= vx*vy; // voxel area
             sprintf(buf," %6d  %10.4le +/- %-7.3lf%c ", j, r*norm,dr,c);
             str = buf;
@@ -3035,7 +3036,7 @@ int EGS_CBCT::finishSimulation() {
 void EGS_CBCT::getCurrentResult(double &sum, double &sum2, double &norm,
                                double &count) {
         count = current_case; double flu = source->getFluence();
-        norm = flu > 0 ? 1.602e-10*count/(flu*vx*vy) : 0;
+        norm = flu > 0 ? EGS_MEV_PER_G_TO_GY*count/(flu*vx*vy) : 0;
         EGS_I32 i = Nx/2 * (Ny+1);
         if (dtype == total)
            kermaT->currentScore(i,sum,sum2);

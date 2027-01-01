@@ -1768,7 +1768,7 @@ REAL*4
                       "IN A CORRELATED RUN WITH WALL MATERIAL IN THE CAVITY
 
 ;
-COMIN/
+COMIN/CONSTANTS,
     BOUNDS,CHARS,EDGE,ELECIN,EPCONT,ERROR,GEOM,IODAT1,IODAT2,IODAT3,IODAT4,
     PRINTC,MEDIA,MISC,PHOTIN,RUSROU,SCORE,SOURCE,SPECTR,
     STACK,THRESH,UPHIOT,USEFUL,USER,RANDOM,ET-Control,EGS-IO/;
@@ -2173,7 +2173,7 @@ IF( n_parallel > 0 ) [  "Job is part of a parallel run "
 
     last_dose = cav_dose - last_dose + tmp_dose;
     last2_dose = cav2_dose - last2_dose + tmp_dose*tmp_dose;
-    tmpf = fmassc*ainflu/ncaset/1.602e-10;
+    tmpf = fmassc*ainflu/ncaset/MEV_PER_G_TO_GY;
     part_dose = last_dose/tmpf; part2_dose = last2_dose/(tmpf*tmpf);
     last_dose = cav_dose + tmp_dose;
     last2_dose = cav2_dose + tmp_dose*tmp_dose;
@@ -2602,7 +2602,7 @@ DO IBATCH=1,$STAT[
 "for secondary dose                                          "
     $ANALYZE0 DCAV_SEC USING MODE 2;
     AINFLU_CURRENT=AINFLU*dble(IHSTRY)/dble(NCASET);
-    DCAV_CURRENT = DCAV*1.602E-10/(FMASSC*AINFLU_CURRENT);
+    DCAV_CURRENT = DCAV*MEV_PER_G_TO_GY/(FMASSC*AINFLU_CURRENT);
     FR_SEC = DCAV_SEC/DCAV*100;
     "FR_SEC is not put on output during run "
 "**************************************"
@@ -2614,10 +2614,10 @@ DO IBATCH=1,$STAT[
 "we do this always, so remove conditional"
 "on a later stage, the above will be removed!!!"
 "    IF( use_enhance | n_split > 1 ) ["
-        dcav_current = cav_dose*1.602E-10/(FMASSC*AINFLU_CURRENT);
+        dcav_current = cav_dose*MEV_PER_G_TO_GY/(FMASSC*AINFLU_CURRENT);
         dcavun = (cav2_dose*ihstry-cav_dose*cav_dose)/(ihstry-1);
         IF( dcavun > 0 ) [ dcavun = sqrt(dcavun); ];
-        dcavun = dcavun*1.602E-10/(FMASSC*AINFLU_CURRENT);
+        dcavun = dcavun*MEV_PER_G_TO_GY/(FMASSC*AINFLU_CURRENT);
         dcavun = 100*dcavun/dcav_current;
 "    ] "
 
@@ -2764,21 +2764,21 @@ NCASET = IHSTRY;
         cav_dosec02 = (cav_dosec02*ncaset - cav_dose0*cav_dose2)/(ncaset-1);
     ]
 
-    cav_dose  = cav_dose*1.602e-10/(ainflu*fmassc);
-    cav_dose0 = cav_dose0*1.602e-10/(ainflu*fmassc);
-    cav_dose1 = cav_dose1*1.602e-10/(ainflu*fmassc);
-    cav_dose2 = cav_dose2*1.602e-10/(ainflu*fmassc);
+    cav_dose  = cav_dose*MEV_PER_G_TO_GY/(ainflu*fmassc);
+    cav_dose0 = cav_dose0*MEV_PER_G_TO_GY/(ainflu*fmassc);
+    cav_dose1 = cav_dose1*MEV_PER_G_TO_GY/(ainflu*fmassc);
+    cav_dose2 = cav_dose2*MEV_PER_G_TO_GY/(ainflu*fmassc);
 
-    cav2_dose  = cav2_dose*1.602e-10/(ainflu*fmassc);
-    cav2_dose0 = cav2_dose0*1.602e-10/(ainflu*fmassc);
-    cav2_dose1 = cav2_dose1*1.602e-10/(ainflu*fmassc);
-    cav2_dose2 = cav2_dose2*1.602e-10/(ainflu*fmassc);
+    cav2_dose  = cav2_dose*MEV_PER_G_TO_GY/(ainflu*fmassc);
+    cav2_dose0 = cav2_dose0*MEV_PER_G_TO_GY/(ainflu*fmassc);
+    cav2_dose1 = cav2_dose1*MEV_PER_G_TO_GY/(ainflu*fmassc);
+    cav2_dose2 = cav2_dose2*MEV_PER_G_TO_GY/(ainflu*fmassc);
 
-    corr_02    = corr_02*1.602e-10/(ainflu*fmassc);
+    corr_02    = corr_02*MEV_PER_G_TO_GY/(ainflu*fmassc);
 
-    cav_dosec   = cav_dosec*(1.602e-10/(ainflu*fmassc))**2;
-    cav_dosec01 = cav_dosec01*(1.602e-10/(ainflu*fmassc))**2;
-    cav_dosec02 = cav_dosec02*(1.602e-10/(ainflu*fmassc))**2;
+    cav_dosec   = cav_dosec*(MEV_PER_G_TO_GY/(ainflu*fmassc))**2;
+    cav_dosec01 = cav_dosec01*(MEV_PER_G_TO_GY/(ainflu*fmassc))**2;
+    cav_dosec02 = cav_dosec02*(MEV_PER_G_TO_GY/(ainflu*fmassc))**2;
 
 IF( use_enhance | n_split > 1 ) [ goto :IGNORE-OTHER-SCORING:;]
 "]"
@@ -3085,19 +3085,20 @@ DO IX=1,NR[
             FMASSC=FMASSC+FMASS; "SUM THE CAVITY MASS USED LATER"
             IF(FMASS.EQ.0.0)FMASS=1.0; "AVOIDS /0 FOR VACUUM"
             IF(DOSE(IC,IX,1).NE.0.0)[
-                DOSE(IC,IX,1)=DOSE(IC,IX,1)*1.602E-10/(FMASS*AINFLU);
+                DOSE(IC,IX,1)=DOSE(IC,IX,1)*MEV_PER_G_TO_GY/(FMASS*AINFLU);
                 ]
-            TDA(IC,IX,1)=TDA(IC,IX,1)*1.602E-10/(FMASS*AINFLU);
+            TDA(IC,IX,1)=TDA(IC,IX,1)*MEV_PER_G_TO_GY/(FMASS*AINFLU);
             IF((IFULL.GE.2).AND.(IPTSRC.EQ.1))[
             DO IT=2,4[
                 IF(FLURAT = 0.0)[OUTPUT;(' ****FLURAT=0 in divisor****'//);]
-                TDA(IC,IX,IT)=TDA(IC,IX,IT)*1.602E-10/(FMASS*AINFLU*FLURAT);
+                TDA(IC,IX,IT)=TDA(IC,IX,IT)*MEV_PER_G_TO_GY/
+                    (FMASS*AINFLU*FLURAT);
                 ]
                 ]
 "JAN CHANGE: NORMALIZATION IN CASE PARR BEAM, IFULL=3 OPTION"
            IF((IFULL.EQ.3).AND.(IPTSRC.EQ.0))[
             DO IT=2,4[
-                TDA(IC,IX,IT)=TDA(IC,IX,IT)*1.602E-10/(FMASS*AINFLU);
+                TDA(IC,IX,IT)=TDA(IC,IX,IT)*MEV_PER_G_TO_GY/(FMASS*AINFLU);
                 ]
                 ]
 "END OF JAN CHANGE"
@@ -3106,15 +3107,15 @@ DO IX=1,NR[
         ]
     ]
 IF(FMASSC.EQ.0.0)FMASSC=1.0; "AVOIDS /0 FOR VACUUM CAVITY"
-SCAV(1)=SCAV(1)*1.602E-10/(FMASSC*AINFLU);
-TTDA(1)=TTDA(1)*1.602E-10/(FMASSC*AINFLU);
+SCAV(1)=SCAV(1)*MEV_PER_G_TO_GY/(FMASSC*AINFLU);
+TTDA(1)=TTDA(1)*MEV_PER_G_TO_GY/(FMASSC*AINFLU);
 IF((IFULL.GE.2).AND.(IPTSRC.EQ.1))[
-    DO IT=2,4[TTDA(IT)=TTDA(IT)*1.602E-10/(FMASSC*AINFLU*FLURAT);]
+    DO IT=2,4[TTDA(IT)=TTDA(IT)*MEV_PER_G_TO_GY/(FMASSC*AINFLU*FLURAT);]
     ]
 
 "JAN CHANGE: NORMALIZATION IN CASE OF PAR BEAM, IFULL=3 OPTION"
 IF((IFULL.EQ.3).AND.(IPTSRC.EQ.0))[
-    DO IT=2,4[TTDA(IT)=TTDA(IT)*1.602E-10/(FMASSC*AINFLU);]
+    DO IT=2,4[TTDA(IT)=TTDA(IT)*MEV_PER_G_TO_GY/(FMASSC*AINFLU);]
     ]
 "END OF JAN CHANGE"
 

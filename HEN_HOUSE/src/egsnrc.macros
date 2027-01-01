@@ -61,6 +61,9 @@
 %L          "Turn on listing
 
 
+" The physical constants, see egs++/egs_constants.h "
+#include 'egs_constants.h';
+
 "=================================================================="
 " Macros to implement implicit data types                          "
 "=================================================================="
@@ -1124,6 +1127,34 @@ REPLACE {;COMIN/UPHIOT/;} WITH
 }
 
 "------------------------------------------------------------------"
+"*** CONSTANTS--PHYSICAL CONSTANTS                                 "
+"------------------------------------------------------------------"
+"The values are defined in egs++/egs_constants.h, for Mortran and  "
+"C++ codes, and only there. Use the parameters below and not the   "
+"EGS_ names of that file: Mortran continues long lines in the      "
+"middle of a word, and the preprocessor does not recognize a name  "
+"that is split over two lines. That is why every EGS_ name must be "
+"in a short statement of its own.                                  "
+"A routine can include this only once. Do not put it in COMIN/USER/:"
+"ELECTR includes that and, with the EEMF macros, COMIN/EM/, which   "
+"includes this.                                                    "
+REPLACE {;COMIN/CONSTANTS/;} WITH
+{;
+   real*8 ELECTRON_REST_ENERGY; "in MeV"
+   parameter (ELECTRON_REST_ENERGY = EGS_ELECTRON_REST_ENERGY);
+   real*8 ELECTRON_MASS_KG;   "in kg"
+   parameter (ELECTRON_MASS_KG = EGS_ELECTRON_MASS_KG);
+   real*8 ELEMENTARY_CHARGE;  "in C, or J per eV"
+   parameter (ELEMENTARY_CHARGE = EGS_ELEMENTARY_CHARGE);
+   real*8 MEV_PER_G_TO_GY;    "converts MeV/g to Gy"
+   parameter (MEV_PER_G_TO_GY = EGS_MEV_PER_G_TO_GY);
+   real*8 SPEED_OF_LIGHT;     "in m/s"
+   parameter (SPEED_OF_LIGHT = EGS_SPEED_OF_LIGHT);
+   real*8 ATOMIC_MASS_UNIT;   "in 1E-24 g"
+   parameter (ATOMIC_MASS_UNIT = EGS_ATOMIC_MASS_UNIT);
+}
+
+"------------------------------------------------------------------"
 "*** USEFUL--HEAVILY USED VARIABLES                                "
 "------------------------------------------------------------------"
 REPLACE {;COMIN/USEFUL/;} WITH
@@ -1135,9 +1166,11 @@ REPLACE {;COMIN/USEFUL/;} WITH
    $REAL             RM;      "electron mass in MeV"
    $INTEGER          MEDIUM,  "medium index of current region"
                      MEDOLD;  "medium index of previous region"
-   " The rest mass value is as recommended by CODATA 2014"
-   " http://physics.nist.gov/cgi-bin/cuu/Value?mec2mev"
-   DATA RM,PRM,PRMT2,PZERO/0.5109989461,0.5109989461,1.0219978922,0.D0/;
+   " The rest mass value is defined in egs++/egs_constants.h"
+   real*8 PRM_VALUE,PRMT2_VALUE;
+   parameter (PRM_VALUE = EGS_ELECTRON_REST_ENERGY);
+   parameter (PRMT2_VALUE = 2*PRM_VALUE);
+   DATA RM,PRM,PRMT2,PZERO/PRM_VALUE,PRM_VALUE,PRMT2_VALUE,0.D0/;
 }
 
 "------------------------------------------------------------------"

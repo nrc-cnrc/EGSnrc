@@ -2417,7 +2417,7 @@ $REAL function FCOULC(Z);
 $IMPLICIT-NONE;
 $REAL Z;
 $REAL fine,asq;
-data fine/137.03604/;
+data fine/EGS_INV_FINE_STRUCTURE/;
 asq = Z/fine; asq = asq*asq;
 FCOULC = asq*(1.0/(1.0+ASQ)+0.20206+ASQ*(-0.0369+ASQ*(0.0083+ASQ*(-0.002))));
 return;
@@ -3352,7 +3352,7 @@ $LOGICAL      swap;
 $declare_write_buffer;
 
 $REAL        fine,TF_constant;
-parameter    (fine=137.03604, TF_constant=0.88534138);
+parameter    (fine=EGS_INV_FINE_STRUCTURE, TF_constant=0.88534138);
 
 " stupid GNU compiler complains that the arguments to egs_swap_ are of "
 " one kind here, but of some other kind there => need character arrays and "
@@ -3745,7 +3745,7 @@ integer*4     lnblnk1; "used to be lnblnk but changed for compilers that
 $declare_write_buffer;
 
 $REAL        fine,TF_constant;
-parameter    (fine=137.03604, TF_constant=0.88534138);
+parameter    (fine=EGS_INV_FINE_STRUCTURE, TF_constant=0.88534138);
 
 " First construct the path to the spin dbase directory "
 $set_string(spin_file,' ');
@@ -7433,6 +7433,7 @@ return; end;
 subroutine eii_init;
 "**************************************************************************"
 implicit none;
+;COMIN/CONSTANTS/;
 $COMIN-EII-INIT;
 $INTEGER imed,iele,ish,nsh,iZ,j,i,itmp,nskip,nbin,ii,nsh_tot,iii,k;
 $INTEGER jj,jjj;
@@ -7643,7 +7644,7 @@ DO imed = 1,nmed [
         sum_wa = sum_wa + rhoz(imed,iele);
         sum_a = sum_a + pz(imed,iele)*wa(imed,iele);
     ]
-    con_med = rho(imed)/1.6605655/sum_a;
+    con_med = rho(imed)/ATOMIC_MASS_UNIT/sum_a;
     eii_cons(imed) = con_med;
     IF( eii_nsh(imed) > 0 ) [
         is_monotone = .true.;
@@ -7978,7 +7979,7 @@ character*(*) prefix, comp_prefix,
 "Ali:photonuc, 1 line"
               photonuc_prefix;
 $INTEGER      out;
-;COMIN/BREMPR,EDGE,EGS-IO,MEDIA,PHOTIN,THRESH,COMPTON-DATA,X-OPTIONS/;
+;COMIN/CONSTANTS,BREMPR,EDGE,EGS-IO,MEDIA,PHOTIN,THRESH,COMPTON-DATA,X-OPTIONS/;
 $INTEGER   lnblnk1,egs_get_unit,medium,
            photo_unit,pair_unit,rayleigh_unit,triplet_unit,
            ounit,egs_open_file,compton_unit,
@@ -8135,8 +8136,8 @@ DO medium = 1,nmed [
         sumZ = sumZ + pz(medium,i)*zelem(medium,i);
         sumA = sumA + pz(medium,i)*wa(medium,i);
     ]
-    con1 = sumZ*rho(medium)/(sumA*1.6605655);
-    con2 = rho(medium)/(sumA*1.6605655);
+    con1 = sumZ*rho(medium)/(sumA*ATOMIC_MASS_UNIT);
+    con2 = rho(medium)/(sumA*ATOMIC_MASS_UNIT);
     call egs_heap_sort(nne(medium),z_sorted,sorted);
     DO i=1,nne(medium) [ pz_sorted(i) = pz(medium,sorted(i)); ]
 
