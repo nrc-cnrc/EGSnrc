@@ -324,7 +324,11 @@ EGS_FACSimulation* EGS_FACSimulation::getFACSimulation(EGS_Input *aux) {
         delete result; result = 0;
     }
     if( result ) {
-        if( err8 && err9 ) {
+        if( !err8 && !err9 ) {
+            egsFatal("You can not use splitting on and off simultaneously\n"
+                    "because this does not make any sense\n");
+        }
+        else if( err8 && err9 ) {
             // turn on everywhere
             for(j=0; j<nreg; ++j) result->setSplittingOn(j);
         }
@@ -335,17 +339,13 @@ EGS_FACSimulation* EGS_FACSimulation::getFACSimulation(EGS_Input *aux) {
                 if( ireg >= 0 && ireg < nreg ) result->setSplittingOn(ireg);
             }
         }
-        else if( !err9 ) {
-            // turn on everywhere and the turn off in selected regions
+        else {
+            // turn on everywhere and then turn off in selected regions
             for(j=0; j<nreg; ++j) result->setSplittingOn(j);
-            for(j=0; j<splitting_on.size(); ++j) {
-                int ireg = splitting_on[j];
+            for(j=0; j<splitting_off.size(); ++j) {
+                int ireg = splitting_off[j];
                 if( ireg >= 0 && ireg < nreg ) result->setSplittingOff(ireg);
             }
-        }
-        else {
-            egsFatal("You can not use splitting on and off simultaneously\n"
-                    "because this does not make any sense\n");
         }
     }
     return result;
