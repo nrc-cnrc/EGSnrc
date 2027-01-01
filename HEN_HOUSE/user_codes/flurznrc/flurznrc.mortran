@@ -1566,6 +1566,10 @@ ELSE[
                     ]
                     ELSE[COHFAC=1.0;
                     ]
+                    IF(IPHOTONUCR(IROLD)=1)[
+                       $EVALUATE PHOTONUCFAC USING PHOTONUC(GLE);
+                       COHFAC=COHFAC*PHOTONUCFAC;
+                    ]
                 ]
                 CALL HOWFAR;
                 "only add to pathl if not a vacuum"
@@ -1643,6 +1647,10 @@ REPLACE {$SELECT-MEAN-FREE-PATHS-FOR-FRONTAL-PARALLEL-MONOENERGETIC-BEAM;} WITH
                 ]
                 ELSE[
                    COHFAC=1.0;
+                ]
+                IF(IPHOTONUCR(IRL)=1)[
+                   $EVALUATE PHOTONUCFAC USING PHOTONUC(GLE);
+                   COHFAC=COHFAC*PHOTONUCFAC;
                 ]
             ]
             IF(DELTAP~=0)[ "only add to pathl if not a vacuum"
@@ -2124,7 +2132,7 @@ TFLUIS($MAXZPLANE,$MAXRADII,3,$MAXIT,$STAT),
 TLEPIS($MAXZPLANE,$MAXRADII,$MAXIT,$STAT),
 GWATE($MAXRADII),FMSIS($STAT),FDIS($STAT),FNIS($STAT),
 TIMEB,TIMCPU,ETIMETOT,EKMAX,DEPTH,
-RLOW2,COHFAC,ECUTMN,EK0,BATCHT,RATIO,TEMP1,TEMP2,FNORM;
+RLOW2,COHFAC,PHOTONUCFAC,ECUTMN,EK0,BATCHT,RATIO,TEMP1,TEMP2,FNORM;
 
 $REAL EI,XIN,YIN,ZIN,UIN,VIN,WIN,WEIGHT;
 $INTEGER IRIN,NRCFLG;

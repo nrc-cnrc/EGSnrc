@@ -1981,6 +1981,10 @@ LOOP[
         ]
         IF(IRAYLR(IROLD) =  1)[ $EVALUATE COHFAC USING COHE(GLE); ]
         ELSE[ COHFAC=1.0;]
+        IF(IPHOTONUCR(IROLD)=1)[
+           $EVALUATE PHOTONUCFAC USING PHOTONUC(GLE);
+           COHFAC=COHFAC*PHOTONUCFAC;
+        ]
     ]
 
     CALL HOWFAR;
@@ -5634,7 +5638,7 @@ $REAL
    WEIGHT, "T>particle weight
    WGHTMA, "T>local variables
    WL,     "T>local direction cosine
-   RNNO35,COHFAC,"T> local variables
+   RNNO35,COHFAC,PHOTONUCFAC,"T> local variables
    ANG_DBS,"T> used in e- splitting in DBS for radially-symmetric redistn"
    ang_dsb,"T> used for particle splitting/rotating for dsb"
    ener,   "T> energy variable used by DBS
@@ -12678,7 +12682,8 @@ $IMPLICIT-NONE;
 
 $REAL RNNO35, "used to store random numbers"
      DDPMFP, "local variable used for number of MFP's to next interaction"
-     COHFAC; "Rayleigh scattering correction"
+     COHFAC, "Rayleigh scattering correction"
+     PHOTONUCFAC; "photonuclear correction"
 
 $INTEGER LGLE;   "index for GMFP interpolation"
 

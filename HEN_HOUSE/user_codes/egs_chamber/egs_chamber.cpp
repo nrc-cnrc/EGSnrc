@@ -2761,13 +2761,17 @@ void EGS_ChamberApplication::selectPhotonMFP(EGS_Float &dpmfp) {
     }
     the_stack->wt[np] = wt_o*f_spliti;
     int imed = geometry->medium(ireg);
-    EGS_Float gmfpr=1e15, cohfac=1;
+    EGS_Float gmfpr=1e15, cohfac=1, pnucfac=1;
     EGS_Float gle = the_epcont->gle;
     if( imed >= 0 ) {
         gmfpr = i_gmfp[imed].interpolateFast(gle);
         if( the_xoptions->iraylr ) {
             cohfac = i_cohe[imed].interpolateFast(gle);
             gmfpr *= cohfac;
+        }
+        if( the_xoptions->iphotonuc ) {
+            pnucfac = i_photonuc[imed].interpolateFast(gle);
+            gmfpr *= pnucfac;
         }
     }
     EGS_Vector x(the_stack->x[np],the_stack->y[np],the_stack->z[np]);
@@ -2805,8 +2809,12 @@ void EGS_ChamberApplication::selectPhotonMFP(EGS_Float &dpmfp) {
                         cohfac = i_cohe[imed].interpolateFast(gle);
                         gmfpr *= cohfac;
                     }
+                    if( the_xoptions->iphotonuc ) {
+                        pnucfac = i_photonuc[imed].interpolateFast(gle);
+                        gmfpr *= pnucfac;
+                    }
                 }
-                else { gmfpr=1e15, cohfac=1; }
+                else { gmfpr=1e15, cohfac=1; pnucfac=1; }
             }
             gmfp = gmfpr/rhor;
         }
@@ -2826,7 +2834,14 @@ void EGS_ChamberApplication::selectPhotonMFP(EGS_Float &dpmfp) {
                 }
             }
         }
-        if( !is_rayleigh ) {
+        bool is_photonuc = false;
+        if( !is_rayleigh && the_xoptions->iphotonuc ) {
+            if( rndm->getUniform() < 1 - pnucfac ) { // ******** photonuclear
+                // the photon is absorbed
+                is_photonuc = true; --np; --the_stack->np;
+            }
+        }
+        if( !is_rayleigh && !is_photonuc ) {
             EGS_Float gbr1, gbr2;
             gbr1 = i_gbr1[imed].interpolateFast(gle);
             gbr2 = i_gbr2[imed].interpolateFast(gle);

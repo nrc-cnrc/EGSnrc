@@ -842,7 +842,7 @@ public:
      if( x1.length2() < hvl_R*hvl_R ) {
         EGS_Float tstep; int inew; int ireg = p.ir;
         int newmed = geometry->medium(ireg);
-        int imed = -1; EGS_Float gmfp, sigma = 0, cohfac = 1;
+        int imed = -1; EGS_Float gmfp, sigma = 0, cohfac = 1, pnucfac = 1;
         EGS_Float cohfac_int;
         EGS_Float gle = log(p.E);
         double Lambda = 0, ttot = 0;
@@ -875,8 +875,12 @@ public:
                         cohfac = i_cohe[imed].interpolateFast(gle);
                         gmfp *= cohfac;
                     }
+                    if( the_xoptions->iphotonuc ) {
+                        pnucfac = i_photonuc[imed].interpolateFast(gle);
+                        gmfp *= pnucfac;
+                    }
                     sigma = 1/gmfp;
-                } else { sigma = 0; cohfac = 1; }
+                } else { sigma = 0; cohfac = 1; pnucfac = 1; }
             }
             tstep = 1e35;
             inew = geometry->howfar(ireg,x,u,tstep,&newmed);
@@ -1601,8 +1605,8 @@ egsInformation("=> norm = %g \n",current_case/source->getFluence());
                     EGS_Float tstep; int inew;
                     int ireg = the_stack->ir[np]-2;
                     int newmed = geometry->medium(ireg);
-                    int imed = -1; EGS_Float gmfp, sigma = 0, cohfac = 1;
-                    EGS_Float cohfac_int;
+                    int imed = -1; EGS_Float gmfp, sigma = 0, cohfac = 1, pnucfac = 1;
+                    EGS_Float cohfac_int, pnucfac_int;
                     EGS_Float gle = the_epcont->gle;
                     EGS_Float eta;
                     if( hvl_first_rng > 0 ) {
@@ -1623,8 +1627,12 @@ egsInformation("=> norm = %g \n",current_case/source->getFluence());
                                     cohfac = i_cohe[imed].interpolateFast(gle);
                                     gmfp *= cohfac;
                                 }
+                                if( the_xoptions->iphotonuc ) {
+                                    pnucfac = i_photonuc[imed].interpolateFast(gle);
+                                    gmfp *= pnucfac;
+                                }
                                 sigma = 1/gmfp;
-                            } else { sigma = 0; cohfac = 1; }
+                            } else { sigma = 0; cohfac = 1; pnucfac = 1; }
                             //egsWarning("imed=%d sigma=%g cohfac=%g\n",
                             //        imed,sigma,cohfac);
                         }
@@ -1637,7 +1645,7 @@ egsInformation("=> norm = %g \n",current_case/source->getFluence());
                             do_interaction = true;
                             double dt = (lambda - Lambda_new)/sigma + tstep;
                             xint = x + u*dt; iint = ireg;
-                            cohfac_int = cohfac;
+                            cohfac_int = cohfac; pnucfac_int = pnucfac;
                         }
                         if( ttot + tstep <= t ) Lambda = Lambda_new;
                         else if( ttot <= t ) Lambda += (t - ttot)*sigma;
@@ -1694,6 +1702,12 @@ egsInformation("=> norm = %g \n",current_case/source->getFluence());
                                 return;
                             }
                         }
+                        if( the_xoptions->iphotonuc ) {
+                            // photonuclear => the photon is absorbed
+                            if( rndm->getUniform() < 1 - pnucfac_int ) {
+                                --the_stack->np; return;
+                            }
+                        }
                         eta = rndm->getUniform();
                         EGS_Float gbr1 = i_gbr1[imed].interpolateFast(gle);
                         EGS_Float gbr2 = i_gbr2[imed].interpolateFast(gle);
@@ -1742,7 +1756,7 @@ egsInformation("=> norm = %g \n",current_case/source->getFluence());
         }
         the_stack->wt[np] = wt_o*f_spliti;
         int imed = geometry->medium(ireg);
-        EGS_Float gmfpr=1e15, cohfac=1;
+        EGS_Float gmfpr=1e15, cohfac=1, pnucfac=1;
         EGS_Float gle = the_epcont->gle;
         //if( imed >= 0 ) calculatePhotonMFP(&gmfp,&cohfac);
         if( imed >= 0 ) {
@@ -1750,6 +1764,10 @@ egsInformation("=> norm = %g \n",current_case/source->getFluence());
             if( the_xoptions->iraylr ) {
                 cohfac = i_cohe[imed].interpolateFast(gle);
                 gmfpr *= cohfac;
+            }
+            if( the_xoptions->iphotonuc ) {
+                pnucfac = i_photonuc[imed].interpolateFast(gle);
+                gmfpr *= pnucfac;
             }
         }
         EGS_Vector x(the_stack->x[np],the_stack->y[np],the_stack->z[np]);
@@ -1866,8 +1884,12 @@ egsInformation("=> norm = %g \n",current_case/source->getFluence());
                             cohfac = i_cohe[imed].interpolateFast(gle);
                             gmfpr *= cohfac;
                         }
+                        if( the_xoptions->iphotonuc ) {
+                            pnucfac = i_photonuc[imed].interpolateFast(gle);
+                            gmfpr *= pnucfac;
+                        }
                     }
-                    else { gmfpr=1e15, cohfac=1; }
+                    else { gmfpr=1e15, cohfac=1; pnucfac=1; }
                 }
                 gmfp = gmfpr/rhor;
             }
@@ -1899,7 +1921,14 @@ egsInformation("=> norm = %g \n",current_case/source->getFluence());
                 }
             }
 
-            if( !is_rayleigh ) {
+            bool is_photonuc = false;
+            if( !is_rayleigh && the_xoptions->iphotonuc ) {
+                if( rndm->getUniform() < 1 - pnucfac ) { // ******** photonuclear
+                    // the photon is absorbed
+                    is_photonuc = true; --np; --the_stack->np;
+                }
+            }
+            if( !is_rayleigh && !is_photonuc ) {
                 bool is_compton = false;
                 EGS_Float gbr1, gbr2;
                 //calculatePhotonBranching(&gbr1,&gbr2);

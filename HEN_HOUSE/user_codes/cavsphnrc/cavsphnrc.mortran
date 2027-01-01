@@ -1034,6 +1034,10 @@ ELSE[
         ELSE[
             COHFAC=1.0;
             ]
+        IF(MEDIUM~=0 & IPHOTONUCR(IROLD)=1)[
+           $EVALUATE PHOTONUCFAC USING PHOTONUC(GLE);
+           COHFAC=COHFAC*PHOTONUCFAC;
+        ]
         CALL HOWFAR;
         IF(DELTAP~=0) PATHL=PATHL+USTEP/(DELTAP*COHFAC);
         "only add to pathl if not a vacuum"
