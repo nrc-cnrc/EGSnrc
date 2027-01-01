@@ -859,6 +859,7 @@ REPLACE {$SELECT-PHOTON-MFP;} WITH {;
                   $SET-RHOF;
                   GMFP=GMFPR0/RHOF;
                   $RAYLEIGH-CORRECTION;
+                  $PHOTONUC-CORRECTION;
                   TSTEP=GMFP*DPMFP;
               ]
               ELSE [ TSTEP=VACDST; ]
@@ -901,6 +902,14 @@ REPLACE {$SELECT-PHOTON-MFP;} WITH {;
                   ] UNTIL (RNNORJ <= REJF);
                   SINTHE=SQRT(1.0-CSQTHE); CALL UPHI(2,1);
                   goto :JUST-RAYLEIGH-EVENT:;
+              ]
+          ]
+          IF(IPHOTONUCR(IRL).EQ.1) [
+              $RANDOMSET RNNO39;
+              IF (RNNO39.LE.(1.0-PHOTONUCFAC)) [
+                  call photonuc;
+                  "the photon is absorbed => remove it from the stack"
+                  np = np-1; goto :JUST-RAYLEIGH-EVENT:;
               ]
           ]
           $RANDOMSET RNNO36;
