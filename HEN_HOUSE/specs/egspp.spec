@@ -71,7 +71,7 @@ common_source_deps = egs_base_source.h $(common_shape_deps)
 lib_objects = $(addprefix $(DSO2), $(addsuffix .$(obje), $(lib_files)))
 
 common_h = egs_vector.h egs_libconfig.h egs_input.h egs_base_geometry.h \
-           egs_functions.h egs_math.h
+           egs_functions.h egs_math.h egs_constants.h
 
 common_h2 = $(addprefix $(DSOLIBS), $(common_h)) $(IEGS2)$(DSEP)egs_config1.h
 

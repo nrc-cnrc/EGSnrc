@@ -51,6 +51,7 @@
 subroutine eii_init;
 "**************************************************************************"
 implicit none;
+;COMIN/CONSTANTS/;
 $COMIN-EII-INIT;
 $INTEGER imed,iele,ish,nsh,iZ,j,i,itmp,nskip,nbin,ii,nsh_tot,iii,k;
 $INTEGER jj,jjj;
@@ -68,7 +69,8 @@ $LOGICAL check_it;
 character eii_file*128;
 $INTEGER occn_numbers(4);
 $REAL    cons;
-parameter (cons = 0.153536); " 2*Pi*Re^2*rm/u "
+" 2*Pi*Re^2*rm/u "
+parameter (cons = TWO_PI_RE2*ELECTRON_REST_ENERGY/ATOMIC_MASS_UNIT);
 data     occn_numbers/2,2,2,4/;
 
 DO j=1,$MXELEMENT [ eii_nshells(j) = 0; ]
@@ -215,8 +217,8 @@ DO imed = 1,nmed [
         sum_wa = sum_wa + rhoz(imed,iele);
         sum_a = sum_a + pz(imed,iele)*wa(imed,iele);
     ]
-    con_med = rho(imed)/1.6605655/sum_a;
-    "con_med = rho(imed)*sum_z/1.6605655/sum_a;"
+    con_med = rho(imed)/ATOMIC_MASS_UNIT/sum_a;
+    "con_med = rho(imed)*sum_z/ATOMIC_MASS_UNIT/sum_a;"
     eii_cons(imed) = con_med;
     IF( eii_nsh(imed) > 0 ) [
         DO j=1,meke(imed) [

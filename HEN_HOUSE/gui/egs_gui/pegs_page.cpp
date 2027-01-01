@@ -56,6 +56,7 @@
 #include "egs_gui_widget.h"
 #include "egs_config_reader.h"
 #include "pegs_runoutput.h"
+#include "egs_constants.h"
 #include <iostream>
 
 //#define PP_DEBUG
@@ -64,7 +65,7 @@ QStringList *elements = 0;
 
 TableEventHandler *tfilter = 0;
 
-const double rm=0.5109989461;
+const double rm=EGS_ELECTRON_REST_ENERGY;
 
 Element element_data[] = {
     {1,"H",1.0079,19.2,8.3748e-05},

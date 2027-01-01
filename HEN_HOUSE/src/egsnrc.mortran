@@ -2417,7 +2417,7 @@ $REAL function FCOULC(Z);
 $IMPLICIT-NONE;
 $REAL Z;
 $REAL fine,asq;
-data fine/137.03604/;
+data fine/EGS_INV_FINE_STRUCTURE/;
 asq = Z/fine; asq = asq*asq;
 FCOULC = asq*(1.0/(1.0+ASQ)+0.20206+ASQ*(-0.0369+ASQ*(0.0083+ASQ*(-0.002))));
 return;
@@ -2452,6 +2452,7 @@ subroutine init_compton;
 implicit none;
 
 $COMIN-INIT-COMPT;
+;COMIN/CONSTANTS/;
 
 $INTEGER i,j,iz,nsh,j_l,j_h;
 $REAL    aux,pztot,atav;
@@ -2481,7 +2482,8 @@ iz = 0;
 DO j=1,$MXTOTSH [
     read($INCOHUNIT,*) iz_array(j),shn_array(j),ne_array(j),
                        Jo_array(j),be_array(j);
-    Jo_array(j) = Jo_array(j)*137.;
+    "from atomic units to units of 1/(m*c)"
+    Jo_array(j) = Jo_array(j)*INV_FINE_STRUCTURE;
     be_array(j) = be_array(j)*1e-6/PRM;
     aux_erf = 0.70710678119*(1+0.3*Jo_array(j));
     erfJo_array(j) = 0.82436063535*(erf1(aux_erf)-1);
@@ -3352,7 +3354,7 @@ $LOGICAL      swap;
 $declare_write_buffer;
 
 $REAL        fine,TF_constant;
-parameter    (fine=137.03604, TF_constant=0.88534138);
+parameter    (fine=EGS_INV_FINE_STRUCTURE, TF_constant=0.88534138);
 
 " stupid GNU compiler complains that the arguments to egs_swap_ are of "
 " one kind here, but of some other kind there => need character arrays and "
@@ -3506,7 +3508,7 @@ DO medium = 1,NMED [
         tau = earray(i)/prm*0.001; beta2 = tau*(tau+2)/(tau+1)**2;
         DO iq=0,1 [
             aux_o = Exp(eta_array(iq,i)/sum_Z2)/(fine*TF_constant)**2;
-            eta_array(iq,i) = 0.26112447*aux_o*blcc(medium)/xcc(medium);
+            eta_array(iq,i) = prm**2*aux_o*blcc(medium)/xcc(medium);
             eta = aux_o/4/tau/(tau+2);
             gamma = 3*(1+eta)*(Log(1+1/eta)*(1+2*eta)-2)/
                       (Log(1+1/eta)*(1+eta)-1);
@@ -3745,7 +3747,7 @@ integer*4     lnblnk1; "used to be lnblnk but changed for compilers that
 $declare_write_buffer;
 
 $REAL        fine,TF_constant;
-parameter    (fine=137.03604, TF_constant=0.88534138);
+parameter    (fine=EGS_INV_FINE_STRUCTURE, TF_constant=0.88534138);
 
 " First construct the path to the spin dbase directory "
 $set_string(spin_file,' ');
@@ -3845,7 +3847,7 @@ DO medium = 1,NMED [
         tau = earray(i)/prm*0.001; beta2 = tau*(tau+2)/(tau+1)**2;
         DO iq=0,1 [
             aux_o = Exp(eta_array(iq,i)/sum_Z2)/(fine*TF_constant)**2;
-            eta_array(iq,i) = 0.26112447*aux_o*blcc(medium)/xcc(medium);
+            eta_array(iq,i) = prm**2*aux_o*blcc(medium)/xcc(medium);
             eta = aux_o/4/tau/(tau+2);
             gamma = 3*(1+eta)*(Log(1+1/eta)*(1+2*eta)-2)/
                       (Log(1+1/eta)*(1+eta)-1);
@@ -4401,6 +4403,10 @@ $INTEGER
 $declare_max_medium;
 ;COMIN/ELECIN,THRESH,UPHIOT,RANDOM,EMF-INPUTS/;
 ;COMIN/EM/;
+" COMIN/EM/ can include COMIN/CONSTANTS/, so do not include that here "
+real*8 half_rm_i; "1/(2*rm)"
+parameter (half_rm_i = 0.5D0/EGS_ELECTRON_REST_ENERGY);
+
 blccc   = blcc(medium);
 xcccc   = xcc(medium);
 
@@ -4412,7 +4418,7 @@ beta2   = p2/(p2 + rmsq);
 lambda  = tustep*rhof*blccc/beta2;
 
 "Account for energy loss in the MS distribution
-factor = 1/(1 + 0.9784671*e); "0.9784671 = 1/(2*rm)
+factor = 1/(1 + half_rm_i*e);
 epsilon= eloss/e0;
 epsilon= epsilon/(1-0.5*epsilon);
 temp   = 0.25*(1 - factor*(1 - 0.333333*factor))*epsilon**2;
@@ -7433,6 +7439,7 @@ return; end;
 subroutine eii_init;
 "**************************************************************************"
 implicit none;
+;COMIN/CONSTANTS/;
 $COMIN-EII-INIT;
 $INTEGER imed,iele,ish,nsh,iZ,j,i,itmp,nskip,nbin,ii,nsh_tot,iii,k;
 $INTEGER jj,jjj;
@@ -7454,7 +7461,8 @@ character*512 toUpper;
 $INTEGER occn_numbers(4);
 $declare_write_buffer;
 $REAL    cons;
-parameter (cons = 0.153536); " 2*Pi*Re^2*rm/u "
+" 2*Pi*Re^2*rm/u "
+parameter (cons = TWO_PI_RE2*ELECTRON_REST_ENERGY/ATOMIC_MASS_UNIT);
 data     occn_numbers/2,2,2,4/;
 
 DO j=1,$MXELEMENT [ eii_nshells(j) = 0; ]
@@ -7643,7 +7651,7 @@ DO imed = 1,nmed [
         sum_wa = sum_wa + rhoz(imed,iele);
         sum_a = sum_a + pz(imed,iele)*wa(imed,iele);
     ]
-    con_med = rho(imed)/1.6605655/sum_a;
+    con_med = rho(imed)/ATOMIC_MASS_UNIT/sum_a;
     eii_cons(imed) = con_med;
     IF( eii_nsh(imed) > 0 ) [
         is_monotone = .true.;
@@ -7978,7 +7986,7 @@ character*(*) prefix, comp_prefix,
 "Ali:photonuc, 1 line"
               photonuc_prefix;
 $INTEGER      out;
-;COMIN/BREMPR,EDGE,EGS-IO,MEDIA,PHOTIN,THRESH,COMPTON-DATA,X-OPTIONS/;
+;COMIN/CONSTANTS,BREMPR,EDGE,EGS-IO,MEDIA,PHOTIN,THRESH,COMPTON-DATA,X-OPTIONS/;
 $INTEGER   lnblnk1,egs_get_unit,medium,
            photo_unit,pair_unit,rayleigh_unit,triplet_unit,
            ounit,egs_open_file,compton_unit,
@@ -8135,8 +8143,8 @@ DO medium = 1,nmed [
         sumZ = sumZ + pz(medium,i)*zelem(medium,i);
         sumA = sumA + pz(medium,i)*wa(medium,i);
     ]
-    con1 = sumZ*rho(medium)/(sumA*1.6605655);
-    con2 = rho(medium)/(sumA*1.6605655);
+    con1 = sumZ*rho(medium)/(sumA*ATOMIC_MASS_UNIT);
+    con2 = rho(medium)/(sumA*ATOMIC_MASS_UNIT);
     call egs_heap_sort(nne(medium),z_sorted,sorted);
     DO i=1,nne(medium) [ pz_sorted(i) = pz(medium,sorted(i)); ]
 
@@ -8527,9 +8535,10 @@ return; end;
 $REAL function egs_rayleigh_sigma(imed,E,ndat,x,f);
 $IMPLICIT-NONE;
 $INTEGER i, j, k,imed, ndat;
+;COMIN/CONSTANTS/;
 $REAL hc2,conv,b,hc;
-parameter (hc  = 0.0123984768438,  "[Armstrong]*[MeV]"
-           hc2 = 0.0001537222280); "h*c squared"
+parameter (hc  = PLANCK_HC,       "[Angstrom]*[MeV]"
+           hc2 = PLANCK_HC**2);   "h*c squared"
 $REAL x($MXRAYFF), f($MXRAYFF), zero, E, xmax;
 real*8 x1,x2,pow_x1,pow_x2,raysig,C,C2,f1,f2;
 C=2.*hc2/(E*E);C2=C*C;xmax=E/hc;
@@ -8547,9 +8556,9 @@ DO i=1,ndat-1[
    IF(x(i+1)>xmax)[EXIT;]"exit loop"
 ]
 /*totRayleigh = 2.*Pi*R02*1E24*C*totRayleigh;"in barns"
- 2*Pi*Ro^2*1E24 = 0.49893439187842413747
+ 2*Pi*Ro^2*1E24 = TWO_PI_RE2
  */
-egs_rayleigh_sigma = 0.49893439187842413747*C*egs_rayleigh_sigma;"in barns"
+egs_rayleigh_sigma = TWO_PI_RE2*C*egs_rayleigh_sigma;"in barns"
 return;
 end;
 /******************************************************
@@ -8560,10 +8569,10 @@ $IMPLICIT-NONE;
 $declare_max_medium;
 real*8 e;
 $REAL gle,costhe,sinthe,pmax,xv,xmax,csqthe;
+;COMIN/CONSTANTS/;
 $REAL rnnray1,rnnray0,hc_i,twice_hc2,dwi;
-parameter(hc_i=80.65506856998,      "h*c inverse"
-          twice_hc2=0.000307444456);"2*(hc)^2"
-          "h*c=0.0123984768438 [Armstrong]*[MeV]"
+parameter(hc_i=1/PLANCK_HC,         "h*c inverse"
+          twice_hc2=2*PLANCK_HC**2);"2*(hc)^2"
 $INTEGER lgle,ib,ibin,medium, trials;
 ;COMIN/RANDOM,rayleigh_sampling/;
 dwi = $RAYCDFSIZE-1;
@@ -8624,7 +8633,7 @@ real*8 sum0,a,b,x1,x2,pow_x1,pow_x2,dle,e,xmax,
        anorm,anorm1,anorm2,w,dw,xold,t,aux;
 $INTEGER i,j,k,ibin;
 
-;COMIN/USEFUL/;
+;COMIN/CONSTANTS,USEFUL/;
 
 write(*,'(a,$)') '      preparing data for Rayleigh sampling ... ';
 
@@ -8648,13 +8657,13 @@ DO i=1,ndat-1 [
 /*************************************************************
  *
  * Now the maximum cumulative probability as a function of
- * incident photon energy. We have xmax = 2*E*20.60744/m, so
+ * incident photon energy. We have xmax = E/(h*c), so
  * pe_array(E) = fcum(xmax)
  *
  **************************************************************/
 dle = log(emax/emin)/(ne-1); i = 1;
 DO j=1,ne [
-    e = emin*exp(dle*(j-1)); xmax = 20.607544d0*2*e/prm;
+    e = emin*exp(dle*(j-1)); xmax = e/PLANCK_HC;
     DO k=i,ndat-1 [
         IF( xmax >= x(k) & xmax < x(k+1) ) EXIT;
     ]
@@ -8729,9 +8738,10 @@ $REAL function egs_KN_sigma0(e);
 "=========================================================================="
 implicit none;
 $REAL    e;
+;COMIN/CONSTANTS,USEFUL/;
 $REAL    con,ko,c1,c2,c3,eps1,eps2;
-data     con/0.1274783851/;
-;COMIN/USEFUL/;
+" Pi*Re^2*rm in barn*MeV "
+parameter (con = 0.5D0*TWO_PI_RE2*ELECTRON_REST_ENERGY);
 ko = e/prm;
 IF( ko < 0.01 ) [
     egs_KN_sigma0 = 8.*con/3.*(1-ko*(2-ko*(5.2-13.3*ko)))/prm;
@@ -8748,9 +8758,10 @@ $REAL function egs_KN_sigma1(e);
 "=========================================================================="
 implicit none;
 $REAL    e;
+;COMIN/CONSTANTS,USEFUL/;
 $REAL    con,ko,c1,c2,c3,eps1,eps2;
-data     con/0.1274783851/;
-;COMIN/USEFUL/;
+" Pi*Re^2*rm in barn*MeV "
+parameter (con = 0.5D0*TWO_PI_RE2*ELECTRON_REST_ENERGY);
 ko = e/prm; c1 = 1./(ko*ko); c2 = 1. - 2*(1+ko)*c1; c3 = (1+2*ko)*c1;
 eps2 = 1; eps1 = 1./(1+2*ko);
 egs_KN_sigma1 = c1*(1./eps1-1./eps2);

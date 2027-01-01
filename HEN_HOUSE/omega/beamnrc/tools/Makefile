@@ -36,9 +36,9 @@ beam_build_sources = $(EGS_SOURCEDIR)egsnrc.macros \
                      $(MACHINE_MACROS) $(EGS_SOURCEDIR)lnblnk1.mortran \
                      beam_build.mortran $(MACHINE_MORTRAN)
 
-$(BEAM_BUILD): beam_build_$(my_machine).f
-	@echo "Compiling beam_build_$(my_machine).f using flags $(FOPT) $(FCFLAGS)"
-	@$(F77) $(FOPT) $(FCFLAGS) -o $@ beam_build_$(my_machine).f
+$(BEAM_BUILD): beam_build_$(my_machine).f $(EGS_CONSTANTS)
+	@echo "Compiling beam_build_$(my_machine).f using flags -cpp $(F_INCLUDES) $(FOPT) $(FCFLAGS)"
+	@$(F77) -cpp $(F_INCLUDES) $(FOPT) $(FCFLAGS) -o $@ beam_build_$(my_machine).f
 
 beam_build_$(my_machine).f: $(beam_build_sources)
 	@echo "Mortran compiling beam_build"

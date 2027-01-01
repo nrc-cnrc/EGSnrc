@@ -1321,7 +1321,7 @@ $LONG_INT nnphsp_max, nnphsp_min; } TO
 
 $IMPLICIT-NONE;
 
-;COMIN/ BOUNDS,BREMPR,ELECIN,GEOM,MEDIA,MISC,PHSPFILE,SCORE,SOURCE,
+;COMIN/CONSTANTS,BOUNDS,BREMPR,ELECIN,GEOM,MEDIA,MISC,PHSPFILE,SCORE,SOURCE,
 STACK,THRESH,USEFUL,RANDOM,TIMEINFO,ET-Control,CH-Steps,USER,EPCONT,EGS-IO,
 RWPHSP/;
 
@@ -2742,7 +2742,7 @@ DO ibatch = 1,$NBATCH["Break into $NBATCH batches"
            "esrc_sp is the kinetic energy"
            esrc = esrc + weight*esrc_sp;"we only count the kinetic E for the "
                       "electrons and photons in the total incident E"
-           IF(iqin =1)[ esrc = esrc +  weight*1.0220068;
+           IF(iqin =1)[ esrc = esrc +  weight*prmt2;
             "we include 2 0.511 MeV photons from e+ - e- annihilation"]
            IF(iqin ~= 0)[ etotin = esrc_sp + prm;"particle total E"]
            ELSE[etotin = esrc_sp;]
@@ -3122,7 +3122,7 @@ DO i=1,IMAX [
                     (ybound(j+1)-ybound(j))*
                     (zbound(k+1)-zbound(k));
                 IF (amass~=0.0) [
-                    endep(irl) = endep(irl)*1.602e-10/(amass*ainflu);
+                    endep(irl) = endep(irl)*MEV_PER_G_TO_GY/(amass*ainflu);
                 ]
                 ELSE[
                     endep(irl) = 0.0;

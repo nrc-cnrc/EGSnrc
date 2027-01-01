@@ -1072,7 +1072,7 @@ DO ic =1,nc [
     edk(irl,${P1})   = aux*anorm;
     edk2(irl,${P1}) = aux2*anorm;
 
-    energy2dose = 1.602E-10/amass(ic,ix);
+    energy2dose = MEV_PER_G_TO_GY/amass(ic,ix);
     dose(irl,${P1})  = aux  * energy2dose;
     dose2(irl,${P1}) = aux2 * energy2dose;
   ]
@@ -1355,7 +1355,7 @@ program edknrc;
 
 implicit none;
 
-;COMIN/
+;COMIN/CONSTANTS,
     BOUNDS,EDGE,ELECIN,EPCONT,GEOM,IODAT1,IODAT2,
     MEDIA,MISC,PHOTIN,SCORE,SOURCE,SPECTR,GetInput, STACK,
     THRESH,UPHIOT,USEFUL,USER,RANDOM,ET-Control,
@@ -1836,7 +1836,7 @@ IF (numcavreg > 0 & IFULL = $CAVITY)["cavity calculation"
 
    IF( aux2 > 0 ) aux2 = sqrt(aux2);
 
-   energy2dose = 1.602E-10/cavitymass;
+   energy2dose = MEV_PER_G_TO_GY/cavitymass;
 
    cavdose  = aux  * energy2dose;"cavity dose"
    cavdose2 = aux2 * energy2dose;"uncertainty estimate of cavity dose"

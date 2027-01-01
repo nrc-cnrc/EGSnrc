@@ -362,7 +362,7 @@ struct EGS_Particle {
         // obtain the score in the watch region
         dose->currentScore(watch_region,sum,sum2);
         // set the normalization
-        norm = 1.602e-10*count/source->getFluence()/watch_region_mass;
+        norm = EGS_MEV_PER_G_TO_GY*count/source->getFluence()/watch_region_mass;
     }
     \endverbatim
     It is worth noting that in the process of combining the results of all
@@ -370,7 +370,7 @@ struct EGS_Particle {
     number of statistically independent events. If we want the normalization
     to be in Gy/incident fluence we have to multiply back by count and
     then divide by the watch region mass, the particle fluence and multiply
-    with 1.602e-10 to convert the energy deposited (counted in MeV) to J.
+    with EGS_MEV_PER_G_TO_GY (from egs_constants.h) to convert MeV/g to Gy.
   - Possibly re-implement the describeUserCode() and describeSimulation()
     functions to provide a description of your user code and a description
     of the simulation being performed with both outputs going to the

@@ -104,8 +104,8 @@ $(USER_CODE)_lib_$(my_machine).$(obje): $(dep_user_code)
 egs_interface2_$(my_machine).$(obje): $(dep_egs_interface)
 	$(object_rule)
 
-egsnrc_$(my_machine).$(obje): egsnrc_$(my_machine).F array_sizes.h
-	$(F77) -cpp $(FC_FLAGS) $(FDEFS) $(COMPILE_TIME) $(GIT_HASH) -c $(FOUT)$@ $<
+egsnrc_$(my_machine).$(obje): egsnrc_$(my_machine).F array_sizes.h $(EGS_CONSTANTS)
+	$(F77) -cpp $(F_INCLUDES) $(FC_FLAGS) $(FDEFS) $(COMPILE_TIME) $(GIT_HASH) -c $(FOUT)$@ $<
 
 egsnrc_$(my_machine).F: $(CPP_SOURCES)
 	@echo "Mortran compiling EGSnrc sources ..."

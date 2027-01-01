@@ -77,6 +77,9 @@
 "#############################################################################"
 
 
+" The physical constants, see egs++/egs_constants.h "
+#include 'egs_constants.h';
+
 ;
 REPLACE {;COMIN/RWPHSP/;} WITH {
 "RWPHSP must be included in the common block of main in any code that uses"
@@ -89,6 +92,9 @@ REPLACE {;COMIN/RWPHSP/;} WITH {
 "variable, you must have the macro REPLACE {$LONG_INT} WITH {INTEGER*8} at"
 "the top of any code that uses these macros.  If your compiler has trouble"
 "with INTEGER*8, use INTEGER*4 in the $LONG_INT macro."
+
+;real*8 PHSP_RM; "electron rest mass, same value as PRM, in MeV"
+parameter (PHSP_RM = EGS_ELECTRON_REST_ENERGY);
 
 ;COMMON/RWPHSP/
    STRING_TEMP_ZLAST_OUT,

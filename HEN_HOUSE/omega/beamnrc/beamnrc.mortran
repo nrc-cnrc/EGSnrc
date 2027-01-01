@@ -5025,8 +5025,8 @@ implicit none;
 
 $INTEGER i_entry, ientry, egs_open_file;
 
-;COMIN/SCORE,SOURCE,STACK,IO_INFO,RANDOM,USER,CMs,EGS-IO,UPHIOT,TIMING-INFO,
-       RWPHSP/;
+;COMIN/CONSTANTS,SCORE,SOURCE,STACK,IO_INFO,RANDOM,USER,CMs,EGS-IO,UPHIOT,
+       TIMING-INFO,RWPHSP/;
 
 $REAL
    SCORE_NORM_NUM, "T>Normalization factor for scoring numbers of particles
@@ -5204,7 +5204,7 @@ DO IT=1,ITMAX[
             IF(SCDOSE(ID,IT) ~= 0.0)[
                 FMASS=AMASS(ID);
                 IF(FMASS =  0.0)FMASS=1.0; "Avoids /0 for vacuum"
-                SCDOSE(ID,IT)=SCDOSE(ID,IT)*1.602E-10/
+                SCDOSE(ID,IT)=SCDOSE(ID,IT)*MEV_PER_G_TO_GY/
                               (FMASS*SCORE_NORM_NUM);
             ]
     ]

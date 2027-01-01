@@ -60,7 +60,8 @@ estar_files = estar estar_dataTables estar_dataParser estar_formulaCalcs
 estar_objects = $(addprefix $(DSO1), $(addsuffix .$(obje), $(estar_files)))
 
 egspp_objects = $(addprefix $(DSO1), $(addsuffix .$(obje), $(egspp_files)))
-config1h = $(IEGS1)$(DSEP)egs_config1.h egs_libconfig.h egs_functions.h
+config1h = $(IEGS1)$(DSEP)egs_config1.h egs_libconfig.h egs_functions.h \
+           egs_constants.h
 
 geometry_libs = egs_planes egs_cd_geometry egs_gtransformed egs_nd_geometry \
                egs_box egs_genvelope egs_spheres egs_cylinders egs_iplanes \

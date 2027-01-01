@@ -108,6 +108,13 @@ EGS_EXTRA_OBJECTS =
 #
 EGS_EXTRA_FLIBS = $(FLIBS)
 
+# The physical constants, shared by the Mortran and the C++ codes. The Mortran
+# sources include this file with the preprocessor of the Fortran compiler, so
+# Fortran code made from egsnrc.macros must be compiled with -cpp $(F_INCLUDES)
+#
+EGS_CONSTANTS = $(HEN_HOUSE)egs++$(DSEP)egs_constants.h
+F_INCLUDES = -I$(HEN_HOUSE)egs++
+
 # The standard set of files
 #
 SOURCES = $(EGS_SOURCEDIR)egsnrc.macros \

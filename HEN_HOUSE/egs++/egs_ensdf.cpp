@@ -36,6 +36,7 @@
  */
 
 #include "egs_ensdf.h"
+#include "egs_constants.h"
 
 map<string, unsigned short int> getElementMap() {
     map<string, unsigned short int> elementTable;
@@ -2495,7 +2496,8 @@ void BetaPlusRecord::processEnsdf() {
     // E = Q - level_energy - 2*mc^2
     if (finalEnergy == 0 && positronIntensity > epsilon) {
         finalEnergy = getParentRecord()->getQ()
-                      - getLevelRecord()->getEnergy() - 1.022;
+                      - getLevelRecord()->getEnergy()
+                      - 2*EGS_ELECTRON_REST_ENERGY;
 
         if (finalEnergy < 0.) {
             egsWarning("BetaPlusRecord::processEnsdf: Error: Final energy of "

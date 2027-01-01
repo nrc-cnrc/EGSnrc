@@ -44,6 +44,7 @@
 #include "egs_shapes.h"
 #include "egs_base_geometry.h"
 #include "egs_math.h"
+#include "egs_constants.h"
 #include "egs_application.h"
 #include "egs_ensdf.cpp"
 
@@ -350,10 +351,10 @@ protected:
         complex<double> aa;
 
         pi  = acos(-1.0);
-        c137= 137.036; // 1/ fine structure constant
+        c137= EGS_INV_FINE_STRUCTURE; // 1/ fine structure constant
         az  = z/c137;
         w   = sqrt(p*p+1.0);
-        rad = radf/386.159;
+        rad = radf/(1e15*EGS_REDUCED_COMPTON_WAVELENGTH); // radf is in fm
         pr  = p*rad;
         y   = az*w/p;
 
@@ -420,7 +421,7 @@ protected:
         }
 
         pi  =acos(-1.);
-        c137=137.036;           // 1/ fine structure constant
+        c137=EGS_INV_FINE_STRUCTURE; // 1/ fine structure constant
 
         zab = abs(zz);
         v   = 1.13*pow(zab,1.333)/pow(c137,2); // Screening correction
