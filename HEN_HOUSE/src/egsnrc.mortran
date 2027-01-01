@@ -8738,9 +8738,10 @@ $REAL function egs_KN_sigma0(e);
 "=========================================================================="
 implicit none;
 $REAL    e;
+;COMIN/CONSTANTS,USEFUL/;
 $REAL    con,ko,c1,c2,c3,eps1,eps2;
-data     con/0.1274783851/;
-;COMIN/USEFUL/;
+" Pi*Re^2*rm in barn*MeV "
+parameter (con = 0.5D0*TWO_PI_RE2*ELECTRON_REST_ENERGY);
 ko = e/prm;
 IF( ko < 0.01 ) [
     egs_KN_sigma0 = 8.*con/3.*(1-ko*(2-ko*(5.2-13.3*ko)))/prm;
@@ -8757,9 +8758,10 @@ $REAL function egs_KN_sigma1(e);
 "=========================================================================="
 implicit none;
 $REAL    e;
+;COMIN/CONSTANTS,USEFUL/;
 $REAL    con,ko,c1,c2,c3,eps1,eps2;
-data     con/0.1274783851/;
-;COMIN/USEFUL/;
+" Pi*Re^2*rm in barn*MeV "
+parameter (con = 0.5D0*TWO_PI_RE2*ELECTRON_REST_ENERGY);
 ko = e/prm; c1 = 1./(ko*ko); c2 = 1. - 2*(1+ko)*c1; c3 = (1+2*ko)*c1;
 eps2 = 1; eps1 = 1./(1+2*ko);
 egs_KN_sigma1 = c1*(1./eps1-1./eps2);

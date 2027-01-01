@@ -2268,8 +2268,7 @@ REPLACE {$RE-EVALUATE-DEDX(#);} WITH
   lelktmp = max(1,lelktmp);
   IF(lelec < 0)[$EVALUATE dedxmid USING ededx(elktmp);]
   ELSE         [$EVALUATE dedxmid USING pdedx(elktmp);]
-  dedx = rhof*dedxmid*(1+0.17408298*({P1}/(1-{P1})/(eke+PRM))**2);
-                   "0.17408298 is 2/3*m**2"
+  dedx = rhof*dedxmid*(1+2*(PRM*{P1}/(1-{P1})/(eke+PRM))**2/3);
   {P1} = 2*{P1};
 }
 
