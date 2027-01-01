@@ -2742,7 +2742,7 @@ DO ibatch = 1,$NBATCH["Break into $NBATCH batches"
            "esrc_sp is the kinetic energy"
            esrc = esrc + weight*esrc_sp;"we only count the kinetic E for the "
                       "electrons and photons in the total incident E"
-           IF(iqin =1)[ esrc = esrc +  weight*1.0220068;
+           IF(iqin =1)[ esrc = esrc +  weight*prmt2;
             "we include 2 0.511 MeV photons from e+ - e- annihilation"]
            IF(iqin ~= 0)[ etotin = esrc_sp + prm;"particle total E"]
            ELSE[etotin = esrc_sp;]

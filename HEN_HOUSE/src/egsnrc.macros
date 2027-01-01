@@ -1152,6 +1152,19 @@ REPLACE {;COMIN/CONSTANTS/;} WITH
    parameter (SPEED_OF_LIGHT = EGS_SPEED_OF_LIGHT);
    real*8 ATOMIC_MASS_UNIT;   "in 1E-24 g"
    parameter (ATOMIC_MASS_UNIT = EGS_ATOMIC_MASS_UNIT);
+   real*8 INV_FINE_STRUCTURE; "inverse of the fine-structure constant"
+   parameter (INV_FINE_STRUCTURE = EGS_INV_FINE_STRUCTURE);
+   real*8 REDUCED_COMPTON_WL; "reduced Compton wavelength in m"
+   parameter (REDUCED_COMPTON_WL = EGS_REDUCED_COMPTON_WAVELENGTH);
+   " Constants derived from the ones above "
+   real*8 TWO_PI_VALUE;
+   parameter (TWO_PI_VALUE = 6.283185307179586D0);
+   real*8 PLANCK_HC;          "h*c in MeV*Angstrom"
+   parameter (PLANCK_HC =
+      TWO_PI_VALUE*1D10*REDUCED_COMPTON_WL*ELECTRON_REST_ENERGY);
+   real*8 TWO_PI_RE2;         "2*Pi*(classical electron radius)^2 in barn"
+   parameter (TWO_PI_RE2 =
+      TWO_PI_VALUE*(1D14*REDUCED_COMPTON_WL/INV_FINE_STRUCTURE)**2);
 }
 
 "------------------------------------------------------------------"
