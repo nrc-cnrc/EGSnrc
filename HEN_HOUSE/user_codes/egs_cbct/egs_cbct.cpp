@@ -2044,7 +2044,7 @@ egsInformation("-> Initial: ireg = %d x=%g y=%g z=%g u=%g v=%g w=%g nsec = %d pi
                        gmfp *= cohfac;
                    }
                }
-               else { continue;}//gmfp=1e15; cohfac = 1; }
+               else { gmfp = 1e30; cohfac = 1; } // vacuum: no attenuation
            }
            sigma = gsections[j].rhof/gmfp;
            EGS_Float this_lambda = tstep*sigma;// MFP numbers tstep*mu = tstep/lambda
