@@ -1455,8 +1455,10 @@ ELSE[
             IF(MEDTMP.NE.MEDIUM)[
               MEDTMP=MEDIUM;
               $SET INTERVAL GLE,GE;
-              $EVALUATE DELTAP USING GMFP(GLE);
+              $EVALUATE GMFPR0 USING GMFP(GLE);
             ]
+            "density of the region, as in the transport"
+            DELTAP=GMFPR0/(RHOR(IROLD)/RHO(MEDIUM));
             IF(IRAYLR(IROLD) = 1)[
               $EVALUATE COHFAC USING COHE(GLE);
             ]
@@ -1512,6 +1514,8 @@ IF((IFPB.EQ.0).AND.(IQINC.EQ.0).AND.(IFORCE.EQ.1))[
             ELSE[
                 $SET INTERVAL GLE,GE;
                 $EVALUATE DELTAP USING GMFP(GLE);
+                "density of the region, as in the transport"
+                DELTAP=DELTAP/(RHOR(IRL)/RHO(MEDIUM));
                 IF(IRAYLR(IRL) = 1)[
                    $EVALUATE COHFAC USING COHE(GLE);
                 ]
