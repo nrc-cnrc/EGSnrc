@@ -430,7 +430,17 @@ Atomic relaxations= On             # Off (default),On;
                                 #On: if charged particle energy is below ESAVEIN
                              #    and it cannot get out of current region
                              #    with energy > ECUT, the particle is terminated
+                             #    (only outside of the region of interest)
  ESAVEIN= 0.0                #Energy below which range rejection is considered
+                             #Region of interest, without range rejection.
+                             #Default: whole geometry. Outside of it, the
+                             #electron and positron fluences are too low.
+                             #Photons: bremsstrahlung of rejected particles
+                             #is ignored:
+#RANGE REJECTION MINIMUM PLANE= 1    #front plane
+#RANGE REJECTION MAXIMUM PLANE= 2    #back plane
+#RANGE REJECTION MINIMUM RADIUS= 0   #inner cylinder (0 is the axis)
+#RANGE REJECTION MAXIMUM RADIUS= 1   #outer cylinder
 
  PHOTON FORCING= On             #Off (default),On;
                                 #On: force photons to interact in geometry

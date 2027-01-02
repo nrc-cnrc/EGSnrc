@@ -1269,49 +1269,38 @@ REPLACE {$VERSION} WITH {
 "         = off        (0)  No electron range rejection
 "         = on         (1)  Do electron range rejection. All charged particles
 "                           without enough range to escape the local region
-"                           are terminated if E < ESAVEIN.
+"                           are terminated if E < ESAVEIN, except in the
+"                           region of interest (see below).
 "                           [IREJCT]
 "
-"      We could/should? reinstitute the old approach by searching all
-"      regions outside the region of interest, finding the one with the
-"      greatest range and then use that range as a test against the distance
-"      to the region of interest.
-"      This has been implemented in CAVRZnrc
-"
-"
 "  ESAVEIN             (R)  If ELECTRON RANGE REJECTION is on, discard an
-"                           electron  when E< ESAVEIN and RANGE < CDIST
-"                           where CDIST is closest distance to region of
-"                           interest specified below. This ignores brem
+"                           electron  when E< ESAVEIN and RANGE < distance
+"                           to the nearest boundary. This ignores brem
 "                           losses below ESAVEIN.
 "                           This parameter must be input even if not used.
+"                           ESAVEIN is a total energy.
 "
 " If ELECTRON RANGE REJECTION= on
 "========================================================================
-"  FOLLOWING IS NOT USED  - leave in until decide what to do
-"========================================================================
-"  RANGE REJECTION PARAMETERS
-"                 (M5)   CRANGE(1,1),CRANGE(2,1),ERANGE,CRANGE(1,2),CRANGE(2,2)
+"  The next 4 inputs define the region of interest, in which there is no
+"  range rejection. The default is the whole geometry (no rejection).
+"  Outside of it, the fluence of electrons and positrons is too low.
+"  The fluence of photons is slightly too low everywhere, because the
+"  bremsstrahlung of rejected particles is ignored. ESAVEIN limits this.
 "
-"               COEFFICIENTS OF A 2-PIECE LOGARITHMIC FIT TO THE ELECTRON
-"               CSDA RANGE USED TO DISCARD ELECTRONS THAT CANNOT REACH THE
-"               RANGE REJECTION REGION.
-"               THE ELECTRON RESIDUAL RANGE IS COMPUTED IN HOWFAR AS
-"               RANGE=EXP(CRANGE(1,I)+CRANGE(2,I)*ELKE)/RHO
-"               WHERE  I=1 FOR EKE>ERANGE, ELSE I=2.
-"               DEFAULT VALUES FOR CRANGE,ERANGE ARE FOR CARBON
-"               WITH ERANGE=200keV FROM B&S '64. THE RANGE SHOULD ALWAYS
-"               BE OVERESTIMATED WITH THE CLOSEST FIT BEING AT THE ENERGY
-"               WHERE MOST OF THE ELECTRONS ARE EXPECTED TO BE.
-;
+"  RANGE REJECTION MINIMUM PLANE   (I)  Number of the front plane
+"                                       (default 1) [MINZ]
 "
-"  RANGE REJECTION MINIMUM PLANE   (I)  MIN. IZ BOUNDARY FOR RANGE REJECTION
+"  RANGE REJECTION MAXIMUM PLANE   (I)  Number of the back plane
+"                                       (default NZ+1) [MAXZ]
 "
-"  RANGE REJECTION MAXIMUM PLANE   (I)  MAX. IZ BOUNDARY FOR RANGE REJECTION
+"  RANGE REJECTION MINIMUM RADIUS  (I)  Number of the inner cylinder
+"                                       (default 0, the axis) [MINR]
+"                                       Always 0 for source 4, because its
+"                                       results are for circles, not rings.
 "
-"  RANGE REJECTION MINIMUM RADIUS  (I)  MIN. IX BOUNDARY FOR RANGE REJECTION
-"
-"  RANGE REJECTION MAXIMUM RADIUS  (I)  MAX. IX BOUNDARY FOR RANGE REJECTION
+"  RANGE REJECTION MAXIMUM RADIUS  (I)  Number of the outer cylinder
+"                                       (default NR) [MAXR]
 "========================================================================
 "========================================================================
 "
@@ -1662,30 +1651,6 @@ REPLACE {$GET-IX-IZ(#);} WITH {;IX=({P1}-2)/NZ+1;IZ={P1}-1-NZ*(IX-1);}
 ;"macro that gets the geometry number from the planar and radial zones"
 REPLACE {$GET-IRL(#,#);} WITH {;IRL={P1}+NZ*({P2}-1)+1;}
 
-"BELOW SUPERSEDES COMPUTE-RANGE MACRO IN egsnrc.macros"
-
-;
-" **** RANGE REJECTION MACRO****"
-"QUICK CALCULATION TO DISCARD ELECTRONS THAT WON'T REACH THE DOSE ZONE."
-"THIS IS A ONE MEDIUM CALCULATION AT PRESENT."
-"ONLY DO THIS FOR CHARGED PARTICLES NOT IN THE TRACKING REGION."
-REPLACE {$USER-RANGE-DISCARD;} WITH {
-;
-IF((IREJCT > 0) & (MED(IRL) > 0) & (IQ(NP) ~= 0))[
-    ZL=Z(NP);RL=SQRT(X(NP)**2+Y(NP)**2);IGEOM=NTRACK(IRL);
-    CDIST = 0.0;  "Fixed bug for spectra in central region DR/CMA Jan 94"
-                  "need to set CDIST when inside region of interest"
-    IF(IGEOM = 10)[CDIST=ZMINR-ZL;]
-    ELSEIF(IGEOM = 20)[CDIST=RL-RMAXR;]
-    ELSEIF(IGEOM = 30)[CDIST=ZL-ZMAXR;]
-    ELSEIF(IGEOM = 40)[CDIST=MIN(ZL-ZMINR,ZMAXR-ZL,RMINR-RL);]
-    ELSEIF(IGEOM = 50)[CDIST=SQRT((RL-RMAXR)**2+(ZMINR-ZL)**2);]
-    ELSEIF(IGEOM = 60)[CDIST=SQRT((RL-RMAXR)**2+(ZL-ZMAXR)**2);]
-    ELSEIF(IGEOM = 70)[CDIST=SQRT((RL-RMINR)**2+(ZMINR-ZL)**2);]
-    ELSEIF(IGEOM = 80)[CDIST=SQRT((RL-RMINR)**2+(ZL-ZMAXR)**2);]
-    IF(CDIST >=RANGE) [IDISC=1;go to :USER-ELECTRON-DISCARD:;]
-]
-}
 
 
 "******************************************************************************
@@ -1790,11 +1755,9 @@ ELSE[
 REPLACE {;COMIN/GEOM/;} WITH
 "       =============="
 {;COMMON/GEOM/ZPLANE($MAXZPLANE),RCYL(0:$MAXRADII),
-CYRAD2($MAXRADII),NTRACK($MXREG),NZ,NR,NREG,NPLANE;
+CYRAD2($MAXRADII),NZ,NR,NREG,NPLANE;
 $REAL ZPLANE,RCYL,CYRAD2;
-$INTEGER NTRACK,NZ,NR,NREG,NPLANE;}
-"NTRACK(IRL)= integer array which indicates which boundary to do
-"             range rejection against in region IRL
+$INTEGER NZ,NR,NREG,NPLANE;}
 "ZPLANE(IZ)= Z coordinate of plane IZ
 "RCYL(IX)= outer radius of cylinder IX
 "CYRAD2(IX)= RCYL(IX)**2
@@ -2071,25 +2034,16 @@ $INTEGER NP_INC,MAFORC,IFORCE,NFMIN,NFMAX,NFTIME,ISOURC,IFPB,IQINC,
 
 ;
 ;
-COMMON/USERRR/
-CRANGE(2,2),ERANGE,ZMINR,ZMAXR,RMINR,RMAXR,ESAVEIN,
-EKETST,ELKETS,ZL,RL,CDIST,IGEOM,IRANGE,MINZ,MAXZ,MINR,MAXR,IREJCT;
-$REAL CRANGE,ERANGE,ZMINR,ZMAXR,RMINR,RMAXR,ESAVEIN,EKETST,ELKETS,ZL,RL,CDIST;
-$INTEGER MINZ,MAXZ,MINR,MAXR;
-$INTEGER IREJCT,IRANGE,IGEOM;
+COMMON/USERRR/ESAVEIN,MINZ,MAXZ,MINR,MAXR,IREJCT;
+$REAL ESAVEIN;
+$INTEGER MINZ,MAXZ,MINR,MAXR,IREJCT;
 "                                                                            "
 "COMMON USED FOR RANGE REJECTION                                             "
-"ERANGE        ENERGY BOUNDARY FOR TWO-PIECE RANGE FIT USED FOR RANGE DISCARD"
-"Z/RMINR/MAX   PLANE/CYLINDER COORDINATES OF THE MIN/MAX PLANES/CYLINDERS    "
-"              FOR RANGE REJECTION                                           "
-"ESAVEIN        UPPER ENERGY FOR ZONAL RANGE REJECTION                        "
-"MIN/MAX/Z/R   MIN/MAX PLANE/CYLINDER NUMBERS OF RANGE REJECTION REGION      "
+"ESAVEIN       UPPER (TOTAL) ENERGY FOR RANGE REJECTION                       "
+"MIN/MAX/Z/R   MIN/MAX PLANE/CYLINDER NUMBERS OF THE REGION OF INTEREST,      "
+"              WITHOUT RANGE REJECTION                                       "
 "IREJCT        = 0 => NO ELECTRON RANGE REJECTION                            "
-"              = 1 => DO ELECTRON RANGE REJECTION OUTSIDE CAVITY             "
-"              = 2 => ON SECOND PASS, DO IT IN THE CAVITY AS WELL            "
-"EKETST,ELKETS are not used"
-"ZL,RL         store Z(NP), R(NP) of particle"
-"CDIST         = distance to region boundary for range rejection "
+"              = 1 => DO ELECTRON RANGE REJECTION OUTSIDE OF THIS REGION     "
 "FOR THE REMAINING VARIABLES SEE DOCUMENTATION IN SUBROUTINE INPUTS          "
 }
 ;
@@ -2236,36 +2190,6 @@ IHSTRY=NCASEO; "reset the number of histories counter"
 
 NPLANE=NZ+1; "NUMBER OF PLANAR BOUNDARIES"
 IF(IQIN = 0)[EI=EIN;]ELSE[EI=EIN+RM;] "TOTAL ENERGY"
-
-"GET RANGE REJECTION BOUNDARY COORDINATES USED BY HOWFAR"
-
-ZMINR=ZPLANE(MINZ);ZMAXR=ZPLANE(MAXZ);RMAXR=RCYL(MAXR);
-IF(MINR = 0)[RMINR=0.0;]ELSE[RMINR=RCYL(MINR);]
-
-"SET THE GEOMETRY FLAGS FOR THE DIFFERENT REGIONS"
-IF(IREJCT = 1)[
-  DO IZ=1,NZ[
-    DO IX=1,NR[
-      $GET-IRL(IZ,IX);
-        IF(IZ < MINZ)[ "FRONT FACE"
-          IF(IX.LE.MINR)[NTRACK(IRL)=70;]
-          ELSEIF(IX.LE.MAXR)[NTRACK(IRL)=10;]
-          ELSE[NTRACK(IRL)=50;] "OUTER FRONT FACE"
-        ]
-        ELSEIF(IZ >=MAXZ)[ "BACK END"
-          IF(IX.LE.MINR)[NTRACK(IRL)=80;]
-          ELSEIF(IX.LE.MAXR)[NTRACK(IRL)=30;]
-          ELSE[NTRACK(IRL)=60;] "OUTER BACK END"
-        ]
-        ELSE[ "MIDDLE REGION"
-          IF(IX.LE.MINR)[NTRACK(IRL)=40;]
-          ELSEIF(IX.LE.MAXR)[NTRACK(IRL)=0;] "IMPORTANCE REGION"
-          ELSE[NTRACK(IRL)=20;]
-        ]
-    ]"end loop over IX"
-  ]"end loop over IZ"
-]"end IREJECT=1 block"
-ELSE[DO IZ=1,NZ[DO IX=1,NR[$GET-IRL(IZ,IX);NTRACK(IRL)=0;]]]
 
 "SET UP AUSGAB CALLS"
 IAUSFL(1)=1;DO J=2,$MXAUS[IAUSFL(J)=0;] "NORMAL EXECUTION -only call prior"
@@ -3368,8 +3292,6 @@ END; "END OF SUBROUTINE AUSGAB"
 "               THE PARTICLE IS BETWEEN RCYL(IX-1) AND RCYL(IX).
 "
 "       COMMON/GEOM/
-"               NTRACK(NREG)    PARAMETER RELATED TO RANGE REJECTION
-"                               SET IN MAIN IF IREJECT=1
 "               ZPLANE(IZ)      Z VALUES OF PLANES
 "                               1<=IZ<=NZ+1
 "               RCYL(IRR)       RADII OF CYLINDERS
@@ -3719,7 +3641,6 @@ INTEGER NUM_TITLE,
         NUM_FLUIZ,
         NUM_FREGSTART,
         NUM_FREGSTOP,
-        NUM_RRPARAM,
         NUM_RRMINPL,
         NUM_RRMAXPL,
         NUM_RRMINRA,
@@ -4151,6 +4072,77 @@ ELSE[PROB_RR=1.;]
 
 IREJCT=VALUE(NUM_IREJCT,1);
 ESAVEIN=VALUE(NUM_ESAVEIN,1);
+IF(IREJCT = 1)[
+    "get the region of interest, and do range rejection outside of it. "
+    "Not inside, because the fluence of a rejected particle is not scored"
+
+    IVAL=IVAL+1;
+    NUM_RRMINPL=IVAL;
+    VALUES_SOUGHT(IVAL)='RANGE REJECTION MINIMUM PLANE';
+    NVALUE(IVAL)=1;
+    TYPE(IVAL)=0;
+    VALUE_MIN(IVAL)=1;
+    VALUE_MAX(IVAL)=NZ;
+    DEFAULT(IVAL)=1;
+
+    IVAL=IVAL+1;
+    NUM_RRMAXPL=IVAL;
+    VALUES_SOUGHT(IVAL)='RANGE REJECTION MAXIMUM PLANE';
+    NVALUE(IVAL)=1;
+    TYPE(IVAL)=0;
+    VALUE_MIN(IVAL)=2;
+    VALUE_MAX(IVAL)=NZ+1;
+    DEFAULT(IVAL)=NZ+1;
+
+    IVAL=IVAL+1;
+    NUM_RRMINRA=IVAL;
+    VALUES_SOUGHT(IVAL)='RANGE REJECTION MINIMUM RADIUS';
+    NVALUE(IVAL)=1;
+    TYPE(IVAL)=0;
+    VALUE_MIN(IVAL)=0;
+    VALUE_MAX(IVAL)=NR-1;
+    DEFAULT(IVAL)=0;
+
+    IVAL=IVAL+1;
+    NUM_RRMAXRA=IVAL;
+    VALUES_SOUGHT(IVAL)='RANGE REJECTION MAXIMUM RADIUS';
+    NVALUE(IVAL)=1;
+    TYPE(IVAL)=0;
+    VALUE_MIN(IVAL)=1;
+    VALUE_MAX(IVAL)=NR;
+    DEFAULT(IVAL)=NR;
+
+    $GET_INPUTS(NUM_RRMINPL,NUM_RRMAXRA);
+    MINZ=VALUE(NUM_RRMINPL,1);
+    MAXZ=VALUE(NUM_RRMAXPL,1);
+    MINR=VALUE(NUM_RRMINRA,1);
+    MAXR=VALUE(NUM_RRMAXRA,1);
+    IF(MINZ >= MAXZ | MINR >= MAXR)[
+        OUTPUT MINZ,MAXZ,MINR,MAXR;
+        (/' ***ERROR: the region without range rejection is empty:'/
+          '    planes',I4,' to',I4,', cylinders',I4,' to',I4/);
+        ERROR_FLAG=1;GOTO :FINISHED:;
+    ]
+    IF(ISOURC = 4 & MINR > 0)[
+        "the rings are added to get circles, see ISOURC = 4 in MAIN"
+        OUTPUT;
+        (/' For source 4, the region without range rejection includes the'/
+          ' axis: RANGE REJECTION MINIMUM RADIUS is set to 0.'/);
+        MINR=0;
+    ]
+    IF(MINZ = 1 & MAXZ = NZ+1 & MINR = 0 & MAXR = NR)[
+        OUTPUT;
+        (/' The region without range rejection is the whole geometry:'/
+          ' no particle will be rejected.'/);
+    ]
+    DO IZ=1,NZ[ DO IX=1,NR[
+        IF(IZ < MINZ | IZ >= MAXZ | IX <= MINR | IX > MAXR)[
+            $GET-IRL(IZ,IX);
+            i_do_rr(IRL)=1;
+            e_max_rr(IRL)=ESAVEIN;
+        ]
+    ]]
+]
 
 OUTPUT IBRSPL,nbr_split,I_PLAY_RR,PROB_RR,IREJCT,ESAVEIN;
 (
@@ -4160,7 +4152,7 @@ OUTPUT IBRSPL,nbr_split,I_PLAY_RR,PROB_RR,IREJCT,ESAVEIN;
     ' Charged particle Russian Roulette OFF(0) or ON(1):'  ,T60,I12/
     ' Probability of survival:'                           ,T60,F10.4//
     ' Without(0) or with(1) range rejection:'             ,T60,I12/
-    ' ESAVE cutoff value for range rejection with dnear:' ,T60,F10.4,' MeV'/
+    ' ESAVEIN cutoff value for range rejection:' ,T60,F10.4,' MeV'/
 
 );
 
@@ -4440,9 +4432,10 @@ IF(ESTEPE = 0.0)[WRITE(IOUT,210);]ELSE[WRITE(IOUT,211)ESTEPE;]
 WRITE(IOUT,220) SMAX,ECUTIN,PCUTIN;
 IF(IFORCE ~= 0)[WRITE(IOUT,230)NFMIN,NFMAX;]ELSE[WRITE(IOUT,231);]
 IF(IPRIM=0)[WRITE(IOUT,235);]ELSE[WRITE(IOUT,236) IPRIM;]
-IF(IREJCT = 1)[WRITE(IOUT,242);WRITE(IOUT,250)
-ECUTIN-RM,ERANGE,(CRANGE(J,1),J=1,2),ERANGE,EIN,(CRANGE(J,2),J=1,2);
-WRITE(IOUT,255) MINZ,MAXZ,MINR,MAXR;]
+IF(IREJCT = 1)[WRITE(IOUT,242);WRITE(IOUT,250) ESAVEIN;
+WRITE(IOUT,255) MINZ,MAXZ,MINR,MAXR;
+IF(MINZ > 1 | MAXZ <= NZ | MINR > 0 | MAXR < NR)[WRITE(IOUT,256);]
+ELSE[WRITE(IOUT,257);]]
 ELSE[WRITE(IOUT,243);]
 MXREG=$MXREG;
 WRITE(IOUT,260) TIMMAX;
@@ -4521,11 +4514,15 @@ RETURN;
 231   FORMAT(' ',T20,'Photon interaction forcing switch',T60,'Off')
 242   FORMAT(' ',T20,'Range rejection switch',T60,'On')
 243   FORMAT(' ',T20,'Range rejection switch',T60,'Off')
-250   FORMAT(' ',T20,'Range rejection parameters:'/
-     1     ' ',T20,F9.3,' (MeV) TO ',F9.3,' (MeV)',T59,E14.7,'/',E14.7/
-     2     ' ',T20,F9.3,' (MeV) TO ',F9.3,' (MeV)',T59,E14.7,'/',E14.7)
-255   FORMAT(T20,'DISCARDS e- EXTERIOR TO PLANES',T58,I3,' and',I3/
-     1       ' ',T30,'AND CYLINDERS',T58,I3,' and',I3)
+250   FORMAT(' ',T20,'Range rejection below (total energy)',
+     1       T56,F10.4,' MeV')
+255   FORMAT(' ',T20,'No rejection between planes',T58,I3,' and',I3/
+     1       ' ',T20,'             and cylinders',T58,I3,' and',I3)
+256   FORMAT(' ',T20,'Outside of this region, the electron and'/
+     1       ' ',T20,'positron fluences are too low. Photon fluences'/
+     2       ' ',T20,'do not include the bremsstrahlung of rejected'/
+     3       ' ',T20,'particles')
+257   FORMAT(' ',T20,'(whole geometry: no particle is rejected)')
 260   FORMAT(' ',T20,'MAXIMUM CPUTIME ALLOWED',T59,F5.2,' (hrs)'/
      1       ' ',T20,'Initial RNG seeds: ',5x,$)
 270   FORMAT(T20,'Rayleigh(coherent) scattering included')
