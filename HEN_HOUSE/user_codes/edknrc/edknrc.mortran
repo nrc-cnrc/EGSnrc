@@ -1418,6 +1418,7 @@ real*8   edk90, X90, X90scale;
 
 COMMON/GMFPDATA/GMFPR0;
 $REAL           GMFPR0;
+$LONG_INT       ncrej_last; "NCREJ before the current history"
 
 $REAL mXXX, mQ2, mX2, mCSQTHE, mREJF, mRNNORJ;
 $INTEGER LmXXX;
@@ -1658,9 +1659,11 @@ $INITIALIZE_ELAPSED_TOTAL_TIME;
 "initiate the shower ncase times"
 ;OUTPUT61;(' Starting shower simulation ...'/);
 
-NCREJ=0; NCOMPT=0;
-EDEPRELAX = 0.0;
-anorm = 0;
+IF(IRESUME = 0)["otherwise, keep the values of the previous runs"
+    NCREJ=0; NCOMPT=0;
+    EDEPRELAX = 0.0;
+    anorm = 0;
+]
 
 "Open file for data storage, if requested "
 "The file is opened in the temporary working directory"
@@ -1716,6 +1719,7 @@ DO icase=1,jcase[
 
    IHSTRY = IHSTRY + 1;
 
+   ncrej_last = NCREJ;   "to know if this history is rejected"
    interact_now = .true.;"force original photon to interact"
    NFTIME = 0;"RESET THE PHOTON FORCED INTERACTION COUNTER"
 
@@ -1749,7 +1753,9 @@ DO icase=1,jcase[
    ]
 
    IF (MONOEN = 1 & iqin = 0)[     "polyenergetic photon beam"
-      anorm = anorm + ein/GMFPR0; "<= score total terma"
+      IF (ISOURC = 1 | NCREJ = ncrej_last)["do not count rejected histories"
+         anorm = anorm + ein/GMFPR0; "<= score total terma"
+      ]
    ]
    ELSE IF (MONOEN = 1 & iqin ~=0)["polyenergetic electron beam"
       anorm = anorm + ein;         "<= score kinetic energy"
@@ -1815,7 +1821,10 @@ ELSEIF(IRESUME=5)["output time results for parallel runs"
 "-----------------------------------------------------------------"
 "BUG: was not removing rejected histories from counter, 31/05/2004"
 "ncaset = ihstry;"
-ncaset = ihstry - NCREJ;
+"The isotropic source has no rejected histories: its photons go on after a"
+"rejected Compton interaction."
+IF (ISOURC = 1)[ncaset = ihstry;]
+ELSE           [ncaset = ihstry - NCREJ;]
 
 "-----------------------------------------------------------------"
 "         PROCESSING-RESULTS                                      "
@@ -3177,7 +3186,9 @@ ELSE["set flag for secondary interactions"
              ]
       ]
       ELSE IF (latch(NP) = 0)[       "primary Compton interaction rejected"
-              E(NP) = 0.0; WT(NP) = 0.0;
+              "If the first interaction is forced at the origin, drop this"
+              "history. Photons from the isotropic source just go on.     "
+              IF (ISOURC ~= 1)[E(NP) = 0.0; WT(NP) = 0.0;]
               NCREJ = NCREJ + 1;
       ]
 
