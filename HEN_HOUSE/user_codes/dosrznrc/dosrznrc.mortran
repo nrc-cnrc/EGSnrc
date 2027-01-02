@@ -1678,10 +1678,26 @@ APPEND {;COMIN/NRCNEW/;} TO {$COMIN-PHOTON;}
 APPEND
 {;
 $REAL SPMFP,TEMP,TEMP1,PATHLT;
-$REAL DUMU,DUMX,DUMY,DUMZ,PATHL,DELTAP,EPSLON,ARG;
+$REAL DUMU,DUMX,DUMY,DUMZ,PATHL,DELTAP,EPSLON,ARG,ENHPTH,ENHCOH;
 $INTEGER IRODUM,IRNDUM,IRDUM,MEDDUM,IDUM,MEDTMP,NRCDUM;
 ;} TO
 {$DEFINE-LOCAL-VARIABLES-PHOTON;}
+
+"Ratio ENHPTH of the cross section used in the transport to the normal one in "
+"region {P1}, for paths through the geometry. It is the same factor as in      "
+"$RAYLEIGH-CORRECTION. DELTAP is the mean free path without Rayleigh scattering"
+"with the density that is used in the path.                                    "
+REPLACE {$GET-ENHANCEMENT-FOR-PATH(#);} WITH {
+    ;ENHPTH=1.0;
+    IF(iefl({P1}) = 1)[
+        ENHPTH=cs_enhance*RHO(MEDIUM)*DELTAP;
+        IF(IRAYLR({P1}).EQ.1)[
+            $EVALUATE ENHCOH USING COHE(GLE);
+            ENHPTH=ENHPTH*ENHCOH;
+        ]
+        IF(ENHPTH.LT.1.0)[ ENHPTH=1.0; ]
+    ]
+}
 
 REPLACE {$SELECT-PHOTON-MFP;} WITH {
 "         =================="
@@ -1724,7 +1740,10 @@ ELSE[
         ]
         IRNEW=IROLD;
         CALL HOWFAR;
-        IF(DELTAP~=0) PATHL=PATHL+USTEP/(DELTAP*COHFAC);
+        IF(DELTAP~=0)[
+            $GET-ENHANCEMENT-FOR-PATH(IROLD);
+            PATHL=PATHL+USTEP*ENHPTH/(DELTAP*COHFAC);
+        ]
         "only add to pathl if not going through vacuum"
         IF(IRNEW.EQ.1) EXIT;
         IR(NP)=IRNEW;
@@ -1837,7 +1856,8 @@ IF((IFPB.EQ.0).AND.(IFORCE.EQ.1))[
                 ]
             ]
             IF(DELTAP~=0) ["only add to path if not vacuum"
-               DELTAP=(ZPLANE(IZ+1)-ZPLANE(IZ))/(COHFAC*DELTAP);
+               $GET-ENHANCEMENT-FOR-PATH(IRL);
+               DELTAP=(ZPLANE(IZ+1)-ZPLANE(IZ))*ENHPTH/(COHFAC*DELTAP);
                PATHL=PATHL+DELTAP;
             ]
             IF(PATHL.LE.1.0E-3)[GWATE(IX)=PATHL*(1.-0.5*PATHL);]
@@ -1995,6 +2015,7 @@ $REAL    DEPTH,VOLUME,RLOW2,
          TEMP1,TEMP2,FMASS,aux;
 $INTEGER IRIN,NRCFLG;
 $REAL    EI,XIN,YIN,ZIN,UIN,VIN,WIN,WEIGHT;
+$REAL    ENHPTH,ENHCOH;
 
 ;
 "CHARACTERS BLANK,*,A,B,C,D,I,M,R,S,T,U,V IN I*4(F4) OR CHARACTER(F77) FORM"
