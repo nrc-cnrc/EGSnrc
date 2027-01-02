@@ -1231,7 +1231,9 @@ specific material. The inputs for range rejection are as follows.
                            ESAVEIN is a total energy.
 \end{verbatim}
 \noindent \verb+ESAVEIN+ gets assigned to \verb+e_max_rr(irl)+ for all
-regions present in the simulation.
+regions present in the simulation.  In FLURZnrc and SPRRZnrc, there is no range
+rejection in the regions of interest, see
+sections~\ref{flurzrangerejsect} and \ref{sprrangerejsect}.
 
 In the previous versions of DOSRZ and CAVRZ there was another range
 rejection capability wherein the user specified a region of interest and a
@@ -3617,11 +3619,31 @@ in motion.  Note that in this definition of electron secondaries, electrons
 created by bremsstrahlung photons are considered primaries.
 
 \subsection{Monte Carlo inputs}
+\label{flurzrangerejsect}
 \index{FLURZnrc!Monte Carlo control}
 
-FLURZnrc has no other Monte Carlo inputs than those that are common
-for all user codes.  These common Monte Carlo inputs are described
-in section~\ref{MC_inputs}\lpage{MC_inputs}.
+The Monte Carlo inputs that are common for all user codes are described
+in section~\ref{MC_inputs}\lpage{MC_inputs}.  FLURZnrc has four more, which
+are only used with {\tt ELECTRON RANGE REJECTION= on}:
+\index{range rejection!FLURZnrc}
+\begin{verbatim}
+
+  RANGE REJECTION MINIMUM PLANE   (I)  Number of the front plane
+                                       (default 1)
+  RANGE REJECTION MAXIMUM PLANE   (I)  Number of the back plane
+                                       (default NZ+1)
+  RANGE REJECTION MINIMUM RADIUS  (I)  Number of the inner cylinder
+                                       (default 0, the axis)
+  RANGE REJECTION MAXIMUM RADIUS  (I)  Number of the outer cylinder
+                                       (default NR)
+\end{verbatim}
+They define the region of interest, in which there is no range rejection.
+The rest of the track of a rejected particle is not scored, so the fluences of
+electrons and positrons are too low outside of this region.  The photon fluences
+are slightly too low everywhere, because the bremsstrahlung of rejected particles
+is ignored.  \verb+ESAVEIN+ limits this.  By default, the region of interest is
+the whole geometry, and no particle is rejected.  For source 4, the minimum
+radius is always 0, because the results are for circles and not for rings.
 
 \subsection{Plotting control}
 \index{FLURZnrc!plot control}
@@ -3998,6 +4020,7 @@ as follows:
 \index{.plotdat!SPRRZnrc}
 
 \subsubsection{{\tt SPR OUTPUT} options}
+\label{sprrangerejsect}
 \index{SPRRZnrc!SPR OUTPUT}
 
 \index{range rejection!SPRRZnrc}
