@@ -8227,7 +8227,7 @@ DO medium = 1,nmed [
 "Ali:photonuc, 1 block"
            IF(iphotonucm(medium) = 1) [
               write(ounit,'(6(1pe15.6))') e,gmfp,gbr1,gbr2-gbr1,
-              gmfp*cohe,gmfp*cohe*photonuc;
+              gmfp*cohe,1/((sigma+sig_rayleigh(i)+sig_photonuc(i))*con2);
            ]
            ELSE[
               write(ounit,'(5(1pe15.6))') e,gmfp,gbr1,gbr2-gbr1,gmfp*cohe;

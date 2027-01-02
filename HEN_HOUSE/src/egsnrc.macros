@@ -1614,7 +1614,17 @@ REPLACE {$RAYLEIGH-SCATTERING;} WITH {
 "Ali:photonuc, 2 blocks"
 REPLACE {$PHOTONUC-CORRECTION;} WITH {
      ;IF(IPHOTONUCR(IRL).EQ.1) [$EVALUATE PHOTONUCFAC USING PHOTONUC(GLE);
-    GMFP=GMFP*PHOTONUCFAC];}
+    GMFP=GMFP*PHOTONUCFAC;
+    IF(IRAYLR(IRL).EQ.1) [
+       "COHFAC and PHOTONUCFAC are both relative to pair+Compton+photo, so    "
+       "their product is not relative to the total. Make COHFAC relative to   "
+       "the sum with photonuclear. Then the total is right, and Rayleigh and  "
+       "photonuclear events are sampled in the right proportion.              "
+       GMFP=GMFP/COHFAC;
+       COHFAC=COHFAC/(COHFAC+PHOTONUCFAC*(1.0-COHFAC));
+       GMFP=GMFP*COHFAC;
+    ]
+    ];}
 
 REPLACE {$PHOTONUCLEAR;} WITH {
    ;IF(IPHOTONUCR(IRL).EQ.1) [
