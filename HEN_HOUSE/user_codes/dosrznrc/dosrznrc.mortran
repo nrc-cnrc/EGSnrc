@@ -5303,6 +5303,17 @@ ELSE [
     ' # INTERACTIONS'/);
 ]
 
+IF(CEXPTR.NE.0 & (NFMAX<1 | NFMAX<NFMIN)) ["no interactions to bias"
+    OUTPUT CEXPTR;(//' ****WARNING****'/
+            ' EXPONENTIAL TRANSFORM C= ',1PE14.7,' has no effect:'/
+            ' no interactions from START FORCING to STOP FORCING AFTER.'//);
+    WRITE(1,'(//'' ****WARNING****''/
+            '' EXPONENTIAL TRANSFORM C= '',1PE14.7,'' has no effect:''/
+            '' no interactions from START FORCING to STOP FORCING AFTER.''//)')
+            CEXPTR;
+    CEXPTR=0.0;
+]
+
 IF(IFULL=2 & (NFMAX>NFMIN | NFMIN>1))[
    OUTPUT;(//' ****WARNING****'/
             ' You cannot calculate a pulse height distribution with'/
