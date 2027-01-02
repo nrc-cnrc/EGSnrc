@@ -2,7 +2,7 @@
 #
 #  EGSnrc egs++ makefile for the test of beta spectra
 #
-#  Usage (EGS_CONFIG and HEN_HOUSE set, egs++ libraries built):
+#  Usage (EGS_CONFIG, HEN_HOUSE and EGS_HOME set, egs++ libraries built):
 #      make            build beta_spectra_test
 #      make check      run it
 #
