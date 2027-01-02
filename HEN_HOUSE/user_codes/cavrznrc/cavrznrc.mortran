@@ -1295,12 +1295,12 @@ REPLACE {$MXMDSH} WITH {200}
 "           where dpmfp_i is MFP to the next interaction for the i-th sub-photon
 "           eta is a random number (the same for all n_split sub-photons)
 "         * Once at the interaction site, the i'th sub-photon produces
-"           electrons and/or scattered photons. Scattered photons are
-"           killed with probability 1/n_split, so that, if they survive,
+"           electrons and/or scattered photons. Scattered photons
+"           survive with probability 1/n_split, so that, if they survive,
 "           they have the weight of the original photon. Electrons have the
 "           weight of 1/n_split of original weight.
 "         * In any radiative events (brems, annih, annih at rest), photons
-"           are killed with probability 1/n_split => they have again the
+"           survive with probability 1/n_split => they have again the
 "           weight of the photon that initiated the history, if they survive
 "         * If ifano = 1 (regeneration), all scattered photons are killed
 "           and split-photons re-generated with probability 1/n_split.
@@ -1308,7 +1308,9 @@ REPLACE {$MXMDSH} WITH {200}
 "           (ifull=1), at all interaction sites the primary photon is
 "           regenerated with probability 1/n_split and marked as such
 "           (latch=2). It's descending electrons then only score to the
-"           dose with attenuation and scatter removed. The ratio of the
+"           dose with attenuation and scatter removed. Scattered, brems
+"           and annihilation photons that descend from a photon with
+"           latch=2 are always killed. The ratio of the
 "           real dose to the dose with attenuation and scatter removed
 "           is per definition Awall. Due to the strong correlation between
 "           the two doses the uncertainty on Awall is much smaller than
@@ -3571,8 +3573,10 @@ IF( n_split > 1 ) [
         ]
         DO ip=NPold,NP [
             IF( iq(ip) = 0 ) [
+                "if latch is 2, the photon descends from a regenerated"
+                "primary photon => remove it, as all scattered photons"
                 $RANDOMSET XSI;
-                IF( xsi*n_split > 1) [ wt(ip) = 0; e(ip) = 0; ]
+                IF( latch(ip) = 2 | xsi*n_split > 1) [ wt(ip) = 0; e(ip) = 0; ]
                 ELSE [ latch(ip) = 3;  wt(ip) = wt(ip)*n_split; ]
             ]
         ]
