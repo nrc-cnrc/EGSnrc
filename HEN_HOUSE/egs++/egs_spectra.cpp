@@ -44,7 +44,9 @@
 #include "egs_math.h"
 #include "egs_spectra.h"
 
+#include <cctype>
 #include <cstdio>
+#include <cstring>
 #include "egs_math.h"
 #include <fstream>
 #ifndef NO_SSTREAM
@@ -199,7 +201,7 @@ protected:
  * distributions with the same mean energy \f$E_0\f$ but different widths
  * smoothly joined together at \f$E_0\f$ so that for \f$E < E_0\f$ the
  * probability distribution is given by the first Gaussian and for
- * \f$E < E_0\f$ by the second. This type of spectrum has been used to
+ * \f$E > E_0\f$ by the second. This type of spectrum has been used to
  * describe the spectrum of electrons impinging on the bremsstrahlung target
  * of some medical linear accelerators. It is defined via
 \verbatim
@@ -230,7 +232,8 @@ public:
         }
         Emax = Eo + 4*sright;
         if (Eo - 4*sleft < 0) egsWarning("EGS_DoubleGaussianSpectrum: "
-                                             "for Eo=%g, sigma=%g there will be negative energy sampled\n");
+                                             "for Eo=%g, sigma=%g the spectrum is cut off at zero energy\n",
+                                             Eo,sleft);
         p = sleft/(sleft + sright);
         char buf[1024];
         sprintf(buf,"Double Gaussian spectrum with Eo = %g sig(left) = %g"
@@ -352,6 +355,147 @@ istream &skipsep(istream &in) {
 
 static char spec_msg1[] = "EGS_BaseSpectrum::createSpectrum:";
 
+//
+// Skip a comment after the numbers of a line of a spectrum file. Numbers and
+// commas are not skipped. Text that directly follows a number is an error, unless
+// it starts with # or !: it can be a part of the number, e.g. 1.0D-3.
+//
+static istream &skipComment(istream &in) {
+    if (in.fail() || in.eof()) {
+        return in;
+    }
+    int c = in.peek();
+    bool space = false;
+    while (c == ' ' || c == '\t' || c == '\r') {
+        in.get();
+        c = in.peek();
+        space = true;
+    }
+    if (c == EOF) {
+        in.clear(ios::eofbit);      // not an error
+    }
+    else if (c == '#' || c == '!' ||
+             (space && c != '\n' && !isdigit(c) && !strchr("+-.,",c))) {
+        string comment;
+        getline(in,comment);
+    }
+    else if (!space && c != '\n' && c != ',') {
+        in.setstate(ios::failbit);
+    }
+    return in;
+}
+
+//
+// Read a spectrum file. Returns false after a warning if there is an error.
+// The first of the energies of a histogram is the lower edge of the first bin.
+//
+static bool readSpectrumFile(const string &file, int &mode,
+                             vector<EGS_Float> &eners, vector<EGS_Float> &probs) {
+    ifstream sdata(file.c_str());
+    if (!sdata) {
+        egsWarning("%s failed to open spectrum file %s\n",spec_msg1,file.c_str());
+        return false;
+    }
+    string title;
+    if (!getline(sdata,title)) {
+        egsWarning("%s error while reading title of spectrum file %s\n",
+                   spec_msg1,file.c_str());
+        return false;
+    }
+    EGS_Float emin;
+    int nbin;
+    if (!(sdata >> nbin >> skipsep >> emin >> skipsep >> mode >> skipComment)) {
+        egsWarning("%s error while reading spectrum type and "
+                   "number of bins in spectrum file %s\n",spec_msg1,file.c_str());
+        return false;
+    }
+    if (mode == 0 || mode == 1) {
+        eners.push_back(emin);
+    }
+    EGS_Float e, p;
+    for (int j=0; j<nbin; j++) {
+        if (!(sdata >> e >> skipsep >> p >> skipComment)) {
+            egsWarning("%s error while reading energy and probability number %d of"
+                       " spectrum file %s\n  The second line of the file gives"
+                       " the number of them as %d\n",
+                       spec_msg1,j+1,file.c_str(),nbin);
+            return false;
+        }
+        eners.push_back(e);
+        probs.push_back(p);
+    }
+    if (sdata >> e >> skipsep >> p) {
+        egsWarning("%s only the first %d energies of spectrum file %s are used,\n"
+                   "  as given in its second line, but there are more\n",
+                   spec_msg1,nbin,file.c_str());
+    }
+    return true;
+}
+
+//
+// Check the energies and probabilities and create a spectrum from them.
+// Returns 0 after a warning if there is an error.
+//
+static EGS_BaseSpectrum *createTabulatedSpectrum(int mode,
+        const vector<EGS_Float> &eners, const vector<EGS_Float> &probs,
+        const string &file) {
+    string where = file.empty() ? "" : " in spectrum file " + file;
+    if (mode < 0 || mode > 3) {
+        egsWarning("%s unknown spectrum mode %d%s\n",spec_msg1,mode,where.c_str());
+        return 0;
+    }
+    // the types of EGS_AliasTable
+    int itype = mode == 2 ? 0 : mode == 3 ? 2 : 1;
+    int n = eners.size(), np = probs.size();
+    if (itype == 1 && np != n-1) {
+        egsWarning("%s for spectrum modes 0 and 1 the number of energies"
+                   " must be the number of probabilities + 1\n",spec_msg1);
+        return 0;
+    }
+    if (itype != 1 && np != n) {
+        egsWarning("%s for spectrum modes 2 and 3 the number of "
+                   "energies must be equal to the number of probabilities\n",spec_msg1);
+        return 0;
+    }
+    if (n < (itype ? 2 : 1)) {
+        egsWarning("%s a spectrum of mode %d needs at least %d energies, but there"
+                   " are %d%s\n",spec_msg1,mode,itype ? 2 : 1,n,where.c_str());
+        return 0;
+    }
+    for (int j=0; j<n; j++) {
+        if (!(eners[j] >= 0) || eners[j] > numeric_limits<EGS_Float>::max()) {
+            egsWarning("%s energies must not be negative, but energy %d is %g%s\n",
+                       spec_msg1,j+1,eners[j],where.c_str());
+            return 0;
+        }
+        if (itype && j && eners[j] <= eners[j-1]) {
+            egsWarning("%s energies must be in increasing order.\n  This is not the"
+                       " case for energies %d and %d (%g, %g)%s\n",
+                       spec_msg1,j,j+1,eners[j-1],eners[j],where.c_str());
+            return 0;
+        }
+    }
+    vector<EGS_Float> f(probs);
+    EGS_Float sum = 0;
+    for (int j=0; j<np; j++) {
+        if (!(f[j] >= 0) || f[j] > numeric_limits<EGS_Float>::max()) {
+            egsWarning("%s probabilities must not be negative, but probability %d is"
+                       " %g%s\n",spec_msg1,j+1,f[j],where.c_str());
+            return 0;
+        }
+        sum += f[j];
+        if (mode == 0) {
+            f[j] /= (eners[j+1]-eners[j]);
+        }
+    }
+    if (!(sum > 0)) {
+        egsWarning("%s all probabilities are zero%s\n",spec_msg1,where.c_str());
+        return 0;
+    }
+    return new EGS_TabulatedSpectrum(n,&eners[0],&f[0],itype,
+                                     file.empty() ? 0 : file.c_str());
+}
+
 EGS_BaseSpectrum *EGS_BaseSpectrum::createSpectrum(EGS_Input *input) {
     if (!input) {
         egsWarning("%s got null input?\n",spec_msg1);
@@ -382,6 +526,8 @@ EGS_BaseSpectrum *EGS_BaseSpectrum::createSpectrum(EGS_Input *input) {
         err = inp->getInput("energy",Eo);
         if (err) egsWarning("%s wrong/missing 'energy' input for a "
                                 "monoenergetic spectrum\n",spec_msg1);
+        else if (!(Eo >= 0)) egsWarning("%s the energy must not be negative but"
+                                            " your input was %g\n",spec_msg1,Eo);
         else {
             spec = new EGS_MonoEnergy(Eo);
         }
@@ -400,7 +546,7 @@ EGS_BaseSpectrum *EGS_BaseSpectrum::createSpectrum(EGS_Input *input) {
         }
         else {
             if (Eo <= 0) egsWarning("%s mean energy must be positive but your"
-                                        " input was %g\n",Eo);
+                                        " input was %g\n",spec_msg1,Eo);
             else {
                 if (!err2) {
                     if (sig <= 0) egsWarning("%s sigma must be positive"
@@ -463,223 +609,66 @@ EGS_BaseSpectrum *EGS_BaseSpectrum::createSpectrum(EGS_Input *input) {
         int err1 = inp->getInput("range",range);
         int err2 = inp->getInput("minimum energy",Emin);
         int err3 = inp->getInput("maximum energy",Emax);
-        if (!err2 && !err3 && Emin > Emax) {
+        bool reversed = !err2 && !err3 && Emin > Emax;
+        if (reversed) {
             egsWarning("%s Emin (%g) is greater than Emax (%g)?\n",
                        spec_msg1,Emin,Emax);
             err2 = 1;
             err3 = 1;
         }
-        if (err1 && err2 && err3) egsWarning("%s wrong/missing 'range' and"
-                                                 " 'minimum/maximum energy' input\n",spec_msg1);
+        if (!err1 && range.size() != 2) {
+            egsWarning("%s 'range' needs 2 energies, but the input has %d\n",
+                       spec_msg1,(int)range.size());
+            err1 = 1;
+        }
+        // use 'minimum energy' and 'maximum energy' if both are given
+        if (err2 || err3) {
+            if (!err1) {
+                Emin = range[0] < range[1] ? range[0] : range[1];
+                Emax = range[0] < range[1] ? range[1] : range[0];
+            }
+        }
         else {
-            if (!err2 && !err3) {
-                spec = new EGS_UniformSpectrum(Emin,Emax);
-            }
-            else {
-                if (range[0] < range[1]) {
-                    spec = new EGS_UniformSpectrum(range[0],range[1]);
-                }
-                else {
-                    spec = new EGS_UniformSpectrum(range[1],range[0]);
-                }
-            }
+            err1 = 0;
+        }
+        if (err1) {
+            if (!reversed) egsWarning("%s wrong/missing 'range' and"
+                                          " 'minimum/maximum energy' input\n",spec_msg1);
+        }
+        else if (!(Emin >= 0)) egsWarning("%s the minimum energy must not be"
+                                              " negative but your input was %g\n",spec_msg1,Emin);
+        else {
+            spec = new EGS_UniformSpectrum(Emin,Emax);
         }
     }
     else if (inp->compare(stype,"tabulated spectrum")) {
         string spec_file;
+        vector<EGS_Float> eners, probs;
+        int mode;
+        bool is_ok;
         err = inp->getInput("spectrum file",spec_file);
-        // Expands FIRST environment variable found in spec_file
-        spec_file = egsExpandPath(spec_file);
         if (!err) {
-            ifstream sdata(spec_file.c_str());
-            if (!sdata) egsWarning("%s failed to open spectrum file %s\n",
-                                       spec_msg1,spec_file.c_str());
-            else {
-                char title[1024];
-                sdata.getline(title,1023);
-                if (sdata.eof() || sdata.fail() || !sdata.good()) {
-                    egsWarning("%s error while reading title of spectrum file"
-                               "%s\n",spec_msg1,spec_file.c_str());
-                    if (delete_it) {
-                        delete inp;
-                    }
-                    return 0;
-                }
-                if (sdata.eof() || sdata.fail() || !sdata.good()) {
-                    egsWarning("%s error while reading spectrum type and "
-                               "number of bins in spectrum file %s\n",
-                               spec_msg1,spec_file.c_str());
-                    if (delete_it) {
-                        delete inp;
-                    }
-                    return 0;
-                }
-                EGS_Float dum;
-                int nbin, mode;
-                sdata >> nbin >> skipsep >> dum >> skipsep >> mode;
-                if (sdata.eof() || sdata.fail() || !sdata.good()) {
-                    egsWarning("%s error while reading spectrum type and "
-                               "number of bins in spectrum file %s\n",
-                               spec_msg1,spec_file.c_str());
-                    if (delete_it) {
-                        delete inp;
-                    }
-                    return 0;
-                }
-                if (nbin < 2) {
-                    egsWarning("%s nbin in a spectrum must be at least 2\n"
-                               "  you have %d in the spectrum file %s\n",
-                               spec_msg1,nbin,spec_file.c_str());
-                    if (delete_it) {
-                        delete inp;
-                    }
-                    return 0;
-                }
-                if (mode < 0 || mode > 3) {
-                    egsWarning("%s unknown spectrum type %d in spectrum file"
-                               " %s\n",spec_msg1,mode,spec_file.c_str());
-                    if (delete_it) {
-                        delete inp;
-                    }
-                    return 0;
-                }
-                EGS_Float *en_array, *f_array;
-                int ibin;
-                f_array = new EGS_Float [nbin];
-                if (mode == 0 || mode == 1) {
-                    en_array = new EGS_Float [nbin+1];
-                    en_array[0] = dum;
-                    ibin=1;
-                }
-                else {
-                    en_array = new EGS_Float [nbin];
-                    ibin=0;
-                }
-                for (int j=0; j<nbin; j++) {
-                    sdata >> en_array[ibin++] >> skipsep >> f_array[j];
-                    if (sdata.eof() || sdata.fail() || !sdata.good()) {
-                        egsWarning("%s error on line %d in spectrum file %s\n",
-                                   spec_msg1,j+2,spec_file.c_str());
-                        if (delete_it) {
-                            delete inp;
-                        }
-                        delete [] en_array;
-                        delete [] f_array;
-                        return 0;
-                    }
-                    if (mode != 2 && ibin > 1) {
-                        if (en_array[ibin-1] <= en_array[ibin-2]) {
-                            egsWarning("%s energies must be in increasing "
-                                       "order.\n   This is not the case for input on "
-                                       "lines %d,%d in spectrum file %s\n",
-                                       spec_msg1,j+2,j+1,spec_file.c_str());
-                            if (delete_it) {
-                                delete inp;
-                            }
-                            return 0;
-                        }
-                    }
-                    if (mode == 0) {
-                        f_array[j]/=(en_array[ibin-1]-en_array[ibin-2]);
-                    }
-                }
-                int itype = 1;
-                if (mode == 2) {
-                    itype = 0;
-                }
-                else if (mode == 3) {
-                    itype = 2;
-                }
-                int nb = itype == 1 ? nbin+1 : nbin;
-                spec = new EGS_TabulatedSpectrum(nb,en_array,f_array,itype,
-                                                 spec_file.c_str());
-                delete [] en_array;
-                delete [] f_array;
-            }
+            // Expands FIRST environment variable found in spec_file
+            spec_file = egsExpandPath(spec_file);
+            is_ok = readSpectrumFile(spec_file,mode,eners,probs);
         }
         else {
-            vector<EGS_Float> eners, probs;
-            int itype=1, mode;
             int err1 = inp->getInput("energies",eners);
             int err2 = inp->getInput("probabilities",probs);
             int err3 = inp->getInput("spectrum mode",mode);      // according to EGSnrc convention
             if (err3) {
                 err3 = inp->getInput("spectrum type",mode);      // deprecated
             }
-            if (err3) {
-                egsWarning("%s wrong/missing 'spectrum mode' input\n",spec_msg1);
-                if (delete_it) {
-                    delete inp;
-                }
-                return 0;
-            }
-            else {
-                if (mode < 0 || mode > 3) {
-                    egsWarning("%s unknown spectrum 'mode' %d"
-                               " %s\n",spec_msg1,mode,spec_file.c_str());
-                    if (delete_it) {
-                        delete inp;
-                    }
-                    return 0;
-                }
-                if (mode == 2) {
-                    itype = 0;
-                }
-                else if (mode == 3) {
-                    itype = 2;
-                }
-            }
-            if (err1 || err2) {
-                if (err1) egsWarning("%s wrong/missing 'energies' input\n",
-                                         spec_msg1);
-                if (err2) egsWarning("%s wrong/missing 'probabilities' "
-                                         "input\n",spec_msg1);
-            }
-            else {
-                if (itype == 1 && probs.size() != eners.size()-1)
-                    egsWarning("%s for spectrum type 1 the number of energies"
-                               " must be the number of probabilities + 1\n",
-                               spec_msg1);
-                else if ((itype == 0 || itype == 2) &&
-                         probs.size() != eners.size())
-                    egsWarning("%s for spectrum types 0 and 2 the number of "
-                               "energies must be equal to the number of probabilities\n",
-                               spec_msg1);
-                else {
-                    int nbin = eners.size();
-                    int nbin1 = itype == 1 ? nbin-1 : nbin;
-                    EGS_Float *x = new EGS_Float [nbin],
-                    *f = new EGS_Float [nbin1];
-                    int ibin = 0;
-                    if (itype == 1) {
-                        ibin = 1;
-                        x[0] = eners[0];
-                    }
-                    for (int j=0; j<nbin1; j++) {
-                        x[ibin] = eners[ibin];
-                        ibin++;
-                        f[j] = mode == 0 ? probs[j]/(eners[ibin-1]-eners[ibin-2]) : probs[j];
-                        if (itype != 0 && ibin > 1) {
-                            if (x[ibin-1] <= x[ibin-2]) {
-                                egsWarning("%s energies must be given in "
-                                           "increasing order\n  This is not the case"
-                                           " for inputs %d and %d (%g,%g) %d\n",
-                                           spec_msg1,ibin-2,ibin-1,x[ibin-2],x[ibin-1],
-                                           j);
-                                if (delete_it) {
-                                    delete inp;
-                                }
-                                delete [] x;
-                                delete [] f;
-                                return 0;
-                            }
-                        }
-                    }
-                    spec = new EGS_TabulatedSpectrum(nbin,x,f,itype,0);
-                    delete [] x;
-                    delete [] f;
-                }
-            }
+            if (err1) egsWarning("%s wrong/missing 'energies' input\n",
+                                     spec_msg1);
+            if (err2) egsWarning("%s wrong/missing 'probabilities' "
+                                     "input\n",spec_msg1);
+            if (err3) egsWarning("%s wrong/missing 'spectrum mode' input\n",
+                                     spec_msg1);
+            is_ok = !err1 && !err2 && !err3;
+        }
+        if (is_ok) {
+            spec = createTabulatedSpectrum(mode,eners,probs,spec_file);
         }
     }
     else {

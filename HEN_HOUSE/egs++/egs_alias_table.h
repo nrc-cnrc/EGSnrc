@@ -71,11 +71,25 @@ public:
       The table should be initialized using one of the initialize() methods
       before using it for sampling.
     */
-    EGS_AliasTable() : n(0) {};
+    EGS_AliasTable() : n(0), np(0), average(0), maximum(0), type(0) {};
 
     /*! \brief Copy constructor. Performs a deep copy */
-    EGS_AliasTable(const EGS_AliasTable &t) : n(0) {
+    EGS_AliasTable(const EGS_AliasTable &t) : n(0), np(0), average(0),
+        maximum(0), type(0) {
         copy(t);
+    };
+
+    /*! \brief Assignment. Performs a deep copy */
+    EGS_AliasTable &operator=(const EGS_AliasTable &t) {
+        if (this != &t) {
+            copy(t);
+        }
+        return *this;
+    };
+
+    /*! \brief Destructor */
+    ~EGS_AliasTable() {
+        clear();
     };
 
     /*! \brief Construct an alias table from the tabulated distribution
@@ -91,6 +105,9 @@ public:
       If \a Type is 2, the distribution is assumed to be continuous
       with a linear variation between the \f$x_i,f_i\f$ and
       \f$x_{i+1},f_{i+1}\f$.
+
+      The \a x must be in increasing order if \a Type is 1 or 2, but not if
+      it is 0. The \a f must not be negative, and not all zero.
      */
     EGS_AliasTable(int N, const EGS_Float *x, const EGS_Float *f,
                    int Type = 1) : n(0) {
@@ -146,7 +163,7 @@ public:
 
     /*! \brief Get the maximum abscissa of this alias table object. */
     EGS_Float getMaximum() const {
-        return xi[n-1];
+        return maximum;
     };
 
     /*! \brief Gets abscissa values of this alias table object. */
@@ -176,7 +193,8 @@ private:
     EGS_Float *fi;   //!< array of function values
     EGS_Float *xi;   //!< array of coordinates
     EGS_Float *wi;   //!< array of bin branching probabilities
-    EGS_Float average;
+    EGS_Float average;  //!< average of the distribution
+    EGS_Float maximum;  //!< highest abscissa
     int       *bin;  //!< bins
     int       type;  /*!< 0 => sum of delta functions, 1 => histogram
                       2 => linear interpolation between bin edges */
@@ -214,6 +232,10 @@ public:
 
     /*! \brief Destructor */
     ~EGS_SimpleAliasTable();
+
+    // A copy would delete the arrays of the original
+    EGS_SimpleAliasTable(const EGS_SimpleAliasTable &) = delete;
+    EGS_SimpleAliasTable &operator=(const EGS_SimpleAliasTable &) = delete;
 
     /*! \brief Sample a random bin
 

@@ -95,6 +95,13 @@ A spectrum is defined inline as follows:
 \endverbatim
 where the meaning of the spectrum mode is the same as the mode of a
 spectrum file.
+
+The energies must be in increasing order, except those of a line spectrum. The
+probabilities must not be negative, and not all zero.
+
+A line of a spectrum file can have a comment after the numbers. It starts with
+\# or !, or with a space and a letter. If the file has more lines of data than
+the number given in its second line, they are not used and there is a warning.
  */
 class EGS_EXPORT EGS_TabulatedSpectrum : public EGS_BaseSpectrum {
 
@@ -103,16 +110,16 @@ public:
     /*! \brief Construct a tabulated spectrum from the energies \a x and
      *  the probabilities \a f.
      *
-     * The interpretation of \a x and \a f depends on the spectrum type
-     * specified by \a Type. For \a Type=0,1 it is considered to be a
-     * histogram spectrum with N-1 bins defined by the N edge energies \a x.
-     * (the difference between a \a Type=0 and a \a Type=1 spectrum is that
-     * in the one case the probabilities \a f are considered to be counts
-     * per bin whereas in the latter case they are counts per MeV). For
-     * \a Type=2 the spectrum is considered to be a line spectrum with
-     * \a N discrete energies and probabilities given by \a x and \a f.
-     * For \a Type=3 the spectrum is considered to be an interpolated
-     * spectrum.
+     * The interpretation of \a x and \a f depends on \a Type, which is that of
+     * \link EGS_AliasTable::EGS_AliasTable(int,const EGS_Float*,const EGS_Float*,int)
+     * the alias table \endlink, and not the mode of a spectrum file:
+     *  - \a Type=0: a line spectrum with \a N discrete energies \a x and
+     *    their probabilities \a f (mode 2)
+     *  - \a Type=1: a histogram spectrum with N-1 bins defined by the N edge
+     *    energies \a x, and probabilities \a f per MeV (mode 1). Counts
+     *    per bin (mode 0) must be divided by the widths of the bins.
+     *  - \a Type=2: an interpolated spectrum with \a N energies \a x and
+     *    probabilities \a f (mode 3)
      */
     EGS_TabulatedSpectrum(int N, const EGS_Float *x, const EGS_Float *f,
                           int Type = 1, const char *fname = 0) : EGS_BaseSpectrum(),
