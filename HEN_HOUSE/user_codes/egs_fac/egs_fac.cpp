@@ -353,6 +353,7 @@ int EGS_FACApplication::simulateSingleShower() {
     if( !err ) err = finishShower();
     geometry = save_geometry;
     rrej = save_rr;
+    fsplit = save_fsplit;
     fspliti = save_fspliti;
     return err;
 }
@@ -500,7 +501,9 @@ void EGS_FACApplication::selectPhotonMFP(EGS_Float &dpmfp) {
     //
     //int ninter = 0; int keep = (int) (rndm->getUniform()*fsplit);
     int ninter = 0;
-    EGS_Float keep_fac = increase_scatter && latchi == 0 ? 0.5 : 1;
+    // Note: 'increase scatter' keeps photons from one in 0.5*fsplit interactions
+    // on average. This must not be less than 1, or keep below can get stuck.
+    EGS_Float keep_fac = increase_scatter && latchi == 0 && fsplit >= 2 ? 0.5 : 1;
     EGS_Float akeep = keep_fac*rndm->getUniform()*fsplit; int keep = (int) akeep;
     //
     // *** CV entry
@@ -1033,6 +1036,10 @@ int EGS_FACApplication::initScoring() {
         if( sim[j]->rr ) use_rr = true;
         int nspliti = (int) (sim[j]->fsplit+0.5);
         if( nspliti > nsplit ) nsplit = nspliti;
+        EGS_Float fs = sim[j]->fsplit > 1 ? sim[j]->fsplit : fsplit;
+        if( increase_scatter && fs < 2 )
+            egsWarning("\n*** 'increase scatter' has no effect in calculation"
+                " geometry %d: its photon\n    splitting number is below 2\n\n",j+1);
         delete sim_inputs[j];
     }
     gsections = new EGS_GeometryIntersections [ngsec];
