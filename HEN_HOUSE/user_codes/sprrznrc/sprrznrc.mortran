@@ -1262,8 +1262,8 @@ REPLACE {$VERSION} WITH {
 "                    ****** IF BOTH ZERO, NO RUSSIAN ROULETTE IS PLAYED ******
 "
 "  EXPONENTIAL TRANSFORM C     (R)
-"                           PARAMETER FOR PATHLENGTH BIASING <0 FOR SHORTENING
-"                           IF 0.0, NO BIASING DONE
+"                           PARAMETER FOR PATHLENGTH BIASING
+"                           NOT USED BY THIS CODE, SHOULD BE 0.0
 ;
 "
 "  PHOTON FORCING
@@ -4025,7 +4025,15 @@ IF(RUSROU)[
 ]
 ELSE [OUTPUT;(' Russian roulette will not be played'/);]
 IF (CEXPTR = 0) [OUTPUT;(' No pathlength biasing to be done'/);]
-ELSE [OUTPUT CEXPTR;(' CEXPTR paramater:',T30,E14.7/);]
+ELSE [
+    OUTPUT CEXPTR;(//' ****WARNING****'/
+            ' EXPONENTIAL TRANSFORM C= ',1PE14.7,' has no effect:'/
+            ' SPRRZnrc does not use pathlength biasing.'//);
+    WRITE(1,'(//'' ****WARNING****''/
+            '' EXPONENTIAL TRANSFORM C= '',1PE14.7,'' has no effect:''/
+            '' SPRRZnrc does not use pathlength biasing.''//)') CEXPTR;
+    CEXPTR=0.0;
+]
 
 IVAL=IVAL+1;
 NUM_FORCE=IVAL;

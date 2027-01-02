@@ -648,6 +648,7 @@
 "  EXPONENTIAL TRANSFORM C     (R)
 "                           PARAMETER FOR PATHLENGTH BIASING <0 FOR SHORTENING
 "                           IF 0.0, NO BIASING DONE
+"                           USED ONLY FOR FORCED PHOTONS
 ;
 "
 "  PHOTON FORCING
@@ -2715,6 +2716,16 @@ OUTPUT;(' *** INPUT CARD TC2C ***');
 CEXPTR=VALUE(NUM_XTRANSF,1);
 
 IF (CEXPTR.EQ.0) [OUTPUT;(' NO PATHLENGTH BIASING TO BE DONE');]
+ELSEIF (NFMAX.LT.1) ["no forced interactions"
+    OUTPUT CEXPTR;(//' ****WARNING****'/
+            ' EXPONENTIAL TRANSFORM C= ',1PE14.7,' has no effect:'/
+            ' EDKnrc uses it only for forced photons.'//);
+    WRITE(1,'(//'' ****WARNING****''/
+            '' EXPONENTIAL TRANSFORM C= '',1PE14.7,'' has no effect:''/
+            '' EDKnrc uses it only for forced photons.''//)')
+            CEXPTR;
+    CEXPTR=0.0;
+]
 ELSE [OUTPUT CEXPTR;(' CEXPTR PARAMATER:',T30,E14.7);]
 
 

@@ -520,7 +520,8 @@ static const char* sources[] = {
 			       "IFULL = <b>Aatt and Ascat</b>"
 
 #define EXPONENTIAL_TRANSPORT "Parameter for pathlength biasing <0 FOR SHORTENING"\
-			                     "\nIf 0.0, no biasing done."
+			                     "\nIf 0.0, no biasing done."\
+			                     "\nOnly DOSRZnrc uses this input."
 
 #define RUSSIAN_ROULETTE "Play russian roulette as any photon crosses a defined plane."\
 			        "\nIf any of the parameters below is zero, no Russian roulette played."

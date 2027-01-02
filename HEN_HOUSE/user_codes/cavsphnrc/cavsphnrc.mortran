@@ -717,8 +717,8 @@ REPLACE {$MXMDSH} WITH {200};
 "                           Note - ESAVEIN is total energy (with 511 keV)
 "
 "  EXPONENTIAL TRANSFORM C     (R)
-"                           PARAMETER FOR PATHLENGTH BIASING <0 FOR SHORTENING
-"                           IF 0.0, NO BIASING DONE
+"                           PARAMETER FOR PATHLENGTH BIASING
+"                           NOT USED BY THIS CODE, SHOULD BE 0.0
 ;
 "
 "  PHOTON FORCING
@@ -4870,7 +4870,15 @@ IF(RUSROU)[
 ]
 ELSE [OUTPUT;(' RUSSIAN ROULETTE WILL NOT BE PLAYED'/);]
 IF (CEXPTR = 0) [OUTPUT;(' NO PATHLENGTH BIASING TO BE DONE'/);]
-ELSE [OUTPUT CEXPTR;(' CEXPTR PARAMATER:',T30,E14.7/);]
+ELSE [
+    OUTPUT CEXPTR;(//' ****WARNING****'/
+            ' EXPONENTIAL TRANSFORM C= ',1PE14.7,' has no effect:'/
+            ' CAVSPHnrc does not use pathlength biasing.'//);
+    WRITE(1,'(//'' ****WARNING****''/
+            '' EXPONENTIAL TRANSFORM C= '',1PE14.7,'' has no effect:''/
+            '' CAVSPHnrc does not use pathlength biasing.''//)') CEXPTR;
+    CEXPTR=0.0;
+]
 
 IVAL=IVAL+1;
 NUM_FORCE=IVAL;
