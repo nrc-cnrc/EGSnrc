@@ -2809,7 +2809,10 @@ DO IBATCH=1,$NBATCH[
 
             "Set photon weights if gamma interactions are to be forced in the
             "target in the frontal parallel beam case if monoenergetic
+            "and if the first interaction is forced (photon splitting is used
+            "instead of forcing if both are on)
             IF((MONOEN.EQ.0).AND.(IQIN.EQ.0).AND.(IFORCE.EQ.1).AND.(IFPB.EQ.0).
+                AND.(NFMIN.LE.1).AND.(NFMAX.GE.1).AND.(N_SPLIT.LE.1).
                 AND.(ISOURC.NE.21).AND.(ISOURC.NE.22))[
                   IX=(IRIN-2)/NZ+1;
                   GWAIT=GWATE(IX);
