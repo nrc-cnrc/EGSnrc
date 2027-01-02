@@ -838,12 +838,12 @@ ELSE[
     X(NP)=DUMX;Y(NP)=DUMY;Z(NP)=DUMZ;
     IROLD=IRODUM;IRNEW=IRNDUM;IR(NP)=IRDUM;MEDIUM=MEDDUM;
     IDISC=IDUM;
+    GWTOLD=WT(NP);
     IF(CEXPTR.EQ.0)[
         IF(PATHL.LE.1.0E-3)[GWAIT=PATHL*(1.-0.5*PATHL);]
         ELSE[GWAIT=1.-EXP(-PATHL);]
+        WT(NP)=GWTOLD*GWAIT;
     ]
-    GWTOLD=WT(NP);
-    WT(NP)=GWTOLD*GWAIT;
 
     IF(CEXPTR.EQ.0)[
         EPSLON=RNNO35*GWAIT;
@@ -871,6 +871,8 @@ ELSE[
             GWAIT=GWAIT*EXP(-SPMFP*TEMP)/TEMP1;
             DPMFP=SPMFP;
         ]
+        "GWAIT depends on the sampled path, so the weight is only known here"
+        WT(NP)=GWTOLD*GWAIT;
     ]
 ]
 

@@ -1737,12 +1737,12 @@ ELSE[
     IROLD=IRODUM;IRNEW=IRNDUM;IR(NP)=IRDUM;MEDIUM=MEDDUM;
     IDISC=IDUM;
     NEWNRC=NRCDUM;
+    GWTOLD=WT(NP);
     IF(CEXPTR.EQ.0)[
         IF(PATHL.LE.1.0E-3)[GWAIT=PATHL*(1.-0.5*PATHL);]
         ELSE[GWAIT=1.-EXP(-PATHL);]
+        WT(NP)=GWTOLD*GWAIT;
     ]
-    GWTOLD=WT(NP);
-    WT(NP)=GWTOLD*GWAIT;
 
     :FASTSTEP:;
     IF(CEXPTR.EQ.0)[
@@ -1771,6 +1771,8 @@ ELSE[
             GWAIT=GWAIT*EXP(-SPMFP*TEMP)/TEMP1;
             DPMFP=SPMFP;
         ]
+        "GWAIT depends on the sampled path, so the weight is only known here"
+        WT(NP)=GWTOLD*GWAIT;
     ]
 ]
 }
@@ -2371,6 +2373,8 @@ $LOGICAL do_fast_step;
 "                    photon. This is a bug if the incident particle is   "
 "                    an electron! To avoid this problem, do_fast_step    "
 "                    is set to .false. in this case. IK, April 2000      "
+"                    Also .false. with the exponential transform, which  "
+"                    needs another weight for the first forced photon.   "
 
 "Added type declaration, IK, Jan 5 2000"
 
@@ -2727,7 +2731,8 @@ DO IZ=1,NZ[
 
 "CALCULATE ONE-TIME-ONLY CONSTANTS FOR SOURCE"
 CALL SRCOTO(WEIGHT);
-IF((IFPB.EQ.0).AND.(IFORCE.NE.0).AND.(IQIN.EQ.0).AND.(MONOEN.EQ.0))[
+IF((IFPB.EQ.0).AND.(IFORCE.NE.0).AND.(IQIN.EQ.0).AND.(MONOEN.EQ.0)
+    .AND.(CEXPTR.EQ.0.0))[
     OUTPUT;
     (/' ********* Initializing front parallel beam for photons *******'/);
     $SELECT-MEAN-FREE-PATHS-FOR-FRONTAL-PARALLEL-BEAM;
