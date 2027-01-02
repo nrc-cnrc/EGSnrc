@@ -307,6 +307,9 @@ public:
     unsigned short int getZ() const;
     unsigned short int getAtomicWeight() const;
     unsigned short int getForbidden() const;
+
+    /*! \brief Returns true if this is a unique forbidden transition (1U, 2U, ...) */
+    bool isUnique() const;
     void setSpectrum(EGS_AliasTable *bspec);
     EGS_AliasTable *getSpectrum() const;
     vector<double> ecShellIntensity;
@@ -319,6 +322,7 @@ protected:
     unsigned short int Z;
     unsigned short int A;
     unsigned short int forbidden;
+    bool unique;
     EGS_AliasTable *spectrum;
 };
 
