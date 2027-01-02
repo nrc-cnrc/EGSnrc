@@ -77,6 +77,8 @@ void EGS_AliasTable::allocate(int N, int Type) {
 
 void EGS_AliasTable::copy(const EGS_AliasTable &t) {
     clear();
+    average = t.average;
+    maximum = t.maximum;
     if (t.n > 0) {
         allocate(t.n,t.type);
         for (int j=0; j<np; j++) {
@@ -139,8 +141,28 @@ void EGS_AliasTable::make() {
         else if (type == 1) {
             sum1 += 0.5*fcum[i]*(xi[i+1]+xi[i]);
         }
-        else sum1 += fcum[i]*(fi[i]*(2*xi[i]+xi[i+1])+
-                                  fi[i+1]*(xi[i]+2*xi[i+1]))/(3*(fi[i]+fi[i+1]));
+        else if (fcum[i] > 0) {
+            sum1 += fcum[i]*(fi[i]*(2*xi[i]+xi[i+1])+
+                             fi[i+1]*(xi[i]+2*xi[i+1]))/(3*(fi[i]+fi[i+1]));
+        }
+    }
+
+    // the abscissas of discrete values can be in any order
+    maximum = n > 0 ? xi[0] : 0;
+    for (i=1; i<n; i++) {
+        if (xi[i] > maximum) {
+            maximum = xi[i];
+        }
+    }
+
+    if (!(sum > 0)) {
+        egsWarning("EGS_AliasTable::make(): the sum of the distribution is %g, "
+                   "but must be positive.\n  All bins will be sampled with the "
+                   "same probability.\n",sum);
+        average = 0;
+        delete [] fcum;
+        delete [] not_done;
+        return;
     }
     average = sum1/sum;
 
@@ -152,40 +174,41 @@ void EGS_AliasTable::make() {
     }
     sum /= np;
 
-    int jh, jl;
+    // Alias the first low bin (below average) with the first high bin (above
+    // average), until there are none left. All bins before jh are not high, and
+    // stay so. All bins before jl are not low, except for a high bin that became
+    // low in the last step, which is then the first low bin.
+    int jh = 0, jl = 0, new_low = -1;
     for (i=0; i<np-1; i++) {
 
-        // find the next "high" bin (above average)
-        int high_bin = -1;
-        for (jh=0; jh<np; jh++) {
-            if (not_done[jh] && fcum[jh] > sum) {
-                high_bin = jh;
-                break;
-            }
+        // find the next high bin. If there is none, the remaining bins are
+        // average within the rounding errors
+        while (jh < np && !(not_done[jh] && fcum[jh] > sum)) {
+            jh++;
         }
-        if (high_bin < 0) {
+        if (jh == np) {
             break;
         }
 
-        // find the next "low" bin (below average)
-        int low_bin = -1;
-        for (jl=0; jl<np; jl++) {
-            if (not_done[jl] && fcum[jl] < sum) {
-                low_bin = jl;
+        // find the next low bin
+        int low_bin = new_low;
+        if (low_bin < 0) {
+            while (jl < np && !(not_done[jl] && fcum[jl] < sum)) {
+                jl++;
+            }
+            if (jl == np) {
                 break;
             }
-        }
-        if (low_bin < 0) {
-            egsWarning("EGS_AliasTable::make(): found a high bin, but no low bin; this is abnormal.");
-            break;
+            low_bin = jl;
         }
 
         // alias the high bin from the low bin
         EGS_Float aux = sum - fcum[low_bin];
-        fcum[high_bin] -= aux;
-        not_done[jl] = false;
+        fcum[jh] -= aux;
+        not_done[low_bin] = false;
         wi[low_bin] = fcum[low_bin]/sum;
-        bin[low_bin] = high_bin;
+        bin[low_bin] = jh;
+        new_low = jh < jl && fcum[jh] < sum ? jh : -1;
     }
     delete [] fcum;
     delete [] not_done;
@@ -204,7 +227,7 @@ int EGS_AliasTable::initialize(EGS_Float xmin, EGS_Float xmax, EGS_Float accu,
     int error = 0;
     for (EGS_I64 loopCount=0; loopCount<=loopMax; ++loopCount) {
         if (loopCount == loopMax) {
-            egsFatal("EGS_AliasTable::initialize: Too many iterations were required! Input may be invalid, or consider increasing loopMax.");
+            egsFatal("EGS_AliasTable::initialize: Too many iterations were required! Input may be invalid, or consider increasing loopMax.\n");
             return 1;
         }
         int nnn = (n-1)*AT_NCHECK + n;
@@ -259,7 +282,7 @@ int EGS_AliasTable::sampleBin(EGS_RandomGenerator *rndm) const {
     EGS_Float aj = r1*np;
     int j = (int) aj;
     aj -= j;
-    if (aj > wi[j]) {
+    if (aj >= wi[j]) {
         j = bin[j];
     }
     return j;
@@ -270,7 +293,7 @@ EGS_Float EGS_AliasTable::sample(EGS_RandomGenerator *rndm) const {
     EGS_Float aj = r1*np;
     int j = (int) aj;
     aj -= j;
-    if (aj > wi[j]) {
+    if (aj >= wi[j]) {
         j = bin[j];
     }
     if (!type) {
@@ -314,7 +337,7 @@ EGS_SimpleAliasTable::EGS_SimpleAliasTable(int N, const EGS_Float *f) : n(0) {
     // local variables
     int i;
     double sum = 0;
-    double *p = new EGS_Float [n];
+    double *p = new double [n];
 
     // initialize distribution and bin aliases, and compute histogram sum
     for (i=0; i<n; i++) {
@@ -325,7 +348,7 @@ EGS_SimpleAliasTable::EGS_SimpleAliasTable(int N, const EGS_Float *f) : n(0) {
 
     // normalize distribution
     if (sum <= 0) {
-        egsFatal("Error: %s, line %d: degenerate distribution, histogram sum <= 0", __FILE__, __LINE__);
+        egsFatal("Error: %s, line %d: degenerate distribution, histogram sum <= 0\n", __FILE__, __LINE__);
     }
     else {
         for (i=0; i<n; i++) {
@@ -347,8 +370,7 @@ EGS_SimpleAliasTable::EGS_SimpleAliasTable(int N, const EGS_Float *f) : n(0) {
     }
 
     // alias
-    int loopCount=0;
-    while (big_list.size() > 0 && small_list.size() > 0 && loopCount++ <= loopMax) {
+    while (big_list.size() > 0 && small_list.size() > 0) {
 
         // get a pair of big and small bins
         int big = big_list.back();
@@ -365,9 +387,7 @@ EGS_SimpleAliasTable::EGS_SimpleAliasTable(int N, const EGS_Float *f) : n(0) {
             small_list.push_back(big);
         }
     }
-    if (big_list.size() > 0) {
-        egsWarning("Warning: %s, line %d: table aliasing may be incomplete", __FILE__, __LINE__);
-    }
+    // the bins that remain in either list are average within the rounding errors
 
     // delete local arrays
     delete [] p;
