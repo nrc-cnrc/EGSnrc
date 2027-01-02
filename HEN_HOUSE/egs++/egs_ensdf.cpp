@@ -2359,6 +2359,10 @@ BetaRecordLeaf::BetaRecordLeaf(vector<string> ensdf,
     else {
         forbidden = 0;
     }
+
+    // Unique transitions have a U after the forbiddenness
+    unique = forbidden > 0 && lines.front().length() > 78 &&
+             lines.front().at(78) == 'U';
 }
 int BetaRecordLeaf::getCharge() const {
     return q;
@@ -2382,6 +2386,10 @@ unsigned short int BetaRecordLeaf::getAtomicWeight() const {
 
 unsigned short int BetaRecordLeaf::getForbidden() const {
     return forbidden;
+}
+
+bool BetaRecordLeaf::isUnique() const {
+    return unique;
 }
 
 void BetaRecordLeaf::setSpectrum(EGS_AliasTable *bspec) {

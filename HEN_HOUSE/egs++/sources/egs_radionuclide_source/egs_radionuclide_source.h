@@ -112,11 +112,11 @@ public:
                           );
 
             const int nbin=1000;
-            EGS_Float *e = new EGS_Float [nbin];
+            EGS_Float *e = new EGS_Float [nbin+1];
             EGS_Float *spec = new EGS_Float [nbin];
             EGS_Float *spec_y = new EGS_Float [nbin];
 
-            double de, s_y, factor, se_y;
+            double de, s_y, factor;
 
             ncomps=1; // if we increase this, then we must fill the remainder
             area[0]=1.0;
@@ -128,34 +128,44 @@ public:
 
             // These are some special cases where fudge factors are used!
             // Specify lamda[0]=4 for special shape factors
+            // They hold for one nuclide only, so check the atomic weight: other
+            // nuclides have a daughter with the same Z
+            int A = (*beta)->getAtomicWeight();
 
             // For Cl-36 (ref: nuc. phys. 99a,  625,(67))
             // Only the beta- spectrum
-            if (daughterZ == 18 && (*beta)->getCharge() == -1) {
+            if (daughterZ == 18 && A == 36 && (*beta)->getCharge() == -1) {
                 lamda[0] = 4;
             }
             // For I-129 (ref: phys. rev. 95, 458, 54))
             // The beta- spectrum with 151 keV endpoint
-            else if (daughterZ == 54 && emax < 0.154 && emax > 0.150) {
+            else if (daughterZ == 54 && A == 129 && emax < 0.154 && emax > 0.150) {
                 lamda[0] = 4;
             }
             // For Cs-137 (ref: nuc. phys. 112a, 156, (68))
             // The beta- spectrum with 1175 keV endpoint
-            else if (daughterZ == 56 && emax > 1.173 && emax < 1.177) {
+            else if (daughterZ == 56 && A == 137 && emax > 1.173 && emax < 1.177) {
                 lamda[0] = 4;
             }
             // For Tl-204 (ref: can. j. phys., 45, 2621, (67))
             // There is only 1 beta- spectrum
-            else if (daughterZ == 82) {
+            else if (daughterZ == 82 && A == 204 && (*beta)->getCharge() == -1) {
                 lamda[0] = 4;
             }
             // For Bi-210 (ref: nuc. phys., 31, 293, (62))
             // There is only 1 beta- spectrum
-            else if (daughterZ == 84) {
+            else if (daughterZ == 84 && A == 210 && (*beta)->getCharge() == -1) {
                 lamda[0] = 4;
             }
             else {
-                lamda[0] = (*beta)->getForbidden();
+                // The shape factors below are those of unique transitions. The
+                // usual approximation for a non-unique transition is the shape
+                // of a unique one with the forbiddenness lower by one
+                int forbidden = (*beta)->getForbidden();
+                if (forbidden > 0 && !(*beta)->isUnique()) {
+                    forbidden--;
+                }
+                lamda[0] = forbidden > 3 ? 3 : forbidden;
             }
 
             // For positrons from zzz negative (just how the spectrum code
@@ -166,43 +176,33 @@ public:
 
             etop[0]=emax;
 
-            // prbs july 9, 2007 moved here from before src loop.
-            // also, now tabulate based on
-            // endpoint, using roughly nbin bins across spectrum. Do this by
-            // rounding
-            // endpoint E0 up to nearest 100 keV, and dividing by NBIN to get
-            // binwidth.
-
-            de=((int)(etop[0]*10.0+1)/10.)/nbin; // round up to nearest 100kev;
-            // /=     NBIN
-            //cout << "Binwidth " << de << endl;
-
-            for (int ib=0; ib<nbin; ib++) {
-                e[ib]=de+ib*de;
-//                 egsInformation("%.12f, %.12f\n", e[ib], etop[0]);
+            // Histogram with nbin equal bins between 0 and the endpoint energy.
+            // The spectrum is calculated in the middle of each bin
+            de = emax/nbin;
+            for (int ib=0; ib<=nbin; ib++) {
+                e[ib] = ib*de;
             }
 
             s_y=0.0;
-            se_y=0.0;
             for (int ib=0; ib<nbin; ib++) {
-
-                if (e[ib]<=emax) {
-                    sp(e[ib],spec_y[ib],factor);
-                }
-                else {
-                    spec_y[ib]=0.0;
-                }
-
+                sp((ib+0.5)*de,spec_y[ib],factor);
                 s_y=s_y+spec_y[ib];
-                se_y=se_y+spec_y[ib]*e[ib];
+            }
+
+            if (!(s_y > 0)) {
+                egsFatal("EGS_RadionuclideBetaSpectrum: cannot calculate the beta "
+                         "spectrum of a transition of %s, to a daughter with Z = %d, "
+                         "with an endpoint energy of %g MeV.\nThe endpoint energy "
+                         "must be positive. It is given in the B record of the ENSDF "
+                         "file, or calculated from the Q value for positrons.\n",
+                         decays->radionuclide.c_str(), (int)daughterZ, emax);
             }
 
             for (int ib=0; ib<nbin; ib++) {
                 spec[ib]=1/de*(spec_y[ib]/s_y);
-//                 cout << e[ib] << " " << spec[ib] << endl;
             }
 
-            EGS_AliasTable *bspec = new EGS_AliasTable(nbin,e,spec,1);
+            EGS_AliasTable *bspec = new EGS_AliasTable(nbin+1,e,spec,1);
             (*beta)->setSpectrum(bspec);
 
             // Write the spectrum to a file
@@ -221,11 +221,14 @@ public:
                 ofstream specStream;
                 specStream.open(fname.c_str());
                 for (int ib=0; ib<nbin; ib++) {
-                    spec[ib]=1/de*(spec_y[ib]/s_y);
-                    specStream << e[ib] << " " << spec[ib] << endl;
+                    specStream << (ib+0.5)*de << " " << spec[ib] << endl;
                 }
                 specStream.close();
             }
+
+            delete [] e;
+            delete [] spec;
+            delete [] spec_y;
         }
     }
 
@@ -391,9 +394,9 @@ protected:
         //     Calculates n(e) (unnormalized) for one spectral component,
         //     specified by:zz,emax,lamda, where
         //
-        //     lamda = 1  first  forbidden
-        //     lamda = 2  second forbidden
-        //     lamda = 3  third  forbidden
+        //     lamda = 1  first  forbidden unique
+        //     lamda = 2  second forbidden unique
+        //     lamda = 3  third  forbidden unique
         //     lamda = 0  otherwise
         //     lamda = 4  for a few nuclides whose experimental shape don't
         //                fit theory. fudge factors are applied to the allowed
@@ -405,10 +408,15 @@ protected:
         //     v is the screening correction for atomic electrons
         //     for the thomas-fermi model of the atom
         //     v = 1.13 * (alpha)**2  * z**(4/3)
+        //     (the energy of a beta particle at the nucleus is w - v for
+        //     electrons and w + v for positrons)
         //
+        //     Electrons with a kinetic energy below v have no such energy. The
+        //     product of Fermi function, momentum and energy goes to a constant
+        //     when w - v goes to 1, and this constant is used for them.
         //
 
-        double pi,c137,zab,v,z,x,w,psq,p,y,qsq,g,cab,f,radf;
+        double pi,c137,zab,v,z,x,w,psq,p,y,qsq,g,cab,f,radf,wb,pbsq;
 
         double xl[4];
         complex<double> c;
@@ -427,25 +435,21 @@ protected:
         v   = copysign(v,zz);
         z   = zab/c137;
         x   = sqrt(1.0-z*z);        // s parameter
-        w   = 1.0+(e/rm)-v;    // Total energy of b particle
-        if (w<1.0000001) {
-            bspec = 0.;
-            return;
-        }
-        //if(w<1.00001) w=1.00001;
-        psq = w*w-double(1.0);
-        p   = sqrt(psq);          // Momemtum of beta particle
-        y   = z*w/p;              // eta = alpha * z * e / p
-        y   = copysign(y,zz);
+        wb  = 1.0+(e/rm);      // Total energy of b particle
+        pbsq= wb*wb-double(1.0);  // Square of its momentum
+        w   = wb-v;            // Energy with the screening correction
         qsq = 3.83*pow(emax-e,2);
 
-        if (e <= 1.0e-5) {
-            g=0.0;              // Low energy approximation
-            if (zz>=0.0) {
-                g = qsq*2.0*pi*pow(z,(2.0*x-1.0));
-            }
+        if (zz>=0.0 && w-1.0 <= 2.0e-5) {
+            // Limit for w -> 1, also used below the screening energy
+            g = qsq*2.0*pi*pow(z,(2.0*x-1.0));
+            w = 1.0+2.0e-5;      // for the shape factors
         }
         else {
+            psq = w*w-double(1.0);
+            p   = sqrt(psq);
+            y   = z*w/p;          // eta = alpha * z * e / p
+            y   = copysign(y,zz);
             a   = complex<double>(x,y);
             c   = cgamma(a);
             cab = abs(c);
@@ -460,7 +464,7 @@ protected:
         }
 
         radf = 1.2*pow(rmass,0.333); // Nuclear radius
-        slfact(p,zz,radf,xl);
+        slfact(sqrt(w*w-double(1.0)),zz,radf,xl); // at the same energy as f
 
         if (lam==1) {
             bspec = g*(qsq*xl[0]+9.0*xl[1]);
@@ -487,7 +491,7 @@ protected:
 
             //     for i129 (ref: phys. rev. 95, 458, 54))
             if (zab == 54.) {
-                bspec = bspec*(psq+10.0*qsq);
+                bspec = bspec*(pbsq+10.0*qsq);
             }
 
             //     for cs-ba137 (ref: nuc. phys. 112a, 156, (68))
@@ -811,6 +815,13 @@ Report any discrepancies on the
 '<code>output beta spectra = yes</code>' in \ref EGS_RadionuclideSpectrum
 and perform a quick
 simulation to obtain beta spectrum files for the nuclide of interest.
+- The shape of the beta spectrum of a forbidden transition is calculated for unique
+transitions, marked with a \c U in column 79 of the B or E record of the ensdf file.
+For a non-unique transition, the shape of a unique one with the forbiddenness lower by
+one is used (e.g. an allowed shape for a first forbidden transition). This is an
+approximation: mean energies of second and third forbidden non-unique transitions can
+differ by about 10% or more from those of LNHB. Measured shapes are used for Cl-36,
+I-129, Cs-137 (1175 keV), Tl-204 and Bi-210.
 - Gamma-gamma angular correlations are currently not modeled; all emissions
 are considered isotropic.
 - Internal pair production is sampled but the electron positron pair is not
