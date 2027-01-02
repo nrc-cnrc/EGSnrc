@@ -2575,7 +2575,9 @@ DO IBATCH=1,$NBATCH[IBTCH=IBATCH;
          "THE PARTICLE WAS NOT CHECKED. WE NEED A FLAG TO DISTINGUISH THE"
          "SOURCE PHOTON (SEE BELOW).                                  CMa"
     ;
-    IF(IFORCE = 1 & IFPB = 0 & MONOEN = 0 & IQIN = 0)[
+    "ONLY IF THE FIRST INTERACTION IS FORCED"
+    IF(IFORCE = 1 & IFPB = 0 & MONOEN = 0 & IQIN = 0
+       & NFMIN <= 1 & NFMAX >= 1)[
       MAFORC=1;"flag for fast calculations in photon forcing   CMa"
       GWAIT(1)=GWATE((IRIN-2)/NZ+1);WEIGHT=GWAIT(1);
     ]

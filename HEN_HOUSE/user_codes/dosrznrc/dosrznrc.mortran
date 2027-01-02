@@ -2734,6 +2734,9 @@ IF((IFPB.EQ.0).AND.(IFORCE.NE.0).AND.(IQIN.EQ.0).AND.(MONOEN.EQ.0))[
     do_fast_step = .true.;
 ]
 ELSE [ do_fast_step = .false.; ]
+"The fast path sets the weight of the first interaction. Do not use it when"
+"this interaction is not forced."
+IF((NFMIN.GT.1).OR.(NFMAX.LT.1))[ do_fast_step = .false.; ]
 
 EK0=EIN;
 "For source=21,22 we input EIN in SRCRZ"
