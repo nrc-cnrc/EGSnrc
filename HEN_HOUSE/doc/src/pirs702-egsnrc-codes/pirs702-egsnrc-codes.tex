@@ -1343,7 +1343,10 @@ by defining the $C$ parameter in the input as follows:
 This techniques was first implemented to allow for more efficient studies
 of the dose buildup region in photon beams\cite{Ro84,RB86} (with {\tt C $<$
 0.0}) but it would be equally useful in deep penetration problems (with
-{\tt 0 $<$ C $<$ 1}).
+{\tt 0 $<$ C $<$ 1}). Without photon forcing, it is used for the interactions from
+{\tt START FORCING} to {\tt STOP FORCING AFTER}, by default only the first one.
+With {\tt C $\leq$ -1}, photons going backward are not biased in this case, because
+$1 - C \cos\theta$ can be zero or negative for them.
 
 \subsubsection{Photon forcing}
 \index{forcing photons}

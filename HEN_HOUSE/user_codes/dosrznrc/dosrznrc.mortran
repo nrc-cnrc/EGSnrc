@@ -1471,6 +1471,8 @@ REPLACE {$VERSION} WITH {
 "  EXPONENTIAL TRANSFORM C     (R)
 "                           Parameter for pathlength biasing <0 FOR SHORTENING
 "                           If 0.0, no biasing done.
+"                           If <= -1, and the interaction is not forced,
+"                           photons going backward are not biased.
 "                           Review chapter discusses in detail.
 "                           [CEXPTR]
 ;
@@ -1689,8 +1691,10 @@ NFTIME=NFTIME+1;
 $RANDOMSET RNNO35;IF(RNNO35 = 0.0)RNNO35=1.E-30;
 IF((IFORCE.EQ.0).OR.(NFTIME.GT.NFMAX).OR.(NFTIME.LT.NFMIN))[
     SPMFP=-LOG(RNNO35);
+    "Do not bias photons going backward if C <= -1: 1-C*W can be negative"
     IF( (CEXPTR.LT.1.0) .AND.(NFTIME.GE.NFMIN) .AND.(NFTIME.LE.NFMAX)
-        .AND.( ((W(NP).GT.0.0).AND.(CEXPTR.GT.0.0)).OR.(CEXPTR.LT.0.0))
+        .AND.( ((W(NP).GT.0.0).AND.(CEXPTR.NE.0.0))
+               .OR.((CEXPTR.LT.0.0).AND.(CEXPTR.GT.-1.0)) )
         )[
         TEMP=CEXPTR*W(NP);TEMP1=1.0-TEMP;
         SPMFP=SPMFP/TEMP1;WT(NP)=WT(NP)*EXP(-SPMFP*TEMP)/TEMP1;
